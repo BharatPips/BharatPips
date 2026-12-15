@@ -172,8 +172,7 @@ interface PlatformContextValue {
   verifyRegisterOtpAndCreateAccount: (
     email: string,
     otpToken: string,
-    password: string,
-    nickname: string
+    password: string
   ) => Promise<{ ok: boolean; accountNumber?: string; error?: string }>;
   signInWithEmail: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
   sendForgotPasswordOtp: (email: string) => Promise<{ ok: boolean; error?: string }>;
@@ -185,6 +184,7 @@ interface PlatformContextValue {
   signOutUser: () => Promise<void>;
   refreshAllFromSupabase: () => Promise<void>;
   setMode: (mode: AppMode) => void;
+  updateProfileDetails: (nickname: string, goalTitle: string) => Promise<{ ok: boolean; error?: string }>;
   toggleProfileLike: (targetUserId: string) => Promise<void>;
   submitKyc: (payload: Omit<KycDetails, "status" | "locked" | "adminNote">) => Promise<{ ok: boolean; error?: string }>;
   adminSetKycStatus: (userId: string, status: KycDetails["status"], adminNote?: string) => Promise<void>;
@@ -213,14 +213,25 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
 
   const isRootAdmin = (authUser?.email || "").toLowerCase() === ROOT_ADMIN_EMAIL.toLowerCase();
 
-  const ensureProfileForEmail = async (sb: SupabaseClient, email: string, preferredNick?: string): Promise<string> => {
+  const ensureProfileForEmail = async (
+    sb: SupabaseClient,
+    email: string
+  ): Promise<{ userId?: string; error?: string }> => {
     const cleanEmail = email.trim().toLowerCase();
-    const { data: existing } = await sb.from("profiles").select("*").eq("email", cleanEmail).maybeSingle();
+    const { data: existing, error: selErr } = await sb
+      .from("profiles")
+      .select("user_id")
+      .eq("email", cleanEmail)
+      .maybeSingle();
+
+    if (selErr) return { error: `Profile lookup error: ${selErr.message}` };
     if (existing?.user_id) {
-      return existing.user_id as string;
+      return { userId: existing.user_id as string };
     }
 
-    const { data: allProfiles } = await sb.from("profiles").select("user_id");
+    const { data: allProfiles, error: listErr } = await sb.from("profiles").select("user_id");
+    if (listErr) return { error: `Profile list error: ${listErr.message}` };
+
     let maxNum = 0;
     for (const row of allProfiles || []) {
       const m = /^BP(\d+)$/i.exec(row.user_id || "");
@@ -230,12 +241,12 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
       }
     }
     const nextId = `BP${String(maxNum + 1).padStart(3, "0")}`;
-    const nick = (preferredNick || cleanEmail.split("@")[0] || nextId).replace(/[^a-zA-Z0-9_]/g, "_").slice(0, 18);
+    const defaultNick = (cleanEmail.split("@")[0] || nextId).replace(/[^a-zA-Z0-9_]/g, "_").slice(0, 18) || nextId;
 
-    await sb.from("profiles").insert({
+    const { error: insErr } = await sb.from("profiles").insert({
       user_id: nextId,
       email: cleanEmail,
-      nickname: nick || nextId,
+      nickname: defaultNick,
       role_title: cleanEmail === ROOT_ADMIN_EMAIL ? "Galaxy Root Admin" : "Trader",
       bp_balance: 0,
       wins: 0,
@@ -250,7 +261,8 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
       kyc_data: { email: cleanEmail },
     });
 
-    return nextId;
+    if (insErr) return { error: `Profile save error: ${insErr.message}` };
+    return { userId: nextId };
   };
 
   const refreshAllFromSupabase = async (activeEmail?: string) => {
@@ -419,8 +431,8 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
       const u = data.session?.user ?? null;
       setAuthUser(u);
       if (u?.email) {
-        const uid = await ensureProfileForEmail(sb, u.email);
-        setState((prev) => ({ ...prev, currentUserId: uid }));
+        const prof = await ensureProfileForEmail(sb, u.email);
+        if (prof.userId) setState((prev) => ({ ...prev, currentUserId: prof.userId! }));
         await refreshAllFromSupabase(u.email);
       }
       setAuthLoading(false);
@@ -430,8 +442,8 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
       const u = session?.user ?? null;
       setAuthUser(u);
       if (u?.email) {
-        const uid = await ensureProfileForEmail(sb, u.email);
-        setState((prev) => ({ ...prev, currentUserId: uid }));
+        const prof = await ensureProfileForEmail(sb, u.email);
+        if (prof.userId) setState((prev) => ({ ...prev, currentUserId: prof.userId! }));
         await refreshAllFromSupabase(u.email);
       } else {
         setState(createEmptyState());
@@ -462,8 +474,7 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
   const verifyRegisterOtpAndCreateAccount: PlatformContextValue["verifyRegisterOtpAndCreateAccount"] = async (
     email,
     otpToken,
-    password,
-    nickname
+    password
   ) => {
     const sb = getSupabaseClient();
     if (!sb) return { ok: false, error: "Supabase connected nahi hai." };
@@ -471,20 +482,39 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     if (!otpToken.trim()) return { ok: false, error: "Email par aaya OTP code daalein." };
     if (password.length < 6) return { ok: false, error: "Password kam se kam 6 characters ka hona chahiye." };
 
-    const { data, error } = await sb.auth.verifyOtp({
+    let verifyRes = await sb.auth.verifyOtp({
       email: cleanEmail,
       token: otpToken.trim(),
       type: "email",
     });
-    if (error) return { ok: false, error: error.message };
 
-    await sb.auth.updateUser({ password });
+    if (verifyRes.error) {
+      verifyRes = await sb.auth.verifyOtp({
+        email: cleanEmail,
+        token: otpToken.trim(),
+        type: "signup",
+      });
+    }
 
-    const targetEmail = (data.user?.email || cleanEmail).toLowerCase();
-    const accountNumber = await ensureProfileForEmail(sb, targetEmail, nickname);
-    setState((prev) => ({ ...prev, currentUserId: accountNumber }));
+    if (verifyRes.error) {
+      return { ok: false, error: verifyRes.error.message };
+    }
+
+    const { error: pwErr } = await sb.auth.updateUser({ password });
+    if (pwErr) {
+      return { ok: false, error: `Password set error: ${pwErr.message}` };
+    }
+
+    const targetEmail = (verifyRes.data.user?.email || cleanEmail).toLowerCase();
+    const prof = await ensureProfileForEmail(sb, targetEmail);
+    if (prof.error || !prof.userId) {
+      return { ok: false, error: prof.error || "Account number generate nahi ho paya." };
+    }
+
+    setAuthUser(verifyRes.data.user);
+    setState((prev) => ({ ...prev, currentUserId: prof.userId! }));
     await refreshAllFromSupabase(targetEmail);
-    return { ok: true, accountNumber };
+    return { ok: true, accountNumber: prof.userId };
   };
 
   const signInWithEmail: PlatformContextValue["signInWithEmail"] = async (email, password) => {
@@ -496,8 +526,12 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     });
     if (error) return { ok: false, error: error.message };
     if (data.user?.email) {
-      const uid = await ensureProfileForEmail(sb, data.user.email);
-      setState((prev) => ({ ...prev, currentUserId: uid }));
+      const prof = await ensureProfileForEmail(sb, data.user.email);
+      if (prof.error || !prof.userId) {
+        return { ok: false, error: prof.error || "Profile load nahi ho paya." };
+      }
+      setAuthUser(data.user);
+      setState((prev) => ({ ...prev, currentUserId: prof.userId! }));
       await refreshAllFromSupabase(data.user.email);
     }
     return { ok: true };
@@ -528,7 +562,7 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     if (!otpToken.trim()) return { ok: false, error: "Email par aaya OTP daalein." };
     if (newPassword.length < 6) return { ok: false, error: "Naya password kam se kam 6 characters ka hona chahiye." };
 
-    const { error: verifyErr } = await sb.auth.verifyOtp({
+    const { data: verifyData, error: verifyErr } = await sb.auth.verifyOtp({
       email: cleanEmail,
       token: otpToken.trim(),
       type: "email",
@@ -538,8 +572,13 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     const { error: passErr } = await sb.auth.updateUser({ password: newPassword });
     if (passErr) return { ok: false, error: passErr.message };
 
-    const uid = await ensureProfileForEmail(sb, cleanEmail);
-    setState((prev) => ({ ...prev, currentUserId: uid }));
+    const prof = await ensureProfileForEmail(sb, cleanEmail);
+    if (prof.error || !prof.userId) {
+      return { ok: false, error: prof.error || "Profile sync error." };
+    }
+
+    if (verifyData.user) setAuthUser(verifyData.user);
+    setState((prev) => ({ ...prev, currentUserId: prof.userId! }));
     await refreshAllFromSupabase(cleanEmail);
     return { ok: true };
   };
@@ -549,6 +588,26 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     if (sb) await sb.auth.signOut();
     setAuthUser(null);
     setState(createEmptyState());
+  };
+
+  const updateProfileDetails: PlatformContextValue["updateProfileDetails"] = async (nickname, goalTitle) => {
+    const sb = getSupabaseClient();
+    const uid = state.currentUserId;
+    const existing = state.users[uid];
+    if (!sb || !existing) return { ok: false, error: "Profile ready nahi hai." };
+
+    const cleanNick = nickname.trim().slice(0, 24) || existing.nickname;
+    const { error } = await sb
+      .from("profiles")
+      .update({
+        nickname: cleanNick,
+        goal_title: goalTitle.trim(),
+      })
+      .eq("user_id", uid);
+
+    if (error) return { ok: false, error: error.message };
+    await refreshAllFromSupabase(authUser?.email);
+    return { ok: true };
   };
 
   const logAuditToDb = async (action: string) => {
@@ -959,6 +1018,7 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
         signOutUser,
         refreshAllFromSupabase: () => refreshAllFromSupabase(authUser?.email),
         setMode,
+        updateProfileDetails,
         toggleProfileLike,
         submitKyc,
         adminSetKycStatus,
