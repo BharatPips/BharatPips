@@ -86,16 +86,20 @@ export interface PrivateBattleRoom {
 export interface TraderProfile {
   userId: string;
   nickname: string;
+  avatarId: string;
+  tradingStyle: string;
   roleTitle: string;
   bpBalance: number;
   wins: number;
   losses: number;
   streak: number;
+  bestStreak: number;
   likes: number;
   likedByMe: boolean;
   goalTitle: string;
   goalProgressPct: number;
   drawdownAlertPct: number;
+  publicReports: boolean;
   kyc: KycDetails;
 }
 
@@ -161,6 +165,16 @@ function createEmptyState(): PlatformState {
   };
 }
 
+export interface ProfileUpdatePayload {
+  nickname: string;
+  avatarId: string;
+  tradingStyle: string;
+  goalTitle: string;
+  goalProgressPct: number;
+  drawdownAlertPct: number;
+  publicReports: boolean;
+}
+
 interface PlatformContextValue {
   state: PlatformState;
   authUser: User | null;
@@ -184,7 +198,7 @@ interface PlatformContextValue {
   signOutUser: () => Promise<void>;
   refreshAllFromSupabase: () => Promise<void>;
   setMode: (mode: AppMode) => void;
-  updateProfileDetails: (nickname: string, goalTitle: string) => Promise<{ ok: boolean; error?: string }>;
+  updateProfileDetails: (payload: ProfileUpdatePayload) => Promise<{ ok: boolean; error?: string }>;
   toggleProfileLike: (targetUserId: string) => Promise<void>;
   submitKyc: (payload: Omit<KycDetails, "status" | "locked" | "adminNote">) => Promise<{ ok: boolean; error?: string }>;
   adminSetKycStatus: (userId: string, status: KycDetails["status"], adminNote?: string) => Promise<void>;
@@ -247,15 +261,19 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
       user_id: nextId,
       email: cleanEmail,
       nickname: defaultNick,
+      avatar_id: "bull-crest",
+      trading_style: "Intraday",
       role_title: cleanEmail === ROOT_ADMIN_EMAIL ? "Galaxy Root Admin" : "Trader",
       bp_balance: 0,
       wins: 0,
       losses: 0,
       streak: 0,
+      best_streak: 0,
       likes: 0,
       goal_title: "",
       goal_progress_pct: 0,
       drawdown_alert_pct: 5,
+      public_reports: true,
       kyc_status: "Unverified",
       kyc_locked: false,
       kyc_data: { email: cleanEmail },
@@ -287,16 +305,20 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
       usersMap[p.user_id] = {
         userId: p.user_id,
         nickname: p.nickname,
+        avatarId: p.avatar_id || "bull-crest",
+        tradingStyle: p.trading_style || "Intraday",
         roleTitle: p.role_title || "Trader",
         bpBalance: Number(p.bp_balance || 0),
         wins: Number(p.wins || 0),
         losses: Number(p.losses || 0),
         streak: Number(p.streak || 0),
+        bestStreak: Number(p.best_streak || p.streak || 0),
         likes: Number(p.likes || 0),
         likedByMe: false,
         goalTitle: p.goal_title || "",
         goalProgressPct: Number(p.goal_progress_pct || 0),
         drawdownAlertPct: Number(p.drawdown_alert_pct || 5),
+        publicReports: p.public_reports !== false,
         kyc: {
           fullName: kd.fullName || "",
           aadhaarNumber: kd.aadhaarNumber || "",
@@ -590,18 +612,26 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     setState(createEmptyState());
   };
 
-  const updateProfileDetails: PlatformContextValue["updateProfileDetails"] = async (nickname, goalTitle) => {
+  const updateProfileDetails: PlatformContextValue["updateProfileDetails"] = async (payload) => {
     const sb = getSupabaseClient();
     const uid = state.currentUserId;
     const existing = state.users[uid];
     if (!sb || !existing) return { ok: false, error: "Profile ready nahi hai." };
 
-    const cleanNick = nickname.trim().slice(0, 24) || existing.nickname;
+    const cleanNick = payload.nickname.trim().slice(0, 24) || existing.nickname;
+    const nextGoalPct = Math.max(0, Math.min(100, Math.round(Number(payload.goalProgressPct) || 0)));
+    const nextDdAlert = Math.max(1, Math.min(50, Number(payload.drawdownAlertPct) || 5));
+
     const { error } = await sb
       .from("profiles")
       .update({
         nickname: cleanNick,
-        goal_title: goalTitle.trim(),
+        avatar_id: payload.avatarId || existing.avatarId,
+        trading_style: payload.tradingStyle || existing.tradingStyle,
+        goal_title: payload.goalTitle.trim(),
+        goal_progress_pct: nextGoalPct,
+        drawdown_alert_pct: nextDdAlert,
+        public_reports: Boolean(payload.publicReports),
       })
       .eq("user_id", uid);
 

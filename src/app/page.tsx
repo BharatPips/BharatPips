@@ -4,16 +4,24 @@ import React, { useEffect, useState } from "react";
 import {
   Activity,
   Award,
+  BarChart3,
+  Calendar,
+  Check,
   CheckCircle2,
   Coins,
+  Copy,
   Crown,
+  Eye,
+  EyeOff,
   Flame,
   Heart,
   Lock,
   LogOut,
   MessageSquare,
   ShieldCheck,
+  Sparkles,
   Swords,
+  Target,
   Ticket,
   Trophy,
   UserCheck,
@@ -21,6 +29,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { usePlatform, CompetitionStatus } from "@/modules/auth/platformStore";
+import { TRADER_AVATARS, TraderAvatarBadge, getTraderAvatar } from "@/data/traderAvatars";
 
 type NavTab =
   | "overview"
@@ -77,13 +86,20 @@ export default function BharatPipsApp() {
 
   const [tab, setTab] = useState<NavTab>("overview");
   const [bannerMsg, setBannerMsg] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState(false);
+  const [reportTab, setReportTab] = useState<"weekly" | "monthly">("weekly");
 
   const [topupInr, setTopupInr] = useState<string>("500");
   const [couponInput, setCouponInput] = useState<string>("");
 
   const me = state.users[state.currentUserId];
   const [profileNickInput, setProfileNickInput] = useState("");
+  const [profileAvatarInput, setProfileAvatarInput] = useState("bull-crest");
+  const [profileStyleInput, setProfileStyleInput] = useState("Intraday");
   const [profileGoalInput, setProfileGoalInput] = useState("");
+  const [profileGoalPctInput, setProfileGoalPctInput] = useState(0);
+  const [profileDdAlertInput, setProfileDdAlertInput] = useState(5);
+  const [profilePublicReportsInput, setProfilePublicReportsInput] = useState(true);
 
   const [kycForm, setKycForm] = useState({
     fullName: "",
@@ -98,7 +114,12 @@ export default function BharatPipsApp() {
   useEffect(() => {
     if (me) {
       setProfileNickInput(me.nickname || "");
+      setProfileAvatarInput(me.avatarId || "bull-crest");
+      setProfileStyleInput(me.tradingStyle || "Intraday");
       setProfileGoalInput(me.goalTitle || "");
+      setProfileGoalPctInput(me.goalProgressPct ?? 0);
+      setProfileDdAlertInput(me.drawdownAlertPct ?? 5);
+      setProfilePublicReportsInput(me.publicReports !== false);
       setKycForm({
         fullName: me.kyc.fullName || "",
         aadhaarNumber: me.kyc.aadhaarNumber || "",
@@ -143,6 +164,17 @@ export default function BharatPipsApp() {
   const clearAuthMessages = () => {
     setAuthError(null);
     setAuthNotice(null);
+  };
+
+  const handleCopyAccountId = async () => {
+    if (!me?.userId) return;
+    try {
+      await navigator.clipboard.writeText(me.userId);
+      setCopiedId(true);
+      setTimeout(() => setCopiedId(false), 1800);
+    } catch {
+      setBannerMsg(`Account #: ${me.userId}`);
+    }
   };
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
@@ -348,7 +380,7 @@ export default function BharatPipsApp() {
                   value={otpInput}
                   onChange={(e) => setOtpInput(e.target.value)}
                   placeholder="6-digit OTP"
-                  className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-white"
+                  className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-white font-mono"
                 />
               </div>
 
@@ -406,7 +438,7 @@ export default function BharatPipsApp() {
                   value={otpInput}
                   onChange={(e) => setOtpInput(e.target.value)}
                   placeholder="6-digit OTP"
-                  className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-white"
+                  className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-white font-mono"
                 />
               </div>
 
@@ -454,8 +486,16 @@ export default function BharatPipsApp() {
 
   const handleProfileSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = await updateProfileDetails(profileNickInput, profileGoalInput);
-    setBannerMsg(res.ok ? "Profile nickname & goal save ho gaya." : res.error || "Update failed");
+    const res = await updateProfileDetails({
+      nickname: profileNickInput,
+      avatarId: profileAvatarInput,
+      tradingStyle: profileStyleInput,
+      goalTitle: profileGoalInput,
+      goalProgressPct: profileGoalPctInput,
+      drawdownAlertPct: profileDdAlertInput,
+      publicReports: profilePublicReportsInput,
+    });
+    setBannerMsg(res.ok ? "Profile & Avatar save ho gaya!" : res.error || "Update failed");
   };
 
   const handleKycSubmit = async (e: React.FormEvent) => {
@@ -483,6 +523,13 @@ export default function BharatPipsApp() {
     ...(isRootAdmin ? [{ id: "admin" as const, label: "Galaxy Admin", icon: <Crown className="w-4 h-4" /> }] : []),
   ];
 
+  const totalMatches = me.wins + me.losses;
+  const winRatePct = totalMatches > 0 ? Math.round((me.wins / totalMatches) * 100) : 0;
+  const activeCompsCount = state.competitions.filter((c) => c.joinedIds.includes(me.userId)).length;
+  const activeBattlesCount = state.battles.filter((b) => b.players.some((p) => p.userId === me.userId)).length;
+  const clampedGoalPct = Math.max(0, Math.min(100, me.goalProgressPct || 0));
+  const selectedAvatarMeta = getTraderAvatar(me.avatarId);
+
   return (
     <div className="min-h-screen bg-[#0B0E14] text-slate-100 flex flex-col">
       <header className="sticky top-0 z-30 border-b border-slate-800/90 bg-[#0E131D]/95 backdrop-blur px-4 py-3 flex flex-wrap items-center justify-between gap-3">
@@ -492,9 +539,10 @@ export default function BharatPipsApp() {
             alt="BharatPips"
             className="h-16 sm:h-20 w-auto max-w-[260px] object-contain px-2 py-1 rounded-xl bg-[#131926] border border-slate-700/80 shadow-md"
           />
+          <TraderAvatarBadge avatarId={me.avatarId} size="sm" />
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-semibold">
+              <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-mono font-semibold">
                 Account #: {me.userId}
               </span>
               <span
@@ -531,7 +579,7 @@ export default function BharatPipsApp() {
             ))}
           </div>
 
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-semibold tabular-nums">
+          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-mono font-semibold tabular-nums">
             <Coins className="w-4 h-4" />
             <span>{me.bpBalance.toLocaleString()} BP</span>
           </div>
@@ -562,7 +610,7 @@ export default function BharatPipsApp() {
               <span className="text-xs font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30">
                 Discipline & Risk Mentor
               </span>
-              <span className="text-xs text-slate-400">{me.userId}</span>
+              <span className="text-xs font-mono text-slate-400">{me.userId}</span>
             </div>
 
             {state.activeLossPopup.ruleBreached && (
@@ -614,83 +662,258 @@ export default function BharatPipsApp() {
 
         <main className="flex-1 p-4 pb-20 md:pb-6 max-w-6xl w-full mx-auto space-y-5">
           {tab === "overview" && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-                <div className="lg:col-span-2 rounded-2xl bg-[#131822] border border-slate-800 p-5 space-y-4">
-                  <div className="flex items-center justify-between flex-wrap gap-2">
-                    <div>
-                      <h1 className="text-lg font-bold text-white">
-                        {me.nickname} • Account #{me.userId}
-                      </h1>
-                      <p className="text-xs text-slate-400">
-                        Mode: <strong className="text-emerald-300 uppercase">{state.activeMode}</strong>
-                      </p>
+            <div className="space-y-5">
+              {/* Hero Trader Identity Banner */}
+              <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#151D2B] via-[#121722] to-[#0E131C] border border-slate-800 p-5 sm:p-6 shadow-xl">
+                <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+                  <div className="flex items-start sm:items-center gap-4">
+                    <TraderAvatarBadge avatarId={me.avatarId} size="lg" />
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">{me.nickname}</h1>
+                        <button
+                          type="button"
+                          onClick={handleCopyAccountId}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/35 font-mono text-xs font-semibold hover:bg-indigo-500/25 transition"
+                          title="Copy Account Number"
+                        >
+                          <span>#{me.userId}</span>
+                          {copiedId ? <Check className="w-3.5 h-3.5 text-emerald-300" /> : <Copy className="w-3.5 h-3.5" />}
+                        </button>
+                        <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/30 font-medium">
+                          {me.tradingStyle}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2 flex-wrap text-xs text-slate-400">
+                        <span>{me.roleTitle}</span>
+                        <span>•</span>
+                        <span>Emblem: <strong className="text-slate-200">{selectedAvatarMeta.label}</strong></span>
+                        <span>•</span>
+                        <span>
+                          Risk Alert: <strong className="font-mono text-amber-300">{me.drawdownAlertPct}%</strong>
+                        </span>
+                      </div>
                     </div>
-                    <button
-                      onClick={() => setTab("wallet")}
-                      className="px-3.5 py-2 rounded-xl bg-emerald-500 text-slate-950 font-semibold text-xs hover:bg-emerald-400"
-                    >
-                      + Topup BP & Coupon
-                    </button>
                   </div>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    <div className="p-3 rounded-xl bg-slate-900/90 border border-slate-800">
-                      <div className="text-[11px] text-slate-400">BP Balance</div>
-                      <div className="text-base font-bold text-amber-300 tabular-nums mt-0.5">
-                        {me.bpBalance.toLocaleString()} BP
-                      </div>
-                    </div>
-                    <div className="p-3 rounded-xl bg-slate-900/90 border border-slate-800">
-                      <div className="text-[11px] text-slate-400">Wins / Losses</div>
-                      <div className="text-base font-bold text-white tabular-nums mt-0.5">
-                        {me.wins}W / {me.losses}L
-                      </div>
-                    </div>
-                    <div className="p-3 rounded-xl bg-slate-900/90 border border-slate-800">
-                      <div className="text-[11px] text-slate-400">Streak</div>
-                      <div className="text-base font-bold text-emerald-400 tabular-nums mt-0.5">{me.streak}</div>
-                    </div>
-                    <div className="p-3 rounded-xl bg-slate-900/90 border border-slate-800">
-                      <div className="text-[11px] text-slate-400">Profile Likes</div>
-                      <div className="text-base font-bold text-rose-400 tabular-nums mt-0.5">{me.likes}</div>
-                    </div>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <button
+                      onClick={() => toggleProfileLike(me.userId)}
+                      className={`py-2.5 px-4 rounded-xl font-semibold text-xs inline-flex items-center gap-2 border transition ${
+                        me.likedByMe
+                          ? "bg-rose-500/20 text-rose-300 border-rose-500/40"
+                          : "bg-slate-900/90 text-slate-200 border-slate-700 hover:border-rose-500/40"
+                      }`}
+                    >
+                      <Heart className={`w-4 h-4 ${me.likedByMe ? "fill-rose-400 text-rose-400" : ""}`} />
+                      <span className="font-mono tabular-nums">Likes ({me.likes})</span>
+                    </button>
+
+                    <button
+                      onClick={() => setTab("wallet")}
+                      className="py-2.5 px-4 rounded-xl bg-emerald-500 text-slate-950 font-semibold text-xs hover:bg-emerald-400 transition"
+                    >
+                      + Topup BP
+                    </button>
                   </div>
                 </div>
 
-                <div className="rounded-2xl bg-[#131822] border border-slate-800 p-5 flex flex-col justify-between space-y-4">
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
-                        #{me.userId}
-                      </span>
-                      <span className="text-xs text-slate-400">{me.roleTitle}</span>
-                    </div>
-                    <div>
-                      <div className="text-xl font-bold text-white">{me.nickname}</div>
-                      <div className="text-xs text-slate-400 mt-0.5">
-                        Goal: {me.goalTitle || "Not set"}
-                      </div>
-                    </div>
+                {/* Goal Progress Strip */}
+                <div className="mt-5 p-3.5 rounded-xl bg-slate-950/60 border border-slate-800/90 space-y-2">
+                  <div className="flex items-center justify-between text-xs gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-slate-200 font-medium">
+                      <Target className="w-4 h-4 text-emerald-400 shrink-0" />
+                      <span>{me.goalTitle || "Neeche Profile Settings mein apna Trading Goal set karein"}</span>
+                    </span>
+                    <span className="font-mono text-emerald-300 font-semibold tabular-nums">{clampedGoalPct}%</span>
                   </div>
-
-                  <button
-                    onClick={() => toggleProfileLike(me.userId)}
-                    className={`w-full py-2.5 px-4 rounded-xl font-semibold text-xs flex items-center justify-center gap-2 border transition ${
-                      me.likedByMe
-                        ? "bg-rose-500/20 text-rose-300 border-rose-500/40"
-                        : "bg-slate-900 text-slate-200 border-slate-700 hover:border-rose-500/40"
-                    }`}
-                  >
-                    <Heart className={`w-4 h-4 ${me.likedByMe ? "fill-rose-400 text-rose-400" : ""}`} />
-                    <span>Like ({me.likes})</span>
-                  </button>
+                  <div className="h-2 w-full rounded-full bg-slate-800 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-300 transition-all duration-300"
+                      style={{ width: `${clampedGoalPct}%` }}
+                    />
+                  </div>
                 </div>
               </div>
 
-              <form onSubmit={handleProfileSave} className="rounded-2xl bg-[#131822] border border-slate-800 p-5 space-y-3">
-                <h2 className="text-sm font-bold text-white">Profile Settings (#{me.userId})</h2>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              {/* 6 Key Trader Stats */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                <div className="p-3.5 rounded-2xl bg-[#131822] border border-slate-800">
+                  <div className="text-[11px] text-slate-400">BP Balance</div>
+                  <div className="text-base font-mono font-bold text-amber-300 tabular-nums mt-1">
+                    {me.bpBalance.toLocaleString()} BP
+                  </div>
+                </div>
+                <div className="p-3.5 rounded-2xl bg-[#131822] border border-slate-800">
+                  <div className="text-[11px] text-slate-400">Wins / Losses</div>
+                  <div className="text-base font-mono font-bold text-white tabular-nums mt-1">
+                    {me.wins}W / {me.losses}L
+                  </div>
+                </div>
+                <div className="p-3.5 rounded-2xl bg-[#131822] border border-slate-800">
+                  <div className="text-[11px] text-slate-400">Win Rate</div>
+                  <div className="text-base font-mono font-bold text-cyan-300 tabular-nums mt-1">{winRatePct}%</div>
+                </div>
+                <div className="p-3.5 rounded-2xl bg-[#131822] border border-slate-800">
+                  <div className="text-[11px] text-slate-400">Streak / Best</div>
+                  <div className="text-base font-mono font-bold text-emerald-400 tabular-nums mt-1">
+                    {me.streak} / {Math.max(me.streak, me.bestStreak)}
+                  </div>
+                </div>
+                <div className="p-3.5 rounded-2xl bg-[#131822] border border-slate-800">
+                  <div className="text-[11px] text-slate-400">Active Arena</div>
+                  <div className="text-base font-mono font-bold text-indigo-300 tabular-nums mt-1">
+                    {activeCompsCount}C • {activeBattlesCount}B
+                  </div>
+                </div>
+                <div className="p-3.5 rounded-2xl bg-[#131822] border border-slate-800">
+                  <div className="text-[11px] text-slate-400">Profile Likes</div>
+                  <div className="text-base font-mono font-bold text-rose-400 tabular-nums mt-1">{me.likes}</div>
+                </div>
+              </div>
+
+              {/* Public Player Report (Weekly / Monthly) */}
+              <div className="rounded-2xl bg-[#131822] border border-slate-800 p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <BarChart3 className="w-4 h-4 text-emerald-400" />
+                    <h2 className="text-sm font-bold text-white">Public Trader Performance Report</h2>
+                    <span
+                      className={`text-[11px] px-2 py-0.5 rounded-full border inline-flex items-center gap-1 ${
+                        me.publicReports
+                          ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/30"
+                          : "bg-slate-800 text-slate-400 border-slate-700"
+                      }`}
+                    >
+                      {me.publicReports ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
+                      {me.publicReports ? "Visible to Players" : "Private"}
+                    </span>
+                  </div>
+
+                  <div className="flex rounded-xl bg-slate-900 p-1 border border-slate-800 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setReportTab("weekly")}
+                      className={`px-3 py-1 rounded-lg font-medium transition ${
+                        reportTab === "weekly" ? "bg-emerald-500 text-slate-950 font-semibold" : "text-slate-400 hover:text-white"
+                      }`}
+                    >
+                      Weekly Report
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setReportTab("monthly")}
+                      className={`px-3 py-1 rounded-lg font-medium transition ${
+                        reportTab === "monthly" ? "bg-emerald-500 text-slate-950 font-semibold" : "text-slate-400 hover:text-white"
+                      }`}
+                    >
+                      Monthly Report
+                    </button>
+                  </div>
+                </div>
+
+                {reportTab === "weekly" ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                    <div className="p-3.5 rounded-xl bg-slate-900/80 border border-slate-800">
+                      <div className="text-slate-400 flex items-center gap-1.5">
+                        <Calendar className="w-3.5 h-3.5 text-emerald-400" /> This Week Record
+                      </div>
+                      <div className="text-sm font-mono font-bold text-white mt-1.5">
+                        {me.wins} Wins • {me.losses} Losses
+                      </div>
+                    </div>
+                    <div className="p-3.5 rounded-xl bg-slate-900/80 border border-slate-800">
+                      <div className="text-slate-400">Discipline Limit</div>
+                      <div className="text-sm font-mono font-bold text-amber-300 mt-1.5">
+                        Max {me.drawdownAlertPct}% Daily Drawdown
+                      </div>
+                    </div>
+                    <div className="p-3.5 rounded-xl bg-slate-900/80 border border-slate-800">
+                      <div className="text-slate-400">Trading Style</div>
+                      <div className="text-sm font-bold text-emerald-300 mt-1.5">{me.tradingStyle}</div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                    <div className="p-3.5 rounded-xl bg-slate-900/80 border border-slate-800">
+                      <div className="text-slate-400">Monthly Consistency</div>
+                      <div className="text-sm font-mono font-bold text-cyan-300 mt-1.5">{winRatePct}% Win Rate</div>
+                    </div>
+                    <div className="p-3.5 rounded-xl bg-slate-900/80 border border-slate-800">
+                      <div className="text-slate-400">Peak Win Streak</div>
+                      <div className="text-sm font-mono font-bold text-emerald-400 mt-1.5">
+                        {Math.max(me.streak, me.bestStreak)} Streak
+                      </div>
+                    </div>
+                    <div className="p-3.5 rounded-xl bg-slate-900/80 border border-slate-800">
+                      <div className="text-slate-400">Arenas Entered</div>
+                      <div className="text-sm font-mono font-bold text-indigo-300 mt-1.5">
+                        {activeCompsCount + activeBattlesCount} Total Events
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Profile Customization + 40 Trader Logo Avatars */}
+              <form onSubmit={handleProfileSave} className="rounded-2xl bg-[#131822] border border-slate-800 p-5 space-y-5">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <div>
+                    <h2 className="text-sm font-bold text-white flex items-center gap-2">
+                      <Sparkles className="w-4 h-4 text-emerald-400" /> Customize Trader Profile (#{me.userId})
+                    </h2>
+                    <p className="text-xs text-slate-400 mt-0.5">
+                      Apna Trader Logo Avatar, Nickname, Goal aur Report Privacy select karein.
+                    </p>
+                  </div>
+                  <button
+                    type="submit"
+                    className="px-5 py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-semibold text-xs hover:bg-emerald-400 transition"
+                  >
+                    Save Profile & Avatar
+                  </button>
+                </div>
+
+                {/* 40 Trader Logo/Emblem Avatar Selector */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-slate-300 font-medium">Choose Trader Logo Avatar (40 Emblems)</span>
+                    <span className="text-emerald-300 font-medium">
+                      Selected: {getTraderAvatar(profileAvatarInput).label}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 gap-2 max-h-56 overflow-y-auto p-2.5 rounded-xl bg-slate-950/70 border border-slate-800">
+                    {TRADER_AVATARS.map((av) => {
+                      const active = profileAvatarInput === av.id;
+                      return (
+                        <button
+                          key={av.id}
+                          type="button"
+                          onClick={() => setProfileAvatarInput(av.id)}
+                          title={av.label}
+                          className={`group flex flex-col items-center justify-center p-2 rounded-xl border transition ${
+                            active
+                              ? "bg-emerald-500/20 border-emerald-400 ring-2 ring-emerald-400/40"
+                              : "bg-slate-900/80 border-slate-800 hover:border-slate-600"
+                          }`}
+                        >
+                          <div
+                            className={`w-9 h-9 rounded-lg border ${av.ringClass} bg-gradient-to-br ${av.bgClass} flex items-center justify-center`}
+                          >
+                            <span className={av.iconColor}>{av.renderIcon("w-4 h-4")}</span>
+                          </div>
+                          <span className="text-[10px] text-slate-300 truncate w-full text-center mt-1">
+                            {av.label}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Profile Inputs */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
                   <div>
                     <label className="text-slate-300 block mb-1">Nickname</label>
                     <input
@@ -701,6 +924,32 @@ export default function BharatPipsApp() {
                     />
                   </div>
                   <div>
+                    <label className="text-slate-300 block mb-1">Trading Style</label>
+                    <select
+                      value={profileStyleInput}
+                      onChange={(e) => setProfileStyleInput(e.target.value)}
+                      className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white"
+                    >
+                      <option value="Intraday">Intraday</option>
+                      <option value="Scalper">Scalper</option>
+                      <option value="Swing">Swing Trader</option>
+                      <option value="Price Action">Price Action</option>
+                      <option value="Risk First">Risk First</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-slate-300 block mb-1">Drawdown Alert (%)</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={50}
+                      step="0.5"
+                      value={profileDdAlertInput}
+                      onChange={(e) => setProfileDdAlertInput(Number(e.target.value))}
+                      className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
                     <label className="text-slate-300 block mb-1">Trading Goal</label>
                     <input
                       value={profileGoalInput}
@@ -709,13 +958,38 @@ export default function BharatPipsApp() {
                       className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white"
                     />
                   </div>
+                  <div>
+                    <label className="text-slate-300 block mb-1">Goal Progress (%)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={profileGoalPctInput}
+                      onChange={(e) => setProfileGoalPctInput(Number(e.target.value))}
+                      className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono"
+                    />
+                  </div>
                 </div>
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-semibold text-xs hover:bg-emerald-400"
-                >
-                  Save Profile
-                </button>
+
+                <div className="flex items-center justify-between p-3 rounded-xl bg-slate-900/70 border border-slate-800 text-xs">
+                  <div>
+                    <div className="font-medium text-white">Show Weekly & Monthly Report to Other Players</div>
+                    <div className="text-slate-400 text-[11px]">
+                      On rakhne par friends aur leaderboard players aapka report dekh sakenge.
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setProfilePublicReportsInput(!profilePublicReportsInput)}
+                    className={`px-3.5 py-1.5 rounded-lg font-semibold transition ${
+                      profilePublicReportsInput
+                        ? "bg-emerald-500 text-slate-950"
+                        : "bg-slate-800 text-slate-300 border border-slate-700"
+                    }`}
+                  >
+                    {profilePublicReportsInput ? "Public (ON)" : "Private (OFF)"}
+                  </button>
+                </div>
               </form>
             </div>
           )}
@@ -729,7 +1003,7 @@ export default function BharatPipsApp() {
                     Loss / rule breach hone par Hinglish mentor popup open hoga.
                   </p>
                 </div>
-                <span className="text-xs px-3 py-1 rounded-full bg-slate-900 border border-slate-700 text-emerald-300">
+                <span className="text-xs font-mono px-3 py-1 rounded-full bg-slate-900 border border-slate-700 text-emerald-300">
                   Drawdown Alert: {me.drawdownAlertPct}%
                 </span>
               </div>
@@ -760,7 +1034,7 @@ export default function BharatPipsApp() {
                     return (
                       <div key={comp.id} className="rounded-2xl bg-[#131822] border border-slate-800 p-5 space-y-3">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-bold text-emerald-300">{comp.id}</span>
+                          <span className="text-xs font-mono font-bold text-emerald-300">{comp.id}</span>
                           <span className="text-xs px-2.5 py-0.5 rounded-full bg-slate-900 border border-slate-700 text-amber-300">
                             {comp.status}
                           </span>
@@ -820,7 +1094,7 @@ export default function BharatPipsApp() {
                     value={friendQuery}
                     onChange={(e) => setFriendQuery(e.target.value)}
                     placeholder="Account # (e.g. BP002)"
-                    className="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
+                    className="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white font-mono"
                   />
                   <button
                     onClick={() => {
@@ -846,8 +1120,23 @@ export default function BharatPipsApp() {
                   </div>
                 ))}
 
-                <div className="text-xs text-slate-400">
-                  Friends: {state.friends.length === 0 ? "None yet" : state.friends.join(", ")}
+                <div className="space-y-1.5">
+                  {state.friends.length === 0 ? (
+                    <div className="text-xs text-slate-400">Friends: None yet</div>
+                  ) : (
+                    state.friends.map((fid) => {
+                      const fUser = state.users[fid];
+                      return (
+                        <div key={fid} className="flex items-center gap-2 p-2 rounded-xl bg-slate-900 border border-slate-800 text-xs">
+                          <TraderAvatarBadge avatarId={fUser?.avatarId} size="sm" />
+                          <div>
+                            <div className="font-semibold text-white">{fUser?.nickname || fid}</div>
+                            <div className="text-[11px] font-mono text-slate-400">#{fid}</div>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
                 </div>
               </div>
 
@@ -867,7 +1156,7 @@ export default function BharatPipsApp() {
                       max={10}
                       value={battleMax}
                       onChange={(e) => setBattleMax(Number(e.target.value))}
-                      className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs"
+                      className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono"
                     />
                     <input
                       type="number"
@@ -875,7 +1164,7 @@ export default function BharatPipsApp() {
                       step={100}
                       value={battleCap}
                       onChange={(e) => setBattleCap(Number(e.target.value))}
-                      className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs"
+                      className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono"
                     />
                   </div>
                   <button
@@ -893,10 +1182,10 @@ export default function BharatPipsApp() {
                   <div key={room.roomId} className="rounded-2xl bg-[#131822] border border-slate-800 p-4 space-y-3">
                     <div className="flex items-center justify-between flex-wrap gap-2">
                       <div>
-                        <span className="text-xs font-bold text-indigo-300">{room.roomId}</span>
+                        <span className="text-xs font-mono font-bold text-indigo-300">{room.roomId}</span>
                         <h4 className="text-sm font-bold text-white">{room.title}</h4>
                       </div>
-                      <span className="text-xs text-slate-400">
+                      <span className="text-xs font-mono text-slate-400">
                         {room.players.length}/{room.maxPlayers} • Cap: {room.startingCapitalBp.toLocaleString()} BP
                       </span>
                     </div>
@@ -908,10 +1197,13 @@ export default function BharatPipsApp() {
                             key={p.userId}
                             className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-800 text-xs"
                           >
-                            <span>
-                              #{idx + 1} <strong>{p.userId}</strong> ({p.nickname})
+                            <span className="flex items-center gap-2">
+                              <TraderAvatarBadge avatarId={state.users[p.userId]?.avatarId} size="sm" />
+                              <span>
+                                #{idx + 1} <strong className="font-mono">{p.userId}</strong> ({p.nickname})
+                              </span>
                             </span>
-                            <span className="font-bold tabular-nums text-emerald-400">
+                            <span className="font-mono font-bold tabular-nums text-emerald-400">
                               {p.pnlPct >= 0 ? `+${p.pnlPct}% P&L` : `${p.pnlPct}% P&L`}
                             </span>
                           </div>
@@ -934,7 +1226,7 @@ export default function BharatPipsApp() {
                     min={50}
                     value={topupInr}
                     onChange={(e) => setTopupInr(e.target.value)}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
+                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white font-mono"
                   />
                 </div>
                 <div>
@@ -942,7 +1234,7 @@ export default function BharatPipsApp() {
                   <input
                     value={couponInput}
                     onChange={(e) => setCouponInput(e.target.value)}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white uppercase"
+                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white uppercase font-mono"
                   />
                 </div>
                 <button
@@ -965,7 +1257,7 @@ export default function BharatPipsApp() {
                           <div className="font-semibold text-white">{tx.note}</div>
                           <div className="text-[11px] text-slate-400">{tx.timestamp}</div>
                         </div>
-                        <div className={`font-bold tabular-nums ${tx.amountBp >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
+                        <div className={`font-mono font-bold tabular-nums ${tx.amountBp >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
                           {tx.amountBp >= 0 ? `+${tx.amountBp} BP` : `${tx.amountBp} BP`}
                         </div>
                       </div>
@@ -1010,7 +1302,7 @@ export default function BharatPipsApp() {
                     disabled={me.kyc.locked}
                     value={kycForm.aadhaarNumber}
                     onChange={(e) => setKycForm({ ...kycForm, aadhaarNumber: e.target.value })}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 disabled:opacity-60"
+                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 font-mono disabled:opacity-60"
                   />
                 </div>
                 <div>
@@ -1019,7 +1311,7 @@ export default function BharatPipsApp() {
                     disabled={me.kyc.locked}
                     value={kycForm.panNumber}
                     onChange={(e) => setKycForm({ ...kycForm, panNumber: e.target.value.toUpperCase() })}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 uppercase disabled:opacity-60"
+                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 uppercase font-mono disabled:opacity-60"
                   />
                 </div>
                 <div>
@@ -1073,7 +1365,7 @@ export default function BharatPipsApp() {
                   <h2 className="text-base font-bold text-white">Support Chat ({rootAdminEmail})</h2>
                   <p className="text-xs text-slate-400">Limit: 10 messages / 4 hours.</p>
                 </div>
-                <span className="text-xs px-3 py-1 rounded-full bg-slate-900 border border-slate-700 text-emerald-300 tabular-nums">
+                <span className="text-xs font-mono px-3 py-1 rounded-full bg-slate-900 border border-slate-700 text-emerald-300 tabular-nums">
                   {remaining4h} / 10 left in 4h
                 </span>
               </div>
@@ -1141,7 +1433,7 @@ export default function BharatPipsApp() {
                     value={newCode}
                     onChange={(e) => setNewCode(e.target.value.toUpperCase())}
                     placeholder="Coupon Code"
-                    className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2"
+                    className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 font-mono"
                   />
                   <select
                     value={newDiscType}
@@ -1156,34 +1448,34 @@ export default function BharatPipsApp() {
                     value={newDiscVal}
                     onChange={(e) => setNewDiscVal(Number(e.target.value))}
                     placeholder="Discount"
-                    className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2"
+                    className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 font-mono"
                   />
                   <input
                     type="number"
                     value={newMinInr}
                     onChange={(e) => setNewMinInr(Number(e.target.value))}
                     placeholder="Min INR"
-                    className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2"
+                    className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 font-mono"
                   />
                   <input
                     type="date"
                     value={newValidUntil}
                     onChange={(e) => setNewValidUntil(e.target.value)}
-                    className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2"
+                    className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 font-mono"
                   />
                   <input
                     type="number"
                     value={newMaxUses}
                     onChange={(e) => setNewMaxUses(Number(e.target.value))}
                     placeholder="Max Total Uses"
-                    className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2"
+                    className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 font-mono"
                   />
                   <input
                     type="number"
                     value={newPerUser}
                     onChange={(e) => setNewPerUser(Number(e.target.value))}
                     placeholder="Per User Limit"
-                    className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2"
+                    className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 font-mono"
                   />
                   <button
                     onClick={async () => {
@@ -1231,48 +1523,48 @@ export default function BharatPipsApp() {
                     value={compEntryBp}
                     onChange={(e) => setCompEntryBp(Number(e.target.value))}
                     placeholder="Entry BP"
-                    className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2"
+                    className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 font-mono"
                   />
                   <input
                     value={compPass}
                     onChange={(e) => setCompPass(e.target.value)}
                     placeholder="Pass Code"
-                    className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2"
+                    className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 font-mono"
                   />
                   <input
                     type="number"
                     value={compPrizeBp}
                     onChange={(e) => setCompPrizeBp(Number(e.target.value))}
                     placeholder="Prize Pool BP"
-                    className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2"
+                    className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 font-mono"
                   />
                   <input
                     type="number"
                     value={compMaxSeats}
                     onChange={(e) => setCompMaxSeats(Number(e.target.value))}
                     placeholder="Max Seats"
-                    className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2"
+                    className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 font-mono"
                   />
                   <input
                     type="number"
                     value={compMinSeats}
                     onChange={(e) => setCompMinSeats(Number(e.target.value))}
                     placeholder="Min Seats"
-                    className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2"
+                    className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 font-mono"
                   />
                   <input
                     type="number"
                     value={compDailyDd}
                     onChange={(e) => setCompDailyDd(Number(e.target.value))}
                     placeholder="Daily DD %"
-                    className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2"
+                    className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 font-mono"
                   />
                   <input
                     type="number"
                     value={compTotalDd}
                     onChange={(e) => setCompTotalDd(Number(e.target.value))}
                     placeholder="Total DD %"
-                    className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2"
+                    className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 font-mono"
                   />
                   <button
                     onClick={async () => {
@@ -1308,7 +1600,7 @@ export default function BharatPipsApp() {
                 {state.competitions.map((c) => (
                   <div key={c.id} className="p-3 rounded-xl bg-slate-900 border border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div>
-                      <strong>{c.id}</strong> • {c.title} • Seats: {c.joinedIds.length}/{c.maxEntries} • Status:{" "}
+                      <strong className="font-mono">{c.id}</strong> • {c.title} • Seats: {c.joinedIds.length}/{c.maxEntries} • Status:{" "}
                       <span className="text-amber-300">{c.status}</span>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
@@ -1338,14 +1630,14 @@ export default function BharatPipsApp() {
                     value={kycLookupId}
                     onChange={(e) => setKycLookupId(e.target.value.toUpperCase())}
                     placeholder="BP001"
-                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs"
+                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono"
                   />
                   {state.users[kycLookupId] ? (
                     <div className="p-3 rounded-xl bg-slate-900 border border-slate-800 text-xs space-y-1">
-                      <div><strong>Account #:</strong> {state.users[kycLookupId].userId}</div>
+                      <div><strong>Account #:</strong> <span className="font-mono">{state.users[kycLookupId].userId}</span></div>
                       <div><strong>Name:</strong> {state.users[kycLookupId].kyc.fullName || "—"}</div>
-                      <div><strong>Aadhaar:</strong> {state.users[kycLookupId].kyc.aadhaarNumber || "—"}</div>
-                      <div><strong>PAN:</strong> {state.users[kycLookupId].kyc.panNumber || "—"}</div>
+                      <div><strong>Aadhaar:</strong> <span className="font-mono">{state.users[kycLookupId].kyc.aadhaarNumber || "—"}</span></div>
+                      <div><strong>PAN:</strong> <span className="font-mono">{state.users[kycLookupId].kyc.panNumber || "—"}</span></div>
                       <div><strong>Email:</strong> {state.users[kycLookupId].kyc.email || "—"}</div>
                       <div><strong>Instagram:</strong> {state.users[kycLookupId].kyc.instagramId || "—"}</div>
                       <div><strong>Status:</strong> {state.users[kycLookupId].kyc.status}</div>
@@ -1375,7 +1667,7 @@ export default function BharatPipsApp() {
                     <select
                       value={adminSelectedThreadUser}
                       onChange={(e) => setAdminSelectedThreadUser(e.target.value)}
-                      className="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs"
+                      className="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs font-mono"
                     >
                       {Object.keys(state.users).map((uid) => (
                         <option key={uid} value={uid}>
