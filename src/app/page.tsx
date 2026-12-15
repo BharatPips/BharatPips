@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Activity,
   Award,
@@ -10,8 +10,8 @@ import {
   Flame,
   Heart,
   Lock,
+  LogOut,
   MessageSquare,
-  RotateCcw,
   ShieldCheck,
   Swords,
   Ticket,
@@ -35,8 +35,14 @@ type NavTab =
 export default function BharatPipsApp() {
   const {
     state,
+    authUser,
+    authLoading,
+    isRootAdmin,
     rootAdminEmail,
     supabaseConnected,
+    signUpWithEmail,
+    signInWithEmail,
+    signOutUser,
     setMode,
     toggleProfileLike,
     submitKyc,
@@ -53,8 +59,14 @@ export default function BharatPipsApp() {
     createPrivateBattle,
     sendSupportMessage,
     getRemainingUserMessages4h,
-    resetLocalClean,
   } = usePlatform();
+
+  const [authMode, setAuthMode] = useState<"login" | "signup">("login");
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPass, setAuthPass] = useState("");
+  const [authNick, setAuthNick] = useState("");
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [submittingAuth, setSubmittingAuth] = useState(false);
 
   const [tab, setTab] = useState<NavTab>("overview");
   const [bannerMsg, setBannerMsg] = useState<string | null>(null);
@@ -64,14 +76,28 @@ export default function BharatPipsApp() {
 
   const me = state.users[state.currentUserId];
   const [kycForm, setKycForm] = useState({
-    fullName: me?.kyc.fullName || "",
-    aadhaarNumber: me?.kyc.aadhaarNumber || "",
-    panNumber: me?.kyc.panNumber || "",
-    email: me?.kyc.email || "",
-    mobile: me?.kyc.mobile || "",
-    cityState: me?.kyc.cityState || "",
-    instagramId: me?.kyc.instagramId || "",
+    fullName: "",
+    aadhaarNumber: "",
+    panNumber: "",
+    email: "",
+    mobile: "",
+    cityState: "",
+    instagramId: "",
   });
+
+  useEffect(() => {
+    if (me) {
+      setKycForm({
+        fullName: me.kyc.fullName || "",
+        aadhaarNumber: me.kyc.aadhaarNumber || "",
+        panNumber: me.kyc.panNumber || "",
+        email: me.kyc.email || authUser?.email || "",
+        mobile: me.kyc.mobile || "",
+        cityState: me.kyc.cityState || "",
+        instagramId: me.kyc.instagramId || "",
+      });
+    }
+  }, [me, authUser]);
 
   const [friendQuery, setFriendQuery] = useState("");
   const [battleTitle, setBattleTitle] = useState("");
@@ -102,21 +128,147 @@ export default function BharatPipsApp() {
 
   const [kycLookupId, setKycLookupId] = useState("BP001");
 
-  if (!me) return null;
+  const handleAuthSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError(null);
+    setSubmittingAuth(true);
+    const res =
+      authMode === "signup"
+        ? await signUpWithEmail(authEmail, authPass, authNick)
+        : await signInWithEmail(authEmail, authPass);
+    setSubmittingAuth(false);
+    if (!res.ok) setAuthError(res.error || "Authentication failed");
+  };
+
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-[#0B0E14] text-slate-200 flex items-center justify-center text-sm">
+        Connecting to BharatPips...
+      </div>
+    );
+  }
+
+  // Real Auth Gate (No fake data shown before login)
+  if (!authUser || !me) {
+    return (
+      <div className="min-h-screen bg-[#0B0E14] text-slate-100 flex flex-col items-center justify-center p-4">
+        <div className="max-w-md w-full rounded-2xl bg-[#131822] border border-slate-800 p-6 shadow-2xl space-y-5">
+          <div className="flex flex-col items-center text-center space-y-2">
+            <img
+              src="/logo.png"
+              alt="BharatPips"
+              className="h-20 w-auto max-w-[260px] object-contain px-3 py-1.5 rounded-xl bg-[#0E131D] border border-slate-700/80"
+            />
+            <p className="text-xs text-slate-400">
+              Discipline-First Skill Battles, Competitions & Trading Terminal
+            </p>
+            <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">
+              Database: {supabaseConnected ? "Supabase Live" : "Offline"}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 rounded-xl bg-slate-900 p-1 border border-slate-800 text-xs">
+            <button
+              type="button"
+              onClick={() => {
+                setAuthMode("login");
+                setAuthError(null);
+              }}
+              className={`py-2 rounded-lg font-semibold transition ${
+                authMode === "login" ? "bg-emerald-500 text-slate-950" : "text-slate-400 hover:text-white"
+              }`}
+            >
+              Login
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAuthMode("signup");
+                setAuthError(null);
+              }}
+              className={`py-2 rounded-lg font-semibold transition ${
+                authMode === "signup" ? "bg-emerald-500 text-slate-950" : "text-slate-400 hover:text-white"
+              }`}
+            >
+              Create Account
+            </button>
+          </div>
+
+          {authError && (
+            <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-xs text-rose-200">
+              {authError}
+            </div>
+          )}
+
+          <form onSubmit={handleAuthSubmit} className="space-y-3 text-xs">
+            {authMode === "signup" && (
+              <div>
+                <label className="text-slate-300 block mb-1">Trader Nickname</label>
+                <input
+                  required
+                  value={authNick}
+                  onChange={(e) => setAuthNick(e.target.value)}
+                  placeholder="e.g. Dharmesh_FX"
+                  className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-white"
+                />
+              </div>
+            )}
+
+            <div>
+              <label className="text-slate-300 block mb-1">Email Address</label>
+              <input
+                type="email"
+                required
+                value={authEmail}
+                onChange={(e) => setAuthEmail(e.target.value)}
+                placeholder="you@example.com"
+                className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-white"
+              />
+            </div>
+
+            <div>
+              <label className="text-slate-300 block mb-1">Password</label>
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={authPass}
+                onChange={(e) => setAuthPass(e.target.value)}
+                placeholder="Minimum 6 characters"
+                className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-white"
+              />
+            </div>
+
+            <button
+              disabled={submittingAuth}
+              type="submit"
+              className="w-full py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-semibold hover:bg-emerald-400 disabled:opacity-60"
+            >
+              {submittingAuth
+                ? "Please wait..."
+                : authMode === "signup"
+                ? "Create Account & Get Permanent BP ID"
+                : "Sign In"}
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
 
   const remaining4h = getRemainingUserMessages4h(me.userId);
   const myThread = state.supportThreads[me.userId] || [];
   const adminThread = state.supportThreads[adminSelectedThreadUser] || [];
 
-  const handleKycSubmit = (e: React.FormEvent) => {
+  const handleKycSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = submitKyc(kycForm);
+    const res = await submitKyc(kycForm);
     setBannerMsg(res.ok ? "KYC verified aur lock ho chuki hai." : res.error || "Error");
   };
 
-  const handleTopup = (e: React.FormEvent) => {
+  const handleTopup = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = topupWallet(Number(topupInr), couponInput);
+    const res = await topupWallet(Number(topupInr), couponInput);
     setBannerMsg(
       res.ok ? `Topup complete: ₹${res.finalInr} (+${res.bpCredited} BP)` : res.error || "Topup failed"
     );
@@ -130,7 +282,7 @@ export default function BharatPipsApp() {
     { id: "wallet", label: "Wallet & Coupons", icon: <Wallet className="w-4 h-4" /> },
     { id: "kyc", label: "KYC Lock", icon: <ShieldCheck className="w-4 h-4" /> },
     { id: "support", label: "Support Chat", icon: <MessageSquare className="w-4 h-4" /> },
-    { id: "admin", label: "Galaxy Admin", icon: <Crown className="w-4 h-4" /> },
+    ...(isRootAdmin ? [{ id: "admin" as const, label: "Galaxy Admin", icon: <Crown className="w-4 h-4" /> }] : []),
   ];
 
   return (
@@ -144,7 +296,7 @@ export default function BharatPipsApp() {
           />
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+              <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-semibold">
                 {me.userId}
               </span>
               <span
@@ -156,11 +308,13 @@ export default function BharatPipsApp() {
               >
                 KYC: {me.kyc.status}
               </span>
-              <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
-                Supabase: {supabaseConnected ? "Connected" : "Pending Setup"}
-              </span>
+              {isRootAdmin && (
+                <span className="text-[11px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                  Galaxy Root Admin
+                </span>
+              )}
             </div>
-            <p className="text-xs text-slate-400 mt-1">Root: {rootAdminEmail}</p>
+            <p className="text-xs text-slate-400 mt-1">{authUser.email}</p>
           </div>
         </div>
 
@@ -185,15 +339,11 @@ export default function BharatPipsApp() {
           </div>
 
           <button
-            onClick={() => {
-              resetLocalClean();
-              setBannerMsg("Clean state reset complete.");
-            }}
+            onClick={signOutUser}
             className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-slate-300 hover:text-white text-xs"
-            title="Reset Clean State"
           >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>Clean Reset</span>
+            <LogOut className="w-3.5 h-3.5" />
+            <span>Logout</span>
           </button>
         </div>
       </header>
@@ -359,7 +509,7 @@ export default function BharatPipsApp() {
                   onClick={() => triggerLossCheck(me.drawdownAlertPct, `Daily Drawdown (${me.drawdownAlertPct}%) Breached`)}
                   className="px-4 py-2 rounded-xl bg-rose-500/20 text-rose-300 border border-rose-500/40 font-semibold text-xs hover:bg-rose-500/30"
                 >
-                  Test Loss / Rule Breach Popup
+                  Trigger Drawdown Mentor Alert
                 </button>
               </div>
             </div>
@@ -370,7 +520,7 @@ export default function BharatPipsApp() {
               <h2 className="text-base font-bold text-white">Competitions</h2>
               {state.competitions.length === 0 ? (
                 <div className="rounded-2xl bg-[#131822] border border-slate-800 p-5 text-xs text-slate-400">
-                  Abhi koi live competition publish nahi hua hai. Galaxy Admin se naya competition publish karein.
+                  Abhi koi live competition publish nahi hua hai.
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -407,8 +557,8 @@ export default function BharatPipsApp() {
 
                         <button
                           disabled={joined || waitlisted}
-                          onClick={() => {
-                            const res = joinCompetition(comp.id);
+                          onClick={async () => {
+                            const res = await joinCompetition(comp.id);
                             setBannerMsg(res.message);
                           }}
                           className={`w-full py-2.5 px-4 rounded-xl text-xs font-semibold transition ${
@@ -439,7 +589,7 @@ export default function BharatPipsApp() {
                   <input
                     value={friendQuery}
                     onChange={(e) => setFriendQuery(e.target.value)}
-                    placeholder="User ID or Nickname"
+                    placeholder="User ID (e.g. BP002)"
                     className="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
                   />
                   <button
@@ -499,8 +649,8 @@ export default function BharatPipsApp() {
                     />
                   </div>
                   <button
-                    onClick={() => {
-                      const res = createPrivateBattle(battleTitle, battleMax, battleCap, state.friends);
+                    onClick={async () => {
+                      const res = await createPrivateBattle(battleTitle, battleMax, battleCap, state.friends);
                       setBannerMsg(res.message);
                     }}
                     className="px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-semibold text-xs hover:bg-emerald-400"
@@ -728,8 +878,8 @@ export default function BharatPipsApp() {
                   className="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
                 />
                 <button
-                  onClick={() => {
-                    const res = sendSupportMessage(me.userId, false, chatInput);
+                  onClick={async () => {
+                    const res = await sendSupportMessage(me.userId, false, chatInput);
                     if (!res.ok) setBannerMsg(res.error || "Limit reached");
                     else setChatInput("");
                   }}
@@ -741,7 +891,7 @@ export default function BharatPipsApp() {
             </div>
           )}
 
-          {tab === "admin" && (
+          {tab === "admin" && isRootAdmin && (
             <div className="space-y-4">
               <div className="rounded-2xl bg-[#131822] border border-amber-500/30 p-4 flex items-center justify-between flex-wrap gap-2">
                 <div>
@@ -806,9 +956,9 @@ export default function BharatPipsApp() {
                     className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2"
                   />
                   <button
-                    onClick={() => {
+                    onClick={async () => {
                       if (!newCode.trim()) return;
-                      createCoupon({
+                      await createCoupon({
                         code: newCode,
                         discountType: newDiscType,
                         discountValue: newDiscVal,
@@ -895,9 +1045,9 @@ export default function BharatPipsApp() {
                     className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2"
                   />
                   <button
-                    onClick={() => {
+                    onClick={async () => {
                       if (!compTitle.trim()) return;
-                      createCompetition({
+                      await createCompetition({
                         title: compTitle,
                         status: "Open",
                         entryType: compEntryType,
@@ -935,8 +1085,8 @@ export default function BharatPipsApp() {
                       {(["Open", "Live", "Freeze", "Settled", "Cancelled"] as CompetitionStatus[]).map((st) => (
                         <button
                           key={st}
-                          onClick={() => {
-                            const r = transitionCompetitionStatus(c.id, st);
+                          onClick={async () => {
+                            const r = await transitionCompetitionStatus(c.id, st);
                             setBannerMsg(r.message);
                           }}
                           className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200"
@@ -1023,8 +1173,8 @@ export default function BharatPipsApp() {
                       className="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2"
                     />
                     <button
-                      onClick={() => {
-                        sendSupportMessage(adminSelectedThreadUser, true, adminReplyInput);
+                      onClick={async () => {
+                        await sendSupportMessage(adminSelectedThreadUser, true, adminReplyInput);
                         setAdminReplyInput("");
                       }}
                       className="px-4 py-2 rounded-xl bg-amber-400 text-slate-950 font-semibold"
@@ -1056,10 +1206,12 @@ export default function BharatPipsApp() {
           <Wallet className="w-4 h-4" />
           <span>Wallet</span>
         </button>
-        <button onClick={() => setTab("admin")} className="flex flex-col items-center gap-0.5 text-amber-300">
-          <Crown className="w-4 h-4" />
-          <span>Admin</span>
-        </button>
+        {isRootAdmin && (
+          <button onClick={() => setTab("admin")} className="flex flex-col items-center gap-0.5 text-amber-300">
+            <Crown className="w-4 h-4" />
+            <span>Admin</span>
+          </button>
+        )}
       </nav>
     </div>
   );

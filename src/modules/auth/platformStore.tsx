@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import React, { createContext, useContext, useEffect, useState } from "react";
-import { createClient, SupabaseClient } from "@supabase/supabase-js";
+import { createClient, SupabaseClient, User } from "@supabase/supabase-js";
 import { pickNextLossPopup } from "@/data/lossPopups";
 
 export type AppMode = "practice" | "competition" | "battle";
@@ -125,47 +125,27 @@ export interface PlatformState {
   adminAuditLogs: { id: string; action: string; timestamp: string }[];
 }
 
-const STORAGE_KEY = "bharatpips_clean_state_v1";
 const ROOT_ADMIN_EMAIL = "bharatpipsofficial@gmail.com";
 
-function getSupabaseClient(): SupabaseClient | null {
+let cachedSupabaseClient: SupabaseClient | null | undefined;
+
+export function getSupabaseClient(): SupabaseClient | null {
+  if (cachedSupabaseClient !== undefined) return cachedSupabaseClient;
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) return null;
-  return createClient(url, key);
+  if (!url || !key) {
+    cachedSupabaseClient = null;
+    return null;
+  }
+  cachedSupabaseClient = createClient(url, key);
+  return cachedSupabaseClient;
 }
 
-function createCleanInitialState(): PlatformState {
+function createEmptyState(): PlatformState {
   return {
-    currentUserId: "BP001",
+    currentUserId: "",
     activeMode: "competition",
-    users: {
-      BP001: {
-        userId: "BP001",
-        nickname: "Trader_001",
-        roleTitle: "Trader",
-        bpBalance: 0,
-        wins: 0,
-        losses: 0,
-        streak: 0,
-        likes: 0,
-        likedByMe: false,
-        goalTitle: "",
-        goalProgressPct: 0,
-        drawdownAlertPct: 5,
-        kyc: {
-          fullName: "",
-          aadhaarNumber: "",
-          panNumber: "",
-          email: "",
-          mobile: "",
-          cityState: "",
-          instagramId: "",
-          status: "Unverified",
-          locked: false,
-        },
-      },
-    },
+    users: {},
     friends: [],
     incomingRequests: [],
     walletLedger: {},
@@ -183,101 +163,344 @@ function createCleanInitialState(): PlatformState {
 
 interface PlatformContextValue {
   state: PlatformState;
+  authUser: User | null;
+  authLoading: boolean;
+  isRootAdmin: boolean;
   rootAdminEmail: string;
   supabaseConnected: boolean;
+  signUpWithEmail: (email: string, password: string, nickname: string) => Promise<{ ok: boolean; error?: string }>;
+  signInWithEmail: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
+  signOutUser: () => Promise<void>;
+  refreshAllFromSupabase: () => Promise<void>;
   setMode: (mode: AppMode) => void;
-  toggleProfileLike: (targetUserId: string) => void;
-  submitKyc: (payload: Omit<KycDetails, "status" | "locked" | "adminNote">) => { ok: boolean; error?: string };
-  adminSetKycStatus: (userId: string, status: KycDetails["status"], adminNote?: string) => void;
-  topupWallet: (inrAmount: number, couponCode?: string) => { ok: boolean; error?: string; finalInr?: number; bpCredited?: number };
-  createCoupon: (coupon: Omit<CouponRule, "usedCount">) => void;
-  joinCompetition: (compId: string) => { ok: boolean; message: string };
-  transitionCompetitionStatus: (compId: string, nextStatus: CompetitionStatus) => { ok: boolean; message: string };
-  createCompetition: (comp: Omit<CompetitionItem, "id" | "joinedIds" | "waitlistIds">) => void;
+  toggleProfileLike: (targetUserId: string) => Promise<void>;
+  submitKyc: (payload: Omit<KycDetails, "status" | "locked" | "adminNote">) => Promise<{ ok: boolean; error?: string }>;
+  adminSetKycStatus: (userId: string, status: KycDetails["status"], adminNote?: string) => Promise<void>;
+  topupWallet: (inrAmount: number, couponCode?: string) => Promise<{ ok: boolean; error?: string; finalInr?: number; bpCredited?: number }>;
+  createCoupon: (coupon: Omit<CouponRule, "usedCount">) => Promise<void>;
+  joinCompetition: (compId: string) => Promise<{ ok: boolean; message: string }>;
+  transitionCompetitionStatus: (compId: string, nextStatus: CompetitionStatus) => Promise<{ ok: boolean; message: string }>;
+  createCompetition: (comp: Omit<CompetitionItem, "id" | "joinedIds" | "waitlistIds">) => Promise<void>;
   triggerLossCheck: (lossPct: number, ruleLabel?: string) => void;
   dismissLossPopup: () => void;
   sendFriendRequest: (targetUserIdOrNick: string) => { ok: boolean; message: string };
   acceptFriendRequest: (fromUserId: string) => void;
-  createPrivateBattle: (title: string, maxPlayers: number, startingCapitalBp: number, invitedIds: string[]) => { ok: boolean; message: string };
-  sendSupportMessage: (threadUserId: string, asAdmin: boolean, text: string) => { ok: boolean; error?: string };
+  createPrivateBattle: (title: string, maxPlayers: number, startingCapitalBp: number, invitedIds: string[]) => Promise<{ ok: boolean; message: string }>;
+  sendSupportMessage: (threadUserId: string, asAdmin: boolean, text: string) => Promise<{ ok: boolean; error?: string }>;
   getRemainingUserMessages4h: (userId: string) => number;
-  resetLocalClean: () => void;
 }
 
 const PlatformContext = createContext<PlatformContextValue | null>(null);
 
 export function PlatformProvider({ children }: { children: React.ReactNode }) {
-  const [state, setState] = useState<PlatformState>(() => createCleanInitialState());
-  const [hydrated, setHydrated] = useState(false);
+  const [state, setState] = useState<PlatformState>(() => createEmptyState());
+  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [authLoading, setAuthLoading] = useState<boolean>(true);
   const [nowMs, setNowMs] = useState<number>(0);
-  const [supabaseConnected, setSupabaseConnected] = useState(false);
+  const [supabaseConnected, setSupabaseConnected] = useState<boolean>(false);
 
-  useEffect(() => {
-    const sb = getSupabaseClient();
-    setSupabaseConnected(Boolean(sb));
+  const isRootAdmin = (authUser?.email || "").toLowerCase() === ROOT_ADMIN_EMAIL.toLowerCase();
 
-    try {
-      const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved) as PlatformState;
-        setState(parsed);
+  const ensureProfileForEmail = async (sb: SupabaseClient, email: string, preferredNick?: string): Promise<string> => {
+    const cleanEmail = email.trim().toLowerCase();
+    const { data: existing } = await sb.from("profiles").select("*").eq("email", cleanEmail).maybeSingle();
+    if (existing?.user_id) {
+      return existing.user_id as string;
+    }
+
+    const { data: allProfiles } = await sb.from("profiles").select("user_id");
+    let maxNum = 0;
+    for (const row of allProfiles || []) {
+      const m = /^BP(\d+)$/i.exec(row.user_id || "");
+      if (m) {
+        const num = parseInt(m[1], 10);
+        if (num > maxNum) maxNum = num;
       }
-    } catch {
-      // Ignore storage read errors
-    } finally {
-      setNowMs(Date.now());
-      setHydrated(true);
     }
-  }, []);
+    const nextId = `BP${String(maxNum + 1).padStart(3, "0")}`;
+    const nick = (preferredNick || cleanEmail.split("@")[0] || nextId).replace(/[^a-zA-Z0-9_]/g, "_").slice(0, 18);
 
-  useEffect(() => {
-    if (!hydrated) return;
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // Ignore storage write errors
-    }
-  }, [state, hydrated]);
+    await sb.from("profiles").insert({
+      user_id: nextId,
+      email: cleanEmail,
+      nickname: nick || nextId,
+      role_title: cleanEmail === ROOT_ADMIN_EMAIL ? "Galaxy Root Admin" : "Trader",
+      bp_balance: 0,
+      wins: 0,
+      losses: 0,
+      streak: 0,
+      likes: 0,
+      goal_title: "",
+      goal_progress_pct: 0,
+      drawdown_alert_pct: 5,
+      kyc_status: "Unverified",
+      kyc_locked: false,
+      kyc_data: { email: cleanEmail },
+    });
 
-  const resetLocalClean = () => {
-    try {
-      window.localStorage.removeItem(STORAGE_KEY);
-    } catch {
-      // Ignore
-    }
-    setState(createCleanInitialState());
+    return nextId;
   };
 
-  const addAudit = (prev: PlatformState, action: string) => [
-    { id: `AUD-${prev.adminAuditLogs.length + 1}`, action, timestamp: "Live" },
-    ...prev.adminAuditLogs.slice(0, 49),
-  ];
+  const refreshAllFromSupabase = async (activeEmail?: string) => {
+    const sb = getSupabaseClient();
+    if (!sb) return;
+
+    const [profRes, ledgerRes, coupRes, compRes, batRes, msgRes, audRes] = await Promise.all([
+      sb.from("profiles").select("*").order("user_id", { ascending: true }),
+      sb.from("wallet_ledger").select("*").order("created_at", { ascending: false }),
+      sb.from("coupons").select("*").order("created_at", { ascending: false }),
+      sb.from("competitions").select("*").order("created_at", { ascending: false }),
+      sb.from("private_battles").select("*").order("created_at", { ascending: false }),
+      sb.from("support_messages").select("*").order("created_at", { ascending: true }),
+      sb.from("admin_audit_logs").select("*").order("created_at", { ascending: false }).limit(40),
+    ]);
+
+    const usersMap: Record<string, TraderProfile> = {};
+    let matchedCurrentId = "";
+
+    for (const p of profRes.data || []) {
+      const kd = (p.kyc_data || {}) as Partial<KycDetails>;
+      usersMap[p.user_id] = {
+        userId: p.user_id,
+        nickname: p.nickname,
+        roleTitle: p.role_title || "Trader",
+        bpBalance: Number(p.bp_balance || 0),
+        wins: Number(p.wins || 0),
+        losses: Number(p.losses || 0),
+        streak: Number(p.streak || 0),
+        likes: Number(p.likes || 0),
+        likedByMe: false,
+        goalTitle: p.goal_title || "",
+        goalProgressPct: Number(p.goal_progress_pct || 0),
+        drawdownAlertPct: Number(p.drawdown_alert_pct || 5),
+        kyc: {
+          fullName: kd.fullName || "",
+          aadhaarNumber: kd.aadhaarNumber || "",
+          panNumber: kd.panNumber || "",
+          email: kd.email || p.email || "",
+          mobile: kd.mobile || "",
+          cityState: kd.cityState || "",
+          instagramId: kd.instagramId || "",
+          status: (p.kyc_status as KycDetails["status"]) || "Unverified",
+          locked: Boolean(p.kyc_locked),
+          adminNote: kd.adminNote,
+        },
+      };
+      if (activeEmail && (p.email || "").toLowerCase() === activeEmail.toLowerCase()) {
+        matchedCurrentId = p.user_id;
+      }
+    }
+
+    const ledgerMap: Record<string, WalletTx[]> = {};
+    for (const tx of ledgerRes.data || []) {
+      if (!ledgerMap[tx.user_id]) ledgerMap[tx.user_id] = [];
+      ledgerMap[tx.user_id].push({
+        id: tx.id,
+        type: tx.tx_type as WalletTx["type"],
+        amountBp: Number(tx.amount_bp || 0),
+        inrPaid: tx.inr_paid ?? undefined,
+        couponUsed: tx.coupon_code ?? undefined,
+        note: tx.note || "",
+        timestamp: new Date(tx.created_at).toLocaleString(),
+      });
+    }
+
+    const couponsList: CouponRule[] = (coupRes.data || []).map((c) => ({
+      code: c.code,
+      discountType: c.discount_type as CouponRule["discountType"],
+      discountValue: Number(c.discount_value || 0),
+      maxDiscountInr: c.max_discount_inr ?? undefined,
+      minTopupInr: Number(c.min_topup_inr || 50),
+      validUntil: c.valid_until,
+      maxTotalUses: Number(c.max_total_uses || 100),
+      usedCount: Number(c.used_count || 0),
+      perUserLimit: Number(c.per_user_limit || 1),
+      active: Boolean(c.active),
+    }));
+
+    const compsList: CompetitionItem[] = (compRes.data || []).map((c) => {
+      const r = (c.rules || {}) as Partial<CompetitionItem["rules"]>;
+      return {
+        id: c.id,
+        title: c.title,
+        status: c.status as CompetitionStatus,
+        entryType: c.entry_type as CompetitionItem["entryType"],
+        entryBp: Number(c.entry_bp || 0),
+        requiredPass: c.required_pass ?? undefined,
+        prizePoolBp: Number(c.prize_pool_bp || 0),
+        maxEntries: Number(c.max_entries || 100),
+        minEntries: Number(c.min_entries || 2),
+        joinedIds: c.joined_ids || [],
+        waitlistIds: c.waitlist_ids || [],
+        startAt: c.start_at || "",
+        endAt: c.end_at || "",
+        rules: {
+          maxLeverage: Number(r.maxLeverage || 15),
+          maxDailyDrawdownPct: Number(r.maxDailyDrawdownPct || 5),
+          maxTotalDrawdownPct: Number(r.maxTotalDrawdownPct || 10),
+          minTradingDays: Number(r.minTradingDays || 1),
+          profitTargetPct: Number(r.profitTargetPct || 10),
+        },
+        tieBreakerRule: c.tie_breaker_rule || "",
+      };
+    });
+
+    const battlesList: PrivateBattleRoom[] = (batRes.data || []).map((b) => ({
+      roomId: b.room_id,
+      title: b.title,
+      maxPlayers: Number(b.max_players || 10),
+      startingCapitalBp: Number(b.starting_capital_bp || 1000),
+      durationLabel: b.duration_label || "Live",
+      players: (b.players || []) as BattlePlayer[],
+    }));
+
+    const threadsMap: Record<string, SupportMessage[]> = {};
+    const msgTimestampsMap: Record<string, number[]> = {};
+    for (const m of msgRes.data || []) {
+      if (!threadsMap[m.thread_user_id]) threadsMap[m.thread_user_id] = [];
+      threadsMap[m.thread_user_id].push({
+        id: m.id,
+        senderRole: m.sender_role as "user" | "admin",
+        senderId: m.sender_id,
+        text: m.body,
+        timestamp: new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      });
+      if (m.sender_role === "user") {
+        if (!msgTimestampsMap[m.thread_user_id]) msgTimestampsMap[m.thread_user_id] = [];
+        msgTimestampsMap[m.thread_user_id].push(new Date(m.created_at).getTime());
+      }
+    }
+
+    const audits = (audRes.data || []).map((a) => ({
+      id: a.id,
+      action: a.action,
+      timestamp: new Date(a.created_at).toLocaleTimeString(),
+    }));
+
+    setState((prev) => ({
+      ...prev,
+      currentUserId: matchedCurrentId || prev.currentUserId,
+      users: usersMap,
+      walletLedger: ledgerMap,
+      coupons: couponsList,
+      competitions: compsList,
+      battles: battlesList,
+      supportThreads: threadsMap,
+      userMsgTimestamps: msgTimestampsMap,
+      adminAuditLogs: audits,
+    }));
+  };
+
+  useEffect(() => {
+    setNowMs(Date.now());
+    const sb = getSupabaseClient();
+    setSupabaseConnected(Boolean(sb));
+    if (!sb) {
+      setAuthLoading(false);
+      return;
+    }
+
+    let mounted = true;
+
+    sb.auth.getSession().then(async ({ data }) => {
+      if (!mounted) return;
+      const u = data.session?.user ?? null;
+      setAuthUser(u);
+      if (u?.email) {
+        const uid = await ensureProfileForEmail(sb, u.email);
+        setState((prev) => ({ ...prev, currentUserId: uid }));
+        await refreshAllFromSupabase(u.email);
+      }
+      setAuthLoading(false);
+    });
+
+    const { data: sub } = sb.auth.onAuthStateChange(async (_event, session) => {
+      const u = session?.user ?? null;
+      setAuthUser(u);
+      if (u?.email) {
+        const uid = await ensureProfileForEmail(sb, u.email);
+        setState((prev) => ({ ...prev, currentUserId: uid }));
+        await refreshAllFromSupabase(u.email);
+      } else {
+        setState(createEmptyState());
+      }
+      setAuthLoading(false);
+    });
+
+    return () => {
+      mounted = false;
+      sub.subscription.unsubscribe();
+    };
+  }, []);
+
+  const signUpWithEmail: PlatformContextValue["signUpWithEmail"] = async (email, password, nickname) => {
+    const sb = getSupabaseClient();
+    if (!sb) return { ok: false, error: "Supabase connected nahi hai." };
+    const { data, error } = await sb.auth.signUp({
+      email: email.trim().toLowerCase(),
+      password,
+    });
+    if (error) return { ok: false, error: error.message };
+    if (data.user?.email) {
+      const uid = await ensureProfileForEmail(sb, data.user.email, nickname);
+      setState((prev) => ({ ...prev, currentUserId: uid }));
+      await refreshAllFromSupabase(data.user.email);
+    }
+    return { ok: true };
+  };
+
+  const signInWithEmail: PlatformContextValue["signInWithEmail"] = async (email, password) => {
+    const sb = getSupabaseClient();
+    if (!sb) return { ok: false, error: "Supabase connected nahi hai." };
+    const { data, error } = await sb.auth.signInWithPassword({
+      email: email.trim().toLowerCase(),
+      password,
+    });
+    if (error) return { ok: false, error: error.message };
+    if (data.user?.email) {
+      const uid = await ensureProfileForEmail(sb, data.user.email);
+      setState((prev) => ({ ...prev, currentUserId: uid }));
+      await refreshAllFromSupabase(data.user.email);
+    }
+    return { ok: true };
+  };
+
+  const signOutUser = async () => {
+    const sb = getSupabaseClient();
+    if (sb) await sb.auth.signOut();
+    setAuthUser(null);
+    setState(createEmptyState());
+  };
+
+  const logAuditToDb = async (action: string) => {
+    const sb = getSupabaseClient();
+    if (!sb) return;
+    await sb.from("admin_audit_logs").insert({ id: `AUD-${Date.now()}`, action });
+  };
 
   const setMode = (mode: AppMode) => setState((prev) => ({ ...prev, activeMode: mode }));
 
-  const toggleProfileLike = (targetUserId: string) => {
-    setState((prev) => {
-      const target = prev.users[targetUserId];
-      if (!target) return prev;
-      const nextLiked = !target.likedByMe;
-      return {
-        ...prev,
-        users: {
-          ...prev.users,
-          [targetUserId]: {
-            ...target,
-            likedByMe: nextLiked,
-            likes: Math.max(0, target.likes + (nextLiked ? 1 : -1)),
-          },
-        },
-      };
-    });
+  const toggleProfileLike = async (targetUserId: string) => {
+    const sb = getSupabaseClient();
+    const target = state.users[targetUserId];
+    if (!target || !sb) return;
+    const nextLiked = !target.likedByMe;
+    const nextLikes = Math.max(0, target.likes + (nextLiked ? 1 : -1));
+    await sb.from("profiles").update({ likes: nextLikes }).eq("user_id", targetUserId);
+    setState((prev) => ({
+      ...prev,
+      users: {
+        ...prev.users,
+        [targetUserId]: { ...target, likedByMe: nextLiked, likes: nextLikes },
+      },
+    }));
   };
 
-  const submitKyc: PlatformContextValue["submitKyc"] = (payload) => {
+  const submitKyc: PlatformContextValue["submitKyc"] = async (payload) => {
+    const sb = getSupabaseClient();
     const uid = state.currentUserId;
     const existing = state.users[uid];
-    if (!existing) return { ok: false, error: "User not found" };
+    if (!existing || !sb) return { ok: false, error: "User ya database ready nahi hai." };
     if (existing.kyc.locked && existing.kyc.status === "Verified") {
       return { ok: false, error: "KYC verified aur lock ho chuki hai. Change ke liye admin support se sampark karein." };
     }
@@ -285,52 +508,44 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
       return { ok: false, error: "Full Name, Aadhaar, PAN aur Email ID mandatory hain." };
     }
 
-    setState((prev) => ({
-      ...prev,
-      users: {
-        ...prev.users,
-        [uid]: {
-          ...existing,
-          kyc: {
-            ...payload,
-            status: "Verified",
-            locked: true,
-            adminNote: undefined,
-          },
-        },
-      },
-      adminAuditLogs: addAudit(prev, `KYC Verified & Locked for ${uid}`),
-    }));
+    const kycJson = { ...payload, status: "Verified", locked: true };
+    const { error } = await sb
+      .from("profiles")
+      .update({
+        kyc_status: "Verified",
+        kyc_locked: true,
+        kyc_data: kycJson,
+      })
+      .eq("user_id", uid);
+
+    if (error) return { ok: false, error: error.message };
+    await logAuditToDb(`KYC Verified & Locked for ${uid}`);
+    await refreshAllFromSupabase(authUser?.email);
     return { ok: true };
   };
 
-  const adminSetKycStatus = (userId: string, status: KycDetails["status"], adminNote?: string) => {
-    setState((prev) => {
-      const u = prev.users[userId];
-      if (!u) return prev;
-      return {
-        ...prev,
-        users: {
-          ...prev.users,
-          [userId]: {
-            ...u,
-            kyc: {
-              ...u.kyc,
-              status,
-              locked: status === "Verified" ? true : u.kyc.locked,
-              adminNote,
-            },
-          },
-        },
-        adminAuditLogs: addAudit(prev, `Admin set KYC of ${userId} to ${status}`),
-      };
-    });
+  const adminSetKycStatus = async (userId: string, status: KycDetails["status"], adminNote?: string) => {
+    const sb = getSupabaseClient();
+    const u = state.users[userId];
+    if (!sb || !u) return;
+    const nextLocked = status === "Verified" ? true : u.kyc.locked;
+    await sb
+      .from("profiles")
+      .update({
+        kyc_status: status,
+        kyc_locked: nextLocked,
+        kyc_data: { ...u.kyc, status, locked: nextLocked, adminNote },
+      })
+      .eq("user_id", userId);
+    await logAuditToDb(`Admin set KYC of ${userId} to ${status}`);
+    await refreshAllFromSupabase(authUser?.email);
   };
 
-  const topupWallet: PlatformContextValue["topupWallet"] = (inrAmount, rawCoupon) => {
+  const topupWallet: PlatformContextValue["topupWallet"] = async (inrAmount, rawCoupon) => {
+    const sb = getSupabaseClient();
     const uid = state.currentUserId;
     const user = state.users[uid];
-    if (!user) return { ok: false, error: "User not found" };
+    if (!user || !sb) return { ok: false, error: "User not found" };
     if (user.kyc.status !== "Verified") {
       return { ok: false, error: "Pehle KYC verify karein—uske baad hi wallet topup allow hoga." };
     }
@@ -344,16 +559,14 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     if (rawCoupon && rawCoupon.trim()) {
       const code = rawCoupon.trim().toUpperCase();
       const coup = state.coupons.find((c) => c.code === code);
-      if (!coup || !coup.active) {
-        return { ok: false, error: "Coupon code invalid ya inactive hai." };
-      }
+      if (!coup || !coup.active) return { ok: false, error: "Coupon code invalid ya inactive hai." };
       if (new Date(coup.validUntil) < new Date("2026-12-15")) {
         return { ok: false, error: "Coupon ki validity expire ho chuki hai." };
       }
       if (coup.usedCount >= coup.maxTotalUses) {
         return { ok: false, error: "Coupon ki total usage limit poori ho chuki hai." };
       }
-      const userUsed = state.userCouponUsage[uid]?.[code] || 0;
+      const userUsed = (state.walletLedger[uid] || []).filter((t) => t.couponUsed === code).length;
       if (userUsed >= coup.perUserLimit) {
         return { ok: false, error: `Aap is coupon (${code}) ko max ${coup.perUserLimit} baar hi use kar sakte hain.` };
       }
@@ -374,68 +587,59 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     const finalInr = Math.max(10, inrAmount - discountInr);
     const bpCredited = inrAmount * 10;
 
-    setState((prev) => {
-      const currUser = prev.users[uid];
-      const txCount = (prev.walletLedger[uid] || []).length + 1;
-      const nextCoupons = appliedCode
-        ? prev.coupons.map((c) => (c.code === appliedCode ? { ...c, usedCount: c.usedCount + 1 } : c))
-        : prev.coupons;
-      const nextUsage = appliedCode
-        ? {
-            ...prev.userCouponUsage,
-            [uid]: {
-              ...(prev.userCouponUsage[uid] || {}),
-              [appliedCode]: (prev.userCouponUsage[uid]?.[appliedCode] || 0) + 1,
-            },
-          }
-        : prev.userCouponUsage;
+    await sb
+      .from("profiles")
+      .update({ bp_balance: user.bpBalance + bpCredited })
+      .eq("user_id", uid);
 
-      const tx: WalletTx = {
-        id: `TX-${uid}-${txCount}`,
-        type: "Topup",
-        amountBp: bpCredited,
-        inrPaid: finalInr,
-        couponUsed: appliedCode,
-        note: appliedCode ? `UPI Topup (${appliedCode} -₹${discountInr})` : "UPI Topup",
-        timestamp: "Just now",
-      };
-
-      return {
-        ...prev,
-        coupons: nextCoupons,
-        userCouponUsage: nextUsage,
-        users: {
-          ...prev.users,
-          [uid]: {
-            ...currUser,
-            bpBalance: currUser.bpBalance + bpCredited,
-          },
-        },
-        walletLedger: {
-          ...prev.walletLedger,
-          [uid]: [tx, ...(prev.walletLedger[uid] || [])],
-        },
-        adminAuditLogs: addAudit(prev, `${uid} topped up ₹${finalInr} (+${bpCredited} BP)`),
-      };
+    await sb.from("wallet_ledger").insert({
+      id: `TX-${uid}-${Date.now()}`,
+      user_id: uid,
+      tx_type: "Topup",
+      amount_bp: bpCredited,
+      inr_paid: finalInr,
+      coupon_code: appliedCode ?? null,
+      note: appliedCode ? `UPI Topup (${appliedCode} -₹${discountInr})` : "UPI Topup",
     });
 
+    if (appliedCode) {
+      const coup = state.coupons.find((c) => c.code === appliedCode);
+      if (coup) {
+        await sb.from("coupons").update({ used_count: coup.usedCount + 1 }).eq("code", appliedCode);
+      }
+    }
+
+    await logAuditToDb(`${uid} topped up ₹${finalInr} (+${bpCredited} BP)`);
+    await refreshAllFromSupabase(authUser?.email);
     return { ok: true, finalInr, bpCredited };
   };
 
-  const createCoupon = (coupon: Omit<CouponRule, "usedCount">) => {
-    const normalized: CouponRule = { ...coupon, code: coupon.code.trim().toUpperCase(), usedCount: 0 };
-    setState((prev) => ({
-      ...prev,
-      coupons: [normalized, ...prev.coupons.filter((c) => c.code !== normalized.code)],
-      adminAuditLogs: addAudit(prev, `Coupon created/updated: ${normalized.code}`),
-    }));
+  const createCoupon = async (coupon: Omit<CouponRule, "usedCount">) => {
+    const sb = getSupabaseClient();
+    if (!sb) return;
+    const code = coupon.code.trim().toUpperCase();
+    await sb.from("coupons").upsert({
+      code,
+      discount_type: coupon.discountType,
+      discount_value: coupon.discountValue,
+      max_discount_inr: coupon.maxDiscountInr ?? null,
+      min_topup_inr: coupon.minTopupInr,
+      valid_until: coupon.validUntil,
+      max_total_uses: coupon.maxTotalUses,
+      used_count: 0,
+      per_user_limit: coupon.perUserLimit,
+      active: coupon.active,
+    });
+    await logAuditToDb(`Coupon saved: ${code}`);
+    await refreshAllFromSupabase(authUser?.email);
   };
 
-  const joinCompetition: PlatformContextValue["joinCompetition"] = (compId) => {
+  const joinCompetition: PlatformContextValue["joinCompetition"] = async (compId) => {
+    const sb = getSupabaseClient();
     const uid = state.currentUserId;
     const user = state.users[uid];
     const comp = state.competitions.find((c) => c.id === compId);
-    if (!user || !comp) return { ok: false, message: "Competition ya user nahi mila." };
+    if (!user || !comp || !sb) return { ok: false, message: "Competition ya user nahi mila." };
     if (user.kyc.status !== "Verified") {
       return { ok: false, message: "Competition join karne se pehle KYC verify karna zaroori hai." };
     }
@@ -451,118 +655,92 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
 
     const isFull = comp.joinedIds.length >= comp.maxEntries;
 
-    setState((prev) => {
-      const currComp = prev.competitions.find((c) => c.id === compId)!;
-      const currUser = prev.users[uid];
-      const deductBp = !isFull && currComp.entryType === "Paid" ? currComp.entryBp : 0;
-      const txCount = (prev.walletLedger[uid] || []).length + 1;
+    if (isFull) {
+      const nextWait = comp.waitlistIds.includes(uid) ? comp.waitlistIds : [...comp.waitlistIds, uid];
+      await sb.from("competitions").update({ waitlist_ids: nextWait }).eq("id", compId);
+    } else {
+      const deductBp = comp.entryType === "Paid" ? comp.entryBp : 0;
+      if (deductBp > 0) {
+        await sb.from("profiles").update({ bp_balance: user.bpBalance - deductBp }).eq("user_id", uid);
+        await sb.from("wallet_ledger").insert({
+          id: `TX-ENT-${uid}-${Date.now()}`,
+          user_id: uid,
+          tx_type: "Entry",
+          amount_bp: -deductBp,
+          note: `Entry: ${comp.title}`,
+        });
+      }
+      await sb
+        .from("competitions")
+        .update({ joined_ids: [...comp.joinedIds, uid] })
+        .eq("id", compId);
+    }
 
-      const updatedComp: CompetitionItem = isFull
-        ? {
-            ...currComp,
-            waitlistIds: currComp.waitlistIds.includes(uid) ? currComp.waitlistIds : [...currComp.waitlistIds, uid],
-          }
-        : {
-            ...currComp,
-            joinedIds: [...currComp.joinedIds, uid],
-          };
-
-      const updatedLedger =
-        deductBp > 0
-          ? {
-              ...prev.walletLedger,
-              [uid]: [
-                {
-                  id: `TX-ENT-${uid}-${txCount}`,
-                  type: "Entry" as const,
-                  amountBp: -deductBp,
-                  note: `Entry: ${currComp.title}`,
-                  timestamp: "Just now",
-                },
-                ...(prev.walletLedger[uid] || []),
-              ],
-            }
-          : prev.walletLedger;
-
-      return {
-        ...prev,
-        users: {
-          ...prev.users,
-          [uid]: {
-            ...currUser,
-            bpBalance: currUser.bpBalance - deductBp,
-          },
-        },
-        walletLedger: updatedLedger,
-        competitions: prev.competitions.map((c) => (c.id === compId ? updatedComp : c)),
-        adminAuditLogs: addAudit(prev, isFull ? `${uid} waitlisted for ${comp.id}` : `${uid} joined ${comp.id}`),
-      };
-    });
-
+    await logAuditToDb(isFull ? `${uid} waitlisted for ${compId}` : `${uid} joined ${compId}`);
+    await refreshAllFromSupabase(authUser?.email);
     return {
       ok: true,
       message: isFull ? "Seats full hain—aapko Waitlist mein add kar diya gaya hai." : `Joined ${comp.title}.`,
     };
   };
 
-  const transitionCompetitionStatus: PlatformContextValue["transitionCompetitionStatus"] = (compId, nextStatus) => {
+  const transitionCompetitionStatus: PlatformContextValue["transitionCompetitionStatus"] = async (compId, nextStatus) => {
+    const sb = getSupabaseClient();
     const comp = state.competitions.find((c) => c.id === compId);
-    if (!comp) return { ok: false, message: "Competition not found." };
+    if (!comp || !sb) return { ok: false, message: "Competition not found." };
 
-    setState((prev) => {
-      const target = prev.competitions.find((c) => c.id === compId)!;
-      let nextUsers = prev.users;
-      let nextLedger = prev.walletLedger;
-
-      if (nextStatus === "Cancelled" && target.entryType === "Paid" && target.entryBp > 0) {
-        nextUsers = { ...prev.users };
-        nextLedger = { ...prev.walletLedger };
-        for (const participantId of target.joinedIds) {
-          const u = nextUsers[participantId];
-          if (u) {
-            const refundKey = `REFUND-${target.id}-${participantId}`;
-            const alreadyRefunded = (nextLedger[participantId] || []).some((t) => t.id === refundKey);
-            if (!alreadyRefunded) {
-              nextUsers[participantId] = { ...u, bpBalance: u.bpBalance + target.entryBp };
-              nextLedger[participantId] = [
-                {
-                  id: refundKey,
-                  type: "Refund",
-                  amountBp: target.entryBp,
-                  note: `Auto-Cancel Refund (${target.title})`,
-                  timestamp: "Just now",
-                },
-                ...(nextLedger[participantId] || []),
-              ];
-            }
+    if (nextStatus === "Cancelled" && comp.entryType === "Paid" && comp.entryBp > 0) {
+      for (const participantId of comp.joinedIds) {
+        const u = state.users[participantId];
+        if (u) {
+          const refundKey = `REFUND-${comp.id}-${participantId}`;
+          const alreadyRefunded = (state.walletLedger[participantId] || []).some((t) => t.id === refundKey);
+          if (!alreadyRefunded) {
+            await sb
+              .from("profiles")
+              .update({ bp_balance: u.bpBalance + comp.entryBp })
+              .eq("user_id", participantId);
+            await sb.from("wallet_ledger").insert({
+              id: refundKey,
+              user_id: participantId,
+              tx_type: "Refund",
+              amount_bp: comp.entryBp,
+              note: `Auto-Cancel Refund (${comp.title})`,
+            });
           }
         }
       }
+    }
 
-      return {
-        ...prev,
-        users: nextUsers,
-        walletLedger: nextLedger,
-        competitions: prev.competitions.map((c) => (c.id === compId ? { ...c, status: nextStatus } : c)),
-        adminAuditLogs: addAudit(prev, `Competition ${compId} moved to ${nextStatus}`),
-      };
-    });
-
+    await sb.from("competitions").update({ status: nextStatus }).eq("id", compId);
+    await logAuditToDb(`Competition ${compId} moved to ${nextStatus}`);
+    await refreshAllFromSupabase(authUser?.email);
     return { ok: true, message: `Status updated to ${nextStatus}.` };
   };
 
-  const createCompetition = (comp: Omit<CompetitionItem, "id" | "joinedIds" | "waitlistIds">) => {
-    const newComp: CompetitionItem = {
-      ...comp,
-      id: `COMP-${state.competitions.length + 1}`,
-      joinedIds: [],
-      waitlistIds: [],
-    };
-    setState((prev) => ({
-      ...prev,
-      competitions: [newComp, ...prev.competitions],
-      adminAuditLogs: addAudit(prev, `Created competition ${newComp.id}`),
-    }));
+  const createCompetition = async (comp: Omit<CompetitionItem, "id" | "joinedIds" | "waitlistIds">) => {
+    const sb = getSupabaseClient();
+    if (!sb) return;
+    const newId = `COMP-${Date.now().toString().slice(-5)}`;
+    await sb.from("competitions").insert({
+      id: newId,
+      title: comp.title,
+      status: comp.status,
+      entry_type: comp.entryType,
+      entry_bp: comp.entryBp,
+      required_pass: comp.requiredPass ?? null,
+      prize_pool_bp: comp.prizePoolBp,
+      max_entries: comp.maxEntries,
+      min_entries: comp.minEntries,
+      joined_ids: [],
+      waitlist_ids: [],
+      start_at: comp.startAt,
+      end_at: comp.endAt,
+      rules: comp.rules,
+      tie_breaker_rule: comp.tieBreakerRule,
+    });
+    await logAuditToDb(`Created competition ${newId}`);
+    await refreshAllFromSupabase(authUser?.email);
   };
 
   const triggerLossCheck = (lossPct: number, ruleLabel?: string) => {
@@ -595,7 +773,7 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     const match = Object.values(state.users).find(
       (u) => u.userId.toLowerCase() === q || u.nickname.toLowerCase() === q
     );
-    if (!match) return { ok: false, message: "Is ID ya Nickname se koi user nahi mila." };
+    if (!match) return { ok: false, message: "Is ID ya Nickname se koi registered trader nahi mila." };
     if (match.userId === state.currentUserId) return { ok: false, message: "Khud ko add nahi kar sakte." };
     if (state.friends.includes(match.userId)) return { ok: false, message: "Pehle se friend list mein hai." };
 
@@ -603,7 +781,7 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
       ...prev,
       friends: [...prev.friends, match.userId],
     }));
-    return { ok: true, message: `${match.userId} add ho gaya.` };
+    return { ok: true, message: `${match.userId} (${match.nickname}) friend list mein add ho gaya.` };
   };
 
   const acceptFriendRequest = (fromUserId: string) => {
@@ -614,16 +792,17 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     }));
   };
 
-  const createPrivateBattle: PlatformContextValue["createPrivateBattle"] = (
+  const createPrivateBattle: PlatformContextValue["createPrivateBattle"] = async (
     title,
     maxPlayers,
     startingCapitalBp,
     invitedIds
   ) => {
+    const sb = getSupabaseClient();
     const clampedMax = Math.max(2, Math.min(10, maxPlayers));
     const uid = state.currentUserId;
     const me = state.users[uid];
-    if (!me) return { ok: false, message: "User not found." };
+    if (!me || !sb) return { ok: false, message: "User not found." };
 
     const uniqueParticipants = Array.from(new Set([uid, ...invitedIds])).slice(0, clampedMax);
     const players: BattlePlayer[] = uniqueParticipants.map((id) => ({
@@ -633,20 +812,18 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
       status: "Active",
     }));
 
-    const room: PrivateBattleRoom = {
-      roomId: `BAT-${state.battles.length + 1}`,
+    const roomId = `BAT-${Date.now().toString().slice(-5)}`;
+    await sb.from("private_battles").insert({
+      room_id: roomId,
       title: title.trim() || "Private Battle",
-      maxPlayers: clampedMax,
-      startingCapitalBp,
-      durationLabel: "Live",
+      max_players: clampedMax,
+      starting_capital_bp: startingCapitalBp,
+      duration_label: "Live",
       players,
-    };
+    });
 
-    setState((prev) => ({
-      ...prev,
-      battles: [room, ...prev.battles],
-    }));
-    return { ok: true, message: `Battle Room ${room.roomId} ready hai.` };
+    await refreshAllFromSupabase(authUser?.email);
+    return { ok: true, message: `Battle Room ${roomId} ready hai.` };
   };
 
   const getRemainingUserMessages4h = (userId: string) => {
@@ -657,9 +834,10 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     return Math.max(0, 10 - recent.length);
   };
 
-  const sendSupportMessage: PlatformContextValue["sendSupportMessage"] = (threadUserId, asAdmin, text) => {
+  const sendSupportMessage: PlatformContextValue["sendSupportMessage"] = async (threadUserId, asAdmin, text) => {
+    const sb = getSupabaseClient();
     const clean = text.trim();
-    if (!clean) return { ok: false, error: "Message khali nahi ho sakta." };
+    if (!clean || !sb) return { ok: false, error: "Message khali nahi ho sakta." };
 
     const now = Date.now();
     const fourHoursMs = 4 * 60 * 60 * 1000;
@@ -672,33 +850,16 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
       }
     }
 
-    const threadList = state.supportThreads[threadUserId] || [];
-    const msg: SupportMessage = {
-      id: `MSG-${threadUserId}-${threadList.length + 1}`,
-      senderRole: asAdmin ? "admin" : "user",
-      senderId: asAdmin ? ROOT_ADMIN_EMAIL : threadUserId,
-      text: clean,
-      timestamp: "Just now",
-    };
-
-    setState((prev) => {
-      const nextTimestamps = asAdmin
-        ? prev.userMsgTimestamps
-        : {
-            ...prev.userMsgTimestamps,
-            [threadUserId]: [...(prev.userMsgTimestamps[threadUserId] || []).filter((ts) => ts > cutoff), now],
-          };
-
-      return {
-        ...prev,
-        userMsgTimestamps: nextTimestamps,
-        supportThreads: {
-          ...prev.supportThreads,
-          [threadUserId]: [...(prev.supportThreads[threadUserId] || []), msg],
-        },
-      };
+    await sb.from("support_messages").insert({
+      id: `MSG-${now}`,
+      thread_user_id: threadUserId,
+      sender_role: asAdmin ? "admin" : "user",
+      sender_id: asAdmin ? ROOT_ADMIN_EMAIL : threadUserId,
+      body: clean,
     });
 
+    setNowMs(Date.now());
+    await refreshAllFromSupabase(authUser?.email);
     return { ok: true };
   };
 
@@ -706,8 +867,15 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     <PlatformContext.Provider
       value={{
         state,
+        authUser,
+        authLoading,
+        isRootAdmin,
         rootAdminEmail: ROOT_ADMIN_EMAIL,
         supabaseConnected,
+        signUpWithEmail,
+        signInWithEmail,
+        signOutUser,
+        refreshAllFromSupabase: () => refreshAllFromSupabase(authUser?.email),
         setMode,
         toggleProfileLike,
         submitKyc,
@@ -724,7 +892,6 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
         createPrivateBattle,
         sendSupportMessage,
         getRemainingUserMessages4h,
-        resetLocalClean,
       }}
     >
       {children}
