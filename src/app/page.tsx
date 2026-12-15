@@ -40,8 +40,11 @@ export default function BharatPipsApp() {
     isRootAdmin,
     rootAdminEmail,
     supabaseConnected,
-    signUpWithEmail,
+    sendRegisterOtp,
+    verifyRegisterOtpAndCreateAccount,
     signInWithEmail,
+    sendForgotPasswordOtp,
+    verifyOtpAndResetPassword,
     signOutUser,
     setMode,
     toggleProfileLike,
@@ -61,10 +64,14 @@ export default function BharatPipsApp() {
     getRemainingUserMessages4h,
   } = usePlatform();
 
-  const [authMode, setAuthMode] = useState<"login" | "signup">("login");
+  const [authScreen, setAuthScreen] = useState<"login" | "register" | "forgot">("login");
   const [authEmail, setAuthEmail] = useState("");
   const [authPass, setAuthPass] = useState("");
   const [authNick, setAuthNick] = useState("");
+  const [otpInput, setOtpInput] = useState("");
+  const [otpSentFor, setOtpSentFor] = useState<"register" | "forgot" | null>(null);
+  const [newPassInput, setNewPassInput] = useState("");
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const [submittingAuth, setSubmittingAuth] = useState(false);
 
@@ -128,16 +135,70 @@ export default function BharatPipsApp() {
 
   const [kycLookupId, setKycLookupId] = useState("BP001");
 
-  const handleAuthSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const clearAuthMessages = () => {
     setAuthError(null);
+    setAuthNotice(null);
+  };
+
+  const handleLoginSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    clearAuthMessages();
     setSubmittingAuth(true);
-    const res =
-      authMode === "signup"
-        ? await signUpWithEmail(authEmail, authPass, authNick)
-        : await signInWithEmail(authEmail, authPass);
+    const res = await signInWithEmail(authEmail, authPass);
     setSubmittingAuth(false);
-    if (!res.ok) setAuthError(res.error || "Authentication failed");
+    if (!res.ok) setAuthError(res.error || "Login failed");
+  };
+
+  const handleSendRegisterOtp = async () => {
+    clearAuthMessages();
+    setSubmittingAuth(true);
+    const res = await sendRegisterOtp(authEmail);
+    setSubmittingAuth(false);
+    if (!res.ok) {
+      setAuthError(res.error || "OTP send nahi ho paya");
+    } else {
+      setOtpSentFor("register");
+      setAuthNotice("Email par OTP bhej diya gaya hai. Neeche OTP, Password aur Nickname daal kar account banayein.");
+    }
+  };
+
+  const handleVerifyRegisterSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    clearAuthMessages();
+    setSubmittingAuth(true);
+    const res = await verifyRegisterOtpAndCreateAccount(authEmail, otpInput, authPass, authNick);
+    setSubmittingAuth(false);
+    if (!res.ok) {
+      setAuthError(res.error || "OTP verification failed");
+    } else if (res.accountNumber) {
+      setBannerMsg(`Account created! Aapka unique Account Number hai: ${res.accountNumber}`);
+    }
+  };
+
+  const handleSendForgotOtp = async () => {
+    clearAuthMessages();
+    setSubmittingAuth(true);
+    const res = await sendForgotPasswordOtp(authEmail);
+    setSubmittingAuth(false);
+    if (!res.ok) {
+      setAuthError(res.error || "Reset OTP nahi bhej paye");
+    } else {
+      setOtpSentFor("forgot");
+      setAuthNotice("Password reset OTP email par bhej diya gaya hai. OTP aur naya password daalein.");
+    }
+  };
+
+  const handleResetPasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    clearAuthMessages();
+    setSubmittingAuth(true);
+    const res = await verifyOtpAndResetPassword(authEmail, otpInput, newPassInput);
+    setSubmittingAuth(false);
+    if (!res.ok) {
+      setAuthError(res.error || "Password reset failed");
+    } else {
+      setBannerMsg("Password successfully change ho gaya hai!");
+    }
   };
 
   if (authLoading) {
@@ -148,7 +209,6 @@ export default function BharatPipsApp() {
     );
   }
 
-  // Real Auth Gate (No fake data shown before login)
   if (!authUser || !me) {
     return (
       <div className="min-h-screen bg-[#0B0E14] text-slate-100 flex flex-col items-center justify-center p-4">
@@ -159,11 +219,8 @@ export default function BharatPipsApp() {
               alt="BharatPips"
               className="h-20 w-auto max-w-[260px] object-contain px-3 py-1.5 rounded-xl bg-[#0E131D] border border-slate-700/80"
             />
-            <p className="text-xs text-slate-400">
-              Discipline-First Skill Battles, Competitions & Trading Terminal
-            </p>
             <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">
-              Database: {supabaseConnected ? "Supabase Live" : "Offline"}
+              {supabaseConnected ? "Supabase Live" : "Offline"}
             </span>
           </div>
 
@@ -171,11 +228,11 @@ export default function BharatPipsApp() {
             <button
               type="button"
               onClick={() => {
-                setAuthMode("login");
-                setAuthError(null);
+                setAuthScreen("login");
+                clearAuthMessages();
               }}
               className={`py-2 rounded-lg font-semibold transition ${
-                authMode === "login" ? "bg-emerald-500 text-slate-950" : "text-slate-400 hover:text-white"
+                authScreen === "login" ? "bg-emerald-500 text-slate-950" : "text-slate-400 hover:text-white"
               }`}
             >
               Login
@@ -183,14 +240,14 @@ export default function BharatPipsApp() {
             <button
               type="button"
               onClick={() => {
-                setAuthMode("signup");
-                setAuthError(null);
+                setAuthScreen("register");
+                clearAuthMessages();
               }}
               className={`py-2 rounded-lg font-semibold transition ${
-                authMode === "signup" ? "bg-emerald-500 text-slate-950" : "text-slate-400 hover:text-white"
+                authScreen === "register" ? "bg-emerald-500 text-slate-950" : "text-slate-400 hover:text-white"
               }`}
             >
-              Create Account
+              Registration
             </button>
           </div>
 
@@ -200,57 +257,198 @@ export default function BharatPipsApp() {
             </div>
           )}
 
-          <form onSubmit={handleAuthSubmit} className="space-y-3 text-xs">
-            {authMode === "signup" && (
+          {authNotice && (
+            <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-xs text-emerald-200">
+              {authNotice}
+            </div>
+          )}
+
+          {authScreen === "login" && (
+            <form onSubmit={handleLoginSubmit} className="space-y-3 text-xs">
               <div>
-                <label className="text-slate-300 block mb-1">Trader Nickname</label>
+                <label className="text-slate-300 block mb-1">Email Address</label>
+                <input
+                  type="email"
+                  required
+                  value={authEmail}
+                  onChange={(e) => setAuthEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-white"
+                />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-slate-300">Password</label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthScreen("forgot");
+                      setOtpSentFor(null);
+                      clearAuthMessages();
+                    }}
+                    className="text-emerald-400 hover:underline font-medium"
+                  >
+                    Forgot Password?
+                  </button>
+                </div>
+                <input
+                  type="password"
+                  required
+                  value={authPass}
+                  onChange={(e) => setAuthPass(e.target.value)}
+                  placeholder="Apna password daalein"
+                  className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-white"
+                />
+              </div>
+
+              <button
+                disabled={submittingAuth}
+                type="submit"
+                className="w-full py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-semibold hover:bg-emerald-400 disabled:opacity-60"
+              >
+                {submittingAuth ? "Signing in..." : "Login"}
+              </button>
+            </form>
+          )}
+
+          {authScreen === "register" && (
+            <form onSubmit={handleVerifyRegisterSubmit} className="space-y-3 text-xs">
+              <div>
+                <label className="text-slate-300 block mb-1">Email Address (OTP yahan aayega)</label>
+                <div className="flex gap-2">
+                  <input
+                    type="email"
+                    required
+                    value={authEmail}
+                    onChange={(e) => setAuthEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    className="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-white"
+                  />
+                  <button
+                    type="button"
+                    disabled={submittingAuth}
+                    onClick={handleSendRegisterOtp}
+                    className="px-3 py-2 rounded-xl bg-slate-800 border border-slate-600 text-emerald-300 font-semibold hover:bg-slate-700 shrink-0"
+                  >
+                    {otpSentFor === "register" ? "Resend OTP" : "Send OTP"}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-slate-300 block mb-1">Email OTP Code</label>
+                <input
+                  required
+                  value={otpInput}
+                  onChange={(e) => setOtpInput(e.target.value)}
+                  placeholder="6-digit OTP"
+                  className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-white"
+                />
+              </div>
+
+              <div>
+                <label className="text-slate-300 block mb-1">Nickname</label>
                 <input
                   required
                   value={authNick}
                   onChange={(e) => setAuthNick(e.target.value)}
-                  placeholder="e.g. Dharmesh_FX"
+                  placeholder="Apna trader naam"
                   className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-white"
                 />
               </div>
-            )}
 
-            <div>
-              <label className="text-slate-300 block mb-1">Email Address</label>
-              <input
-                type="email"
-                required
-                value={authEmail}
-                onChange={(e) => setAuthEmail(e.target.value)}
-                placeholder="you@example.com"
-                className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-white"
-              />
-            </div>
+              <div>
+                <label className="text-slate-300 block mb-1">Create Password</label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={authPass}
+                  onChange={(e) => setAuthPass(e.target.value)}
+                  placeholder="Minimum 6 characters"
+                  className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-white"
+                />
+              </div>
 
-            <div>
-              <label className="text-slate-300 block mb-1">Password</label>
-              <input
-                type="password"
-                required
-                minLength={6}
-                value={authPass}
-                onChange={(e) => setAuthPass(e.target.value)}
-                placeholder="Minimum 6 characters"
-                className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-white"
-              />
-            </div>
+              <button
+                disabled={submittingAuth}
+                type="submit"
+                className="w-full py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-semibold hover:bg-emerald-400 disabled:opacity-60"
+              >
+                {submittingAuth ? "Verifying OTP..." : "Verify OTP & Create Account"}
+              </button>
+            </form>
+          )}
 
-            <button
-              disabled={submittingAuth}
-              type="submit"
-              className="w-full py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-semibold hover:bg-emerald-400 disabled:opacity-60"
-            >
-              {submittingAuth
-                ? "Please wait..."
-                : authMode === "signup"
-                ? "Create Account & Get Permanent BP ID"
-                : "Sign In"}
-            </button>
-          </form>
+          {authScreen === "forgot" && (
+            <form onSubmit={handleResetPasswordSubmit} className="space-y-3 text-xs">
+              <div>
+                <label className="text-slate-300 block mb-1">Registered Email Address</label>
+                <div className="flex gap-2">
+                  <input
+                    type="email"
+                    required
+                    value={authEmail}
+                    onChange={(e) => setAuthEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    className="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-white"
+                  />
+                  <button
+                    type="button"
+                    disabled={submittingAuth}
+                    onClick={handleSendForgotOtp}
+                    className="px-3 py-2 rounded-xl bg-slate-800 border border-slate-600 text-emerald-300 font-semibold hover:bg-slate-700 shrink-0"
+                  >
+                    {otpSentFor === "forgot" ? "Resend OTP" : "Send OTP"}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-slate-300 block mb-1">Email OTP Code</label>
+                <input
+                  required
+                  value={otpInput}
+                  onChange={(e) => setOtpInput(e.target.value)}
+                  placeholder="6-digit OTP"
+                  className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-white"
+                />
+              </div>
+
+              <div>
+                <label className="text-slate-300 block mb-1">New Password</label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={newPassInput}
+                  onChange={(e) => setNewPassInput(e.target.value)}
+                  placeholder="Naya password (min 6 chars)"
+                  className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-white"
+                />
+              </div>
+
+              <button
+                disabled={submittingAuth}
+                type="submit"
+                className="w-full py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-semibold hover:bg-emerald-400 disabled:opacity-60"
+              >
+                {submittingAuth ? "Updating Password..." : "Verify OTP & Change Password"}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthScreen("login");
+                  clearAuthMessages();
+                }}
+                className="w-full py-2 rounded-xl bg-slate-900 text-slate-300 hover:text-white border border-slate-800"
+              >
+                Back to Login
+              </button>
+            </form>
+          )}
         </div>
       </div>
     );
@@ -297,7 +495,7 @@ export default function BharatPipsApp() {
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-semibold">
-                {me.userId}
+                Account #: {me.userId}
               </span>
               <span
                 className={`text-[11px] px-2 py-0.5 rounded-full border ${
@@ -421,7 +619,7 @@ export default function BharatPipsApp() {
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <div>
                     <h1 className="text-lg font-bold text-white">
-                      {me.nickname} ({me.userId})
+                      {me.nickname} • Account #{me.userId}
                     </h1>
                     <p className="text-xs text-slate-400">
                       Mode: <strong className="text-emerald-300 uppercase">{state.activeMode}</strong>
@@ -463,7 +661,7 @@ export default function BharatPipsApp() {
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
-                      {me.userId}
+                      #{me.userId}
                     </span>
                     <span className="text-xs text-slate-400">{me.roleTitle}</span>
                   </div>
@@ -589,7 +787,7 @@ export default function BharatPipsApp() {
                   <input
                     value={friendQuery}
                     onChange={(e) => setFriendQuery(e.target.value)}
-                    placeholder="User ID (e.g. BP002)"
+                    placeholder="Account # (e.g. BP002)"
                     className="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
                   />
                   <button
@@ -1102,7 +1300,7 @@ export default function BharatPipsApp() {
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 <div className="rounded-2xl bg-[#131822] border border-slate-800 p-4 space-y-3">
                   <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                    <UserCheck className="w-4 h-4 text-emerald-400" /> KYC Lookup By ID
+                    <UserCheck className="w-4 h-4 text-emerald-400" /> KYC Lookup By Account #
                   </h3>
                   <input
                     value={kycLookupId}
@@ -1112,7 +1310,7 @@ export default function BharatPipsApp() {
                   />
                   {state.users[kycLookupId] ? (
                     <div className="p-3 rounded-xl bg-slate-900 border border-slate-800 text-xs space-y-1">
-                      <div><strong>ID:</strong> {state.users[kycLookupId].userId}</div>
+                      <div><strong>Account #:</strong> {state.users[kycLookupId].userId}</div>
                       <div><strong>Name:</strong> {state.users[kycLookupId].kyc.fullName || "—"}</div>
                       <div><strong>Aadhaar:</strong> {state.users[kycLookupId].kyc.aadhaarNumber || "—"}</div>
                       <div><strong>PAN:</strong> {state.users[kycLookupId].kyc.panNumber || "—"}</div>
@@ -1135,7 +1333,7 @@ export default function BharatPipsApp() {
                       </div>
                     </div>
                   ) : (
-                    <div className="text-xs text-slate-400">No user found for {kycLookupId}.</div>
+                    <div className="text-xs text-slate-400">No account found for {kycLookupId}.</div>
                   )}
                 </div>
 

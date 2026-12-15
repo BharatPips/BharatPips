@@ -168,8 +168,20 @@ interface PlatformContextValue {
   isRootAdmin: boolean;
   rootAdminEmail: string;
   supabaseConnected: boolean;
-  signUpWithEmail: (email: string, password: string, nickname: string) => Promise<{ ok: boolean; error?: string }>;
+  sendRegisterOtp: (email: string) => Promise<{ ok: boolean; error?: string }>;
+  verifyRegisterOtpAndCreateAccount: (
+    email: string,
+    otpToken: string,
+    password: string,
+    nickname: string
+  ) => Promise<{ ok: boolean; accountNumber?: string; error?: string }>;
   signInWithEmail: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
+  sendForgotPasswordOtp: (email: string) => Promise<{ ok: boolean; error?: string }>;
+  verifyOtpAndResetPassword: (
+    email: string,
+    otpToken: string,
+    newPassword: string
+  ) => Promise<{ ok: boolean; error?: string }>;
   signOutUser: () => Promise<void>;
   refreshAllFromSupabase: () => Promise<void>;
   setMode: (mode: AppMode) => void;
@@ -433,20 +445,46 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const signUpWithEmail: PlatformContextValue["signUpWithEmail"] = async (email, password, nickname) => {
+  const sendRegisterOtp: PlatformContextValue["sendRegisterOtp"] = async (email) => {
     const sb = getSupabaseClient();
     if (!sb) return { ok: false, error: "Supabase connected nahi hai." };
-    const { data, error } = await sb.auth.signUp({
-      email: email.trim().toLowerCase(),
-      password,
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail) return { ok: false, error: "Email address zaroori hai." };
+
+    const { error } = await sb.auth.signInWithOtp({
+      email: cleanEmail,
+      options: { shouldCreateUser: true },
     });
     if (error) return { ok: false, error: error.message };
-    if (data.user?.email) {
-      const uid = await ensureProfileForEmail(sb, data.user.email, nickname);
-      setState((prev) => ({ ...prev, currentUserId: uid }));
-      await refreshAllFromSupabase(data.user.email);
-    }
     return { ok: true };
+  };
+
+  const verifyRegisterOtpAndCreateAccount: PlatformContextValue["verifyRegisterOtpAndCreateAccount"] = async (
+    email,
+    otpToken,
+    password,
+    nickname
+  ) => {
+    const sb = getSupabaseClient();
+    if (!sb) return { ok: false, error: "Supabase connected nahi hai." };
+    const cleanEmail = email.trim().toLowerCase();
+    if (!otpToken.trim()) return { ok: false, error: "Email par aaya OTP code daalein." };
+    if (password.length < 6) return { ok: false, error: "Password kam se kam 6 characters ka hona chahiye." };
+
+    const { data, error } = await sb.auth.verifyOtp({
+      email: cleanEmail,
+      token: otpToken.trim(),
+      type: "email",
+    });
+    if (error) return { ok: false, error: error.message };
+
+    await sb.auth.updateUser({ password });
+
+    const targetEmail = (data.user?.email || cleanEmail).toLowerCase();
+    const accountNumber = await ensureProfileForEmail(sb, targetEmail, nickname);
+    setState((prev) => ({ ...prev, currentUserId: accountNumber }));
+    await refreshAllFromSupabase(targetEmail);
+    return { ok: true, accountNumber };
   };
 
   const signInWithEmail: PlatformContextValue["signInWithEmail"] = async (email, password) => {
@@ -462,6 +500,47 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
       setState((prev) => ({ ...prev, currentUserId: uid }));
       await refreshAllFromSupabase(data.user.email);
     }
+    return { ok: true };
+  };
+
+  const sendForgotPasswordOtp: PlatformContextValue["sendForgotPasswordOtp"] = async (email) => {
+    const sb = getSupabaseClient();
+    if (!sb) return { ok: false, error: "Supabase connected nahi hai." };
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail) return { ok: false, error: "Registered email address daalein." };
+
+    const { error } = await sb.auth.signInWithOtp({
+      email: cleanEmail,
+      options: { shouldCreateUser: false },
+    });
+    if (error) return { ok: false, error: error.message };
+    return { ok: true };
+  };
+
+  const verifyOtpAndResetPassword: PlatformContextValue["verifyOtpAndResetPassword"] = async (
+    email,
+    otpToken,
+    newPassword
+  ) => {
+    const sb = getSupabaseClient();
+    if (!sb) return { ok: false, error: "Supabase connected nahi hai." };
+    const cleanEmail = email.trim().toLowerCase();
+    if (!otpToken.trim()) return { ok: false, error: "Email par aaya OTP daalein." };
+    if (newPassword.length < 6) return { ok: false, error: "Naya password kam se kam 6 characters ka hona chahiye." };
+
+    const { error: verifyErr } = await sb.auth.verifyOtp({
+      email: cleanEmail,
+      token: otpToken.trim(),
+      type: "email",
+    });
+    if (verifyErr) return { ok: false, error: verifyErr.message };
+
+    const { error: passErr } = await sb.auth.updateUser({ password: newPassword });
+    if (passErr) return { ok: false, error: passErr.message };
+
+    const uid = await ensureProfileForEmail(sb, cleanEmail);
+    setState((prev) => ({ ...prev, currentUserId: uid }));
+    await refreshAllFromSupabase(cleanEmail);
     return { ok: true };
   };
 
@@ -872,8 +951,11 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
         isRootAdmin,
         rootAdminEmail: ROOT_ADMIN_EMAIL,
         supabaseConnected,
-        signUpWithEmail,
+        sendRegisterOtp,
+        verifyRegisterOtpAndCreateAccount,
         signInWithEmail,
+        sendForgotPasswordOtp,
+        verifyOtpAndResetPassword,
         signOutUser,
         refreshAllFromSupabase: () => refreshAllFromSupabase(authUser?.email),
         setMode,
