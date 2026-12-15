@@ -47,6 +47,7 @@ export default function BharatPipsApp() {
     verifyOtpAndResetPassword,
     signOutUser,
     setMode,
+    updateProfileDetails,
     toggleProfileLike,
     submitKyc,
     adminSetKycStatus,
@@ -67,7 +68,6 @@ export default function BharatPipsApp() {
   const [authScreen, setAuthScreen] = useState<"login" | "register" | "forgot">("login");
   const [authEmail, setAuthEmail] = useState("");
   const [authPass, setAuthPass] = useState("");
-  const [authNick, setAuthNick] = useState("");
   const [otpInput, setOtpInput] = useState("");
   const [otpSentFor, setOtpSentFor] = useState<"register" | "forgot" | null>(null);
   const [newPassInput, setNewPassInput] = useState("");
@@ -82,6 +82,9 @@ export default function BharatPipsApp() {
   const [couponInput, setCouponInput] = useState<string>("");
 
   const me = state.users[state.currentUserId];
+  const [profileNickInput, setProfileNickInput] = useState("");
+  const [profileGoalInput, setProfileGoalInput] = useState("");
+
   const [kycForm, setKycForm] = useState({
     fullName: "",
     aadhaarNumber: "",
@@ -94,6 +97,8 @@ export default function BharatPipsApp() {
 
   useEffect(() => {
     if (me) {
+      setProfileNickInput(me.nickname || "");
+      setProfileGoalInput(me.goalTitle || "");
       setKycForm({
         fullName: me.kyc.fullName || "",
         aadhaarNumber: me.kyc.aadhaarNumber || "",
@@ -158,7 +163,7 @@ export default function BharatPipsApp() {
       setAuthError(res.error || "OTP send nahi ho paya");
     } else {
       setOtpSentFor("register");
-      setAuthNotice("Email par OTP bhej diya gaya hai. Neeche OTP, Password aur Nickname daal kar account banayein.");
+      setAuthNotice("Email par OTP bhej diya gaya hai. Neeche OTP aur Password daal kar account banayein.");
     }
   };
 
@@ -166,7 +171,7 @@ export default function BharatPipsApp() {
     e.preventDefault();
     clearAuthMessages();
     setSubmittingAuth(true);
-    const res = await verifyRegisterOtpAndCreateAccount(authEmail, otpInput, authPass, authNick);
+    const res = await verifyRegisterOtpAndCreateAccount(authEmail, otpInput, authPass);
     setSubmittingAuth(false);
     if (!res.ok) {
       setAuthError(res.error || "OTP verification failed");
@@ -348,17 +353,6 @@ export default function BharatPipsApp() {
               </div>
 
               <div>
-                <label className="text-slate-300 block mb-1">Nickname</label>
-                <input
-                  required
-                  value={authNick}
-                  onChange={(e) => setAuthNick(e.target.value)}
-                  placeholder="Apna trader naam"
-                  className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-white"
-                />
-              </div>
-
-              <div>
                 <label className="text-slate-300 block mb-1">Create Password</label>
                 <input
                   type="password"
@@ -457,6 +451,12 @@ export default function BharatPipsApp() {
   const remaining4h = getRemainingUserMessages4h(me.userId);
   const myThread = state.supportThreads[me.userId] || [];
   const adminThread = state.supportThreads[adminSelectedThreadUser] || [];
+
+  const handleProfileSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = await updateProfileDetails(profileNickInput, profileGoalInput);
+    setBannerMsg(res.ok ? "Profile nickname & goal save ho gaya." : res.error || "Update failed");
+  };
 
   const handleKycSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -614,77 +614,109 @@ export default function BharatPipsApp() {
 
         <main className="flex-1 p-4 pb-20 md:pb-6 max-w-6xl w-full mx-auto space-y-5">
           {tab === "overview" && (
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-              <div className="lg:col-span-2 rounded-2xl bg-[#131822] border border-slate-800 p-5 space-y-4">
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                  <div>
-                    <h1 className="text-lg font-bold text-white">
-                      {me.nickname} • Account #{me.userId}
-                    </h1>
-                    <p className="text-xs text-slate-400">
-                      Mode: <strong className="text-emerald-300 uppercase">{state.activeMode}</strong>
-                    </p>
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                <div className="lg:col-span-2 rounded-2xl bg-[#131822] border border-slate-800 p-5 space-y-4">
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <div>
+                      <h1 className="text-lg font-bold text-white">
+                        {me.nickname} • Account #{me.userId}
+                      </h1>
+                      <p className="text-xs text-slate-400">
+                        Mode: <strong className="text-emerald-300 uppercase">{state.activeMode}</strong>
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => setTab("wallet")}
+                      className="px-3.5 py-2 rounded-xl bg-emerald-500 text-slate-950 font-semibold text-xs hover:bg-emerald-400"
+                    >
+                      + Topup BP & Coupon
+                    </button>
                   </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div className="p-3 rounded-xl bg-slate-900/90 border border-slate-800">
+                      <div className="text-[11px] text-slate-400">BP Balance</div>
+                      <div className="text-base font-bold text-amber-300 tabular-nums mt-0.5">
+                        {me.bpBalance.toLocaleString()} BP
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-900/90 border border-slate-800">
+                      <div className="text-[11px] text-slate-400">Wins / Losses</div>
+                      <div className="text-base font-bold text-white tabular-nums mt-0.5">
+                        {me.wins}W / {me.losses}L
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-900/90 border border-slate-800">
+                      <div className="text-[11px] text-slate-400">Streak</div>
+                      <div className="text-base font-bold text-emerald-400 tabular-nums mt-0.5">{me.streak}</div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-900/90 border border-slate-800">
+                      <div className="text-[11px] text-slate-400">Profile Likes</div>
+                      <div className="text-base font-bold text-rose-400 tabular-nums mt-0.5">{me.likes}</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl bg-[#131822] border border-slate-800 p-5 flex flex-col justify-between space-y-4">
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+                        #{me.userId}
+                      </span>
+                      <span className="text-xs text-slate-400">{me.roleTitle}</span>
+                    </div>
+                    <div>
+                      <div className="text-xl font-bold text-white">{me.nickname}</div>
+                      <div className="text-xs text-slate-400 mt-0.5">
+                        Goal: {me.goalTitle || "Not set"}
+                      </div>
+                    </div>
+                  </div>
+
                   <button
-                    onClick={() => setTab("wallet")}
-                    className="px-3.5 py-2 rounded-xl bg-emerald-500 text-slate-950 font-semibold text-xs hover:bg-emerald-400"
+                    onClick={() => toggleProfileLike(me.userId)}
+                    className={`w-full py-2.5 px-4 rounded-xl font-semibold text-xs flex items-center justify-center gap-2 border transition ${
+                      me.likedByMe
+                        ? "bg-rose-500/20 text-rose-300 border-rose-500/40"
+                        : "bg-slate-900 text-slate-200 border-slate-700 hover:border-rose-500/40"
+                    }`}
                   >
-                    + Topup BP & Coupon
+                    <Heart className={`w-4 h-4 ${me.likedByMe ? "fill-rose-400 text-rose-400" : ""}`} />
+                    <span>Like ({me.likes})</span>
                   </button>
                 </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <div className="p-3 rounded-xl bg-slate-900/90 border border-slate-800">
-                    <div className="text-[11px] text-slate-400">BP Balance</div>
-                    <div className="text-base font-bold text-amber-300 tabular-nums mt-0.5">
-                      {me.bpBalance.toLocaleString()} BP
-                    </div>
-                  </div>
-                  <div className="p-3 rounded-xl bg-slate-900/90 border border-slate-800">
-                    <div className="text-[11px] text-slate-400">Wins / Losses</div>
-                    <div className="text-base font-bold text-white tabular-nums mt-0.5">
-                      {me.wins}W / {me.losses}L
-                    </div>
-                  </div>
-                  <div className="p-3 rounded-xl bg-slate-900/90 border border-slate-800">
-                    <div className="text-[11px] text-slate-400">Streak</div>
-                    <div className="text-base font-bold text-emerald-400 tabular-nums mt-0.5">{me.streak}</div>
-                  </div>
-                  <div className="p-3 rounded-xl bg-slate-900/90 border border-slate-800">
-                    <div className="text-[11px] text-slate-400">Profile Likes</div>
-                    <div className="text-base font-bold text-rose-400 tabular-nums mt-0.5">{me.likes}</div>
-                  </div>
-                </div>
               </div>
 
-              <div className="rounded-2xl bg-[#131822] border border-slate-800 p-5 flex flex-col justify-between space-y-4">
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
-                      #{me.userId}
-                    </span>
-                    <span className="text-xs text-slate-400">{me.roleTitle}</span>
+              <form onSubmit={handleProfileSave} className="rounded-2xl bg-[#131822] border border-slate-800 p-5 space-y-3">
+                <h2 className="text-sm font-bold text-white">Profile Settings (#{me.userId})</h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div>
+                    <label className="text-slate-300 block mb-1">Nickname</label>
+                    <input
+                      value={profileNickInput}
+                      onChange={(e) => setProfileNickInput(e.target.value)}
+                      placeholder="Apna trader nickname"
+                      className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white"
+                    />
                   </div>
                   <div>
-                    <div className="text-xl font-bold text-white">{me.nickname}</div>
-                    <div className="text-xs text-slate-400 mt-0.5">
-                      Goal: {me.goalTitle || "Not set"}
-                    </div>
+                    <label className="text-slate-300 block mb-1">Trading Goal</label>
+                    <input
+                      value={profileGoalInput}
+                      onChange={(e) => setProfileGoalInput(e.target.value)}
+                      placeholder="e.g. Zero overtrading & 5% weekly discipline"
+                      className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white"
+                    />
                   </div>
                 </div>
-
                 <button
-                  onClick={() => toggleProfileLike(me.userId)}
-                  className={`w-full py-2.5 px-4 rounded-xl font-semibold text-xs flex items-center justify-center gap-2 border transition ${
-                    me.likedByMe
-                      ? "bg-rose-500/20 text-rose-300 border-rose-500/40"
-                      : "bg-slate-900 text-slate-200 border-slate-700 hover:border-rose-500/40"
-                  }`}
+                  type="submit"
+                  className="px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-semibold text-xs hover:bg-emerald-400"
                 >
-                  <Heart className={`w-4 h-4 ${me.likedByMe ? "fill-rose-400 text-rose-400" : ""}`} />
-                  <span>Like ({me.likes})</span>
+                  Save Profile
                 </button>
-              </div>
+              </form>
             </div>
           )}
 
