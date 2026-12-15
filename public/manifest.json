@@ -1,0 +1,23 @@
+﻿{
+  "name": "BharatPips",
+  "short_name": "BharatPips",
+  "description": "Budget skill battles, competitions, BP wallet & trading terminal",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0B0E14",
+  "theme_color": "#0B0E14",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/logo.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
+
