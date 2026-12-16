@@ -579,19 +579,6 @@ export default function BharatPipsApp() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex rounded-lg bg-slate-900 p-1 border border-slate-800 text-xs">
-            {(["practice", "competition", "battle"] as const).map((m) => (
-              <button
-                key={m}
-                onClick={() => setMode(m)}
-                className={`px-2.5 py-1 rounded-md capitalize transition ${
-                  state.activeMode === m ? "bg-emerald-500 text-slate-950 font-semibold" : "text-slate-400 hover:text-white"
-                }`}
-              >
-                {m}
-              </button>
-            ))}
-          </div>
 
           <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-mono font-semibold tabular-nums">
             <Coins className="w-4 h-4" />
@@ -1709,6 +1696,7 @@ export default function BharatPipsApp() {
     </div>
   );
 }
+
 
 
 
