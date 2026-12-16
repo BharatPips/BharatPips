@@ -95,6 +95,7 @@ export default function BharatPipsApp() {
     inviteToBattleRoom,
     acceptBattleInvite,
     startBattleRoom,
+    closeBattleRoom,
     endBattleRoom,
     sendBattleChatMessage,
     sendSupportMessage,
@@ -1875,6 +1876,19 @@ export default function BharatPipsApp() {
                               >
                                 Start
                               </button>
+                              <button
+                                type="button"
+                                disabled={busyRoomId === room.roomId}
+                                onClick={async () => {
+                                  setBusyRoomId(room.roomId);
+                                  const res = await closeBattleRoom(room.roomId);
+                                  setBusyRoomId(null);
+                                  notify(res.message, res.ok ? "ok" : "err");
+                                }}
+                                className="px-3 py-1.5 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/40 font-semibold text-xs hover:bg-rose-500/30"
+                              >
+                                Close
+                              </button>
                             </>
                           )}
 
@@ -2604,3 +2618,4 @@ export default function BharatPipsApp() {
     </div>
   );
 }
+

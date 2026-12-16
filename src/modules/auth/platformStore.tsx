@@ -316,6 +316,7 @@ interface PlatformContextValue {
   inviteToBattleRoom: (roomId: string, targetUserId: string) => Promise<{ ok: boolean; message: string }>;
   acceptBattleInvite: (roomId: string) => Promise<{ ok: boolean; message: string }>;
   startBattleRoom: (roomId: string) => Promise<{ ok: boolean; message: string }>;
+  closeBattleRoom: (roomId: string) => Promise<{ ok: boolean; message: string }>;
   endBattleRoom: (roomId: string) => Promise<{ ok: boolean; message: string }>;
   sendBattleChatMessage: (roomId: string, text: string) => Promise<{ ok: boolean; error?: string }>;
   sendSupportMessage: (threadUserId: string, asAdmin: boolean, text: string) => Promise<{ ok: boolean; error?: string }>;
@@ -1730,6 +1731,27 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     return { ok: true, message: `Battle started simultaneously for ${room.durationLabel}.` };
   };
 
+  const closeBattleRoom: PlatformContextValue["closeBattleRoom"] = async (roomId) => {
+    const sb = getSupabaseClient();
+    const uid = state.currentUserId;
+    const room = state.battles.find((b) => b.roomId === roomId);
+    if (!sb || !uid || !room) return { ok: false, message: "Room not found." };
+    if (room.hostUserId !== uid) return { ok: false, message: "Sirf host room close kar sakta hai." };
+    if (room.status !== "Waiting") return { ok: false, message: "Sirf start se pehle waiting room close ho sakta hai." };
+
+    await sb
+      .from("private_battles")
+      .update({
+        status: "Closed",
+        ended_at: new Date().toISOString(),
+        closed_reason: "Closed by host before start",
+      })
+      .eq("room_id", roomId);
+
+    await refreshAllFromSupabase(authUser?.email);
+    return { ok: true, message: `Room ${roomId} closed.` };
+  };
+
   const endBattleRoom: PlatformContextValue["endBattleRoom"] = async (roomId) => {
     const sb = getSupabaseClient();
     const uid = state.currentUserId;
@@ -1849,6 +1871,7 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
         inviteToBattleRoom,
         acceptBattleInvite,
         startBattleRoom,
+        closeBattleRoom,
         endBattleRoom,
         sendBattleChatMessage,
         sendSupportMessage,
@@ -1865,3 +1888,4 @@ export function usePlatform() {
   if (!ctx) throw new Error("usePlatform must be used inside PlatformProvider");
   return ctx;
 }
+
