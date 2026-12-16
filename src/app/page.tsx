@@ -19,6 +19,7 @@ import {
   LogOut,
   MessageSquare,
   Scale,
+  Search,
   Settings,
   ShieldCheck,
   Sparkles,
@@ -28,8 +29,10 @@ import {
   Trophy,
   User,
   UserCheck,
+  UserPlus,
   Users,
   Wallet,
+  X,
 } from "lucide-react";
 import { usePlatform, CompetitionStatus } from "@/modules/auth/platformStore";
 import { TRADER_AVATARS, TraderAvatarBadge, getTraderAvatar } from "@/data/traderAvatars";
@@ -83,10 +86,10 @@ export default function BharatPipsApp() {
     placeMarketTrade,
     syncLivePricesAndCheckBreach,
     closeTradePosition,
-    updatePositionSlTp,
     dismissLossPopup,
     sendFriendRequest,
     acceptFriendRequest,
+    rejectFriendRequest,
     createPrivateBattle,
     sendSupportMessage,
     getRemainingUserMessages4h,
@@ -108,6 +111,10 @@ export default function BharatPipsApp() {
   const [reportTab, setReportTab] = useState<"weekly" | "monthly">("weekly");
   const [avatarPickerOpen, setAvatarPickerOpen] = useState(true);
   const [savingProfile, setSavingProfile] = useState(false);
+
+  // Player Search & Profile Inspect Modal
+  const [playerSearchQuery, setPlayerSearchQuery] = useState("");
+  const [inspectedUserId, setInspectedUserId] = useState<string | null>(null);
 
   // Chart & Trading states
   const [selectedSymbol, setSelectedSymbol] = useState<string>("BTCUSDT");
@@ -188,7 +195,6 @@ export default function BharatPipsApp() {
     }
   }, [state.competitions, selectedRankCompId]);
 
-  const [friendQuery, setFriendQuery] = useState("");
   const [battleTitle, setBattleTitle] = useState("");
   const [battleMax, setBattleMax] = useState(2);
   const [battleCap, setBattleCap] = useState(1000);
@@ -559,6 +565,17 @@ export default function BharatPipsApp() {
 
   const computedEquity = activeAcc ? Number((activeAcc.balance + liveFloatingPnl).toFixed(2)) : 0;
 
+  const inspectedTrader = inspectedUserId ? state.users[inspectedUserId] : null;
+  const searchTrimmed = playerSearchQuery.trim().toLowerCase();
+  const matchedPlayers = Object.values(state.users).filter((u) => {
+    if (u.userId === me.userId) return false;
+    if (!searchTrimmed) return false;
+    return (
+      u.userId.toLowerCase().includes(searchTrimmed) ||
+      u.nickname.toLowerCase().includes(searchTrimmed)
+    );
+  });
+
   const handleProfileSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSavingProfile(true);
@@ -599,8 +616,8 @@ export default function BharatPipsApp() {
       side,
       lots: orderLots,
       marketPrice: liveMarketPrice,
-      slPrice: parsedSl && Number.isFinite(parsedSl) ? parsedSl : null,
-      tpPrice: parsedTp && Number.isFinite(parsedTp) ? parsedTp : null,
+      slPrice: parsedSl && Number.isFinite(parsedSl) && parsedSl > 0 ? parsedSl : null,
+      tpPrice: parsedTp && Number.isFinite(parsedTp) && parsedTp > 0 ? parsedTp : null,
     });
     notify(res.message, res.ok ? "ok" : "err");
   };
@@ -691,6 +708,93 @@ export default function BharatPipsApp() {
         </div>
       )}
 
+      {/* PLAYER PROFILE INSPECT MODAL */}
+      {inspectedTrader && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="max-w-md w-full rounded-2xl bg-[#131824] border border-slate-700 p-5 shadow-2xl space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <TraderAvatarBadge avatarId={inspectedTrader.avatarId} size="lg" />
+                <div>
+                  <h3 className="text-base font-bold text-white">{inspectedTrader.nickname}</h3>
+                  <div className="flex items-center gap-2 mt-0.5">
+                    <span className="text-xs font-mono text-indigo-300">#{inspectedTrader.userId}</span>
+                    <span className="text-[11px] px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-emerald-300">
+                      {inspectedTrader.tradingStyle}
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setInspectedUserId(null)}
+                className="p-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-400 hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2 text-xs">
+              <div className="p-3 rounded-xl bg-slate-900/90 border border-slate-800">
+                <div className="text-[10px] text-slate-400">Record</div>
+                <div className="font-mono font-bold text-cyan-300 mt-0.5">
+                  {inspectedTrader.wins}W / {inspectedTrader.losses}L
+                </div>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-900/90 border border-slate-800">
+                <div className="text-[10px] text-slate-400">Streak</div>
+                <div className="font-mono font-bold text-emerald-400 mt-0.5">{inspectedTrader.streak}</div>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-900/90 border border-slate-800">
+                <div className="text-[10px] text-slate-400">Likes</div>
+                <div className="font-mono font-bold text-rose-400 mt-0.5">{inspectedTrader.likes}</div>
+              </div>
+            </div>
+
+            {inspectedTrader.goalTitle && (
+              <div className="p-3 rounded-xl bg-slate-900/70 border border-slate-800 text-xs flex items-center justify-between">
+                <span className="text-slate-200">{inspectedTrader.goalTitle}</span>
+                <span className="font-mono text-emerald-300">{inspectedTrader.goalProgressPct}%</span>
+              </div>
+            )}
+
+            <div className="flex items-center gap-2 pt-1">
+              <button
+                type="button"
+                disabled={inspectedTrader.likedByMe}
+                onClick={async () => {
+                  const res = await toggleProfileLike(inspectedTrader.userId);
+                  if (!res.ok && res.message) notify(res.message, "err");
+                  else notify(`Liked #${inspectedTrader.userId}`);
+                }}
+                className={`flex-1 py-2.5 px-3 rounded-xl font-semibold text-xs inline-flex items-center justify-center gap-1.5 border ${
+                  inspectedTrader.likedByMe
+                    ? "bg-rose-500/20 text-rose-300 border-rose-500/40"
+                    : "bg-slate-900 text-white border-slate-700 hover:border-rose-500/40"
+                }`}
+              >
+                <Heart className={`w-3.5 h-3.5 ${inspectedTrader.likedByMe ? "fill-rose-400 text-rose-400" : ""}`} />
+                <span>{inspectedTrader.likedByMe ? `Liked (${inspectedTrader.likes})` : `Like (${inspectedTrader.likes})`}</span>
+              </button>
+
+              {inspectedTrader.userId !== me.userId && !state.friends.includes(inspectedTrader.userId) && (
+                <button
+                  type="button"
+                  disabled={state.outgoingRequests.includes(inspectedTrader.userId)}
+                  onClick={async () => {
+                    const res = await sendFriendRequest(inspectedTrader.userId);
+                    notify(res.message, res.ok ? "ok" : "err");
+                  }}
+                  className="flex-1 py-2.5 px-3 rounded-xl bg-emerald-500 text-slate-950 font-semibold text-xs hover:bg-emerald-400 disabled:opacity-60"
+                >
+                  {state.outgoingRequests.includes(inspectedTrader.userId) ? "Request Sent" : "Add Friend"}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {state.activeLossPopup && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="max-w-md w-full rounded-2xl bg-[#131824] border border-rose-500/40 p-5 shadow-2xl space-y-4">
@@ -728,7 +832,6 @@ export default function BharatPipsApp() {
       )}
 
       <div className="flex-1 flex flex-col md:flex-row">
-        {/* Desktop Sidebar */}
         <aside className="hidden md:flex md:w-56 shrink-0 flex-col border-r border-slate-800/80 bg-[#0D121B] p-3 gap-1">
           {settingsMenuItems.map((item) => (
             <button
@@ -754,7 +857,6 @@ export default function BharatPipsApp() {
         </aside>
 
         <main className="flex-1 p-4 pb-24 md:pb-6 max-w-5xl w-full mx-auto space-y-4">
-          {/* SETTINGS HUB (Mobile/Anytime Page Window) */}
           {tab === "settings" && (
             <div className="rounded-2xl bg-[#131822] border border-slate-800 p-5 space-y-4">
               <div className="flex items-center justify-between">
@@ -789,7 +891,6 @@ export default function BharatPipsApp() {
             </div>
           )}
 
-          {/* PROFILE & OVERVIEW */}
           {(tab === "profile" || tab === "overview") && (
             <div className="space-y-4">
               <div className="rounded-2xl bg-[#131822] border border-slate-800 p-5 space-y-4">
@@ -1087,10 +1188,8 @@ export default function BharatPipsApp() {
             </div>
           )}
 
-          {/* CHARTS & TRADING TERMINAL */}
           {tab === "trade" && (
             <div className="space-y-4">
-              {/* Account Selector & Live Equity Bar */}
               <div className="rounded-2xl bg-[#131822] border border-slate-800 p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 flex-wrap">
@@ -1133,12 +1232,11 @@ export default function BharatPipsApp() {
 
                 {activeAcc?.status === "Breached" && (
                   <div className="p-3 rounded-xl bg-rose-950/60 border border-rose-500/40 text-xs text-rose-200">
-                    <strong>BREACHED:</strong> {activeAcc.breachReason || "Rule breached"}
+                    <strong>BREACHED:</strong> {activeAcc.breachReason || "Rule violated"}
                   </div>
                 )}
               </div>
 
-              {/* Symbol & Timeframe Bar */}
               <div className="rounded-2xl bg-[#131822] border border-slate-800 p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 flex-wrap">
@@ -1200,7 +1298,6 @@ export default function BharatPipsApp() {
                   })}
                 />
 
-                {/* Order Ticket (Lots + SL + TP + Buy/Sell) */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs pt-1">
                   <div>
                     <label className="text-slate-400 block mb-1">Lot Size</label>
@@ -1257,7 +1354,6 @@ export default function BharatPipsApp() {
                 </div>
               </div>
 
-              {/* Running vs Closed Trades */}
               <div className="rounded-2xl bg-[#131822] border border-slate-800 p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-sm font-bold text-white">Trade History</h3>
@@ -1354,7 +1450,6 @@ export default function BharatPipsApp() {
             </div>
           )}
 
-          {/* COMPETITIONS */}
           {tab === "competitions" && (
             <div className="space-y-4">
               <h1 className="text-base font-bold text-white">Competitions</h1>
@@ -1436,60 +1531,168 @@ export default function BharatPipsApp() {
             </div>
           )}
 
-          {/* BATTLES */}
+          {/* BATTLES + PLAYER SEARCH + INSPECT + FRIEND REQUESTS + FRIENDS LIST */}
           {tab === "battles" && (
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-              <div className="rounded-2xl bg-[#131822] border border-slate-800 p-4 space-y-3">
-                <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                  <Users className="w-4 h-4 text-emerald-400" /> Friends
-                </h3>
-                <div className="flex gap-2">
+              <div className="space-y-4">
+                {/* Search Player & Inspect */}
+                <div className="rounded-2xl bg-[#131822] border border-slate-800 p-4 space-y-3">
+                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                    <Search className="w-4 h-4 text-emerald-400" /> Search Player
+                  </h3>
                   <input
-                    value={friendQuery}
-                    onChange={(e) => setFriendQuery(e.target.value)}
-                    placeholder="BP002"
-                    className="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white font-mono"
+                    value={playerSearchQuery}
+                    onChange={(e) => setPlayerSearchQuery(e.target.value)}
+                    placeholder="Search ID (#BP002) or Name"
+                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
                   />
-                  <button
-                    onClick={() => {
-                      const res = sendFriendRequest(friendQuery);
-                      notify(res.message, res.ok ? "ok" : "err");
-                      setFriendQuery("");
-                    }}
-                    className="px-3 py-2 rounded-xl bg-emerald-500 text-slate-950 font-semibold text-xs"
-                  >
-                    Add
-                  </button>
+
+                  {searchTrimmed && (
+                    <div className="space-y-2 max-h-56 overflow-y-auto">
+                      {matchedPlayers.length === 0 ? (
+                        <div className="text-xs text-slate-400">No player found.</div>
+                      ) : (
+                        matchedPlayers.map((u) => {
+                          const isFriend = state.friends.includes(u.userId);
+                          const isSent = state.outgoingRequests.includes(u.userId);
+                          return (
+                            <div
+                              key={u.userId}
+                              className="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 flex items-center justify-between gap-2 text-xs"
+                            >
+                              <button
+                                type="button"
+                                onClick={() => setInspectedUserId(u.userId)}
+                                className="flex items-center gap-2.5 text-left flex-1 min-w-0"
+                              >
+                                <TraderAvatarBadge avatarId={u.avatarId} size="sm" />
+                                <div className="truncate">
+                                  <div className="font-semibold text-white truncate">{u.nickname}</div>
+                                  <div className="text-[11px] font-mono text-indigo-300">#{u.userId}</div>
+                                </div>
+                              </button>
+
+                              {isFriend ? (
+                                <span className="px-2 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 text-[11px]">
+                                  Friend
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={isSent}
+                                  onClick={async () => {
+                                    const res = await sendFriendRequest(u.userId);
+                                    notify(res.message, res.ok ? "ok" : "err");
+                                  }}
+                                  className="px-2.5 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-semibold text-[11px] inline-flex items-center gap-1 disabled:opacity-60 shrink-0"
+                                >
+                                  <UserPlus className="w-3 h-3" />
+                                  <span>{isSent ? "Sent" : "Request"}</span>
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+                  )}
                 </div>
 
-                {state.incomingRequests.map((reqId) => (
-                  <div key={reqId} className="flex items-center justify-between p-2 rounded-lg bg-slate-900 text-xs">
-                    <span>{reqId}</span>
-                    <button
-                      onClick={() => acceptFriendRequest(reqId)}
-                      className="px-2.5 py-1 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
-                    >
-                      Accept
-                    </button>
-                  </div>
-                ))}
+                {/* Incoming Requests */}
+                <div className="rounded-2xl bg-[#131822] border border-slate-800 p-4 space-y-2.5">
+                  <h3 className="text-sm font-bold text-white flex items-center justify-between">
+                    <span className="flex items-center gap-2">
+                      <UserPlus className="w-4 h-4 text-amber-400" /> Requests
+                    </span>
+                    <span className="text-xs font-mono text-amber-300">{state.incomingRequests.length}</span>
+                  </h3>
 
-                <div className="space-y-1.5">
-                  {state.friends.length === 0 ? (
-                    <div className="text-xs text-slate-400">No friends added.</div>
+                  {state.incomingRequests.length === 0 ? (
+                    <div className="text-xs text-slate-400">No incoming requests.</div>
                   ) : (
-                    state.friends.map((fid) => {
-                      const fUser = state.users[fid];
-                      return (
-                        <div key={fid} className="flex items-center gap-2 p-2 rounded-xl bg-slate-900 border border-slate-800 text-xs">
-                          <TraderAvatarBadge avatarId={fUser?.avatarId} size="sm" />
-                          <div>
-                            <div className="font-semibold text-white">{fUser?.nickname || fid}</div>
-                            <div className="text-[11px] font-mono text-slate-400">#{fid}</div>
+                    <div className="space-y-2">
+                      {state.incomingRequests.map((reqId) => {
+                        const reqUser = state.users[reqId];
+                        return (
+                          <div
+                            key={reqId}
+                            className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between gap-2 text-xs"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => setInspectedUserId(reqId)}
+                              className="flex items-center gap-2 text-left min-w-0 flex-1"
+                            >
+                              <TraderAvatarBadge avatarId={reqUser?.avatarId} size="sm" />
+                              <div className="truncate">
+                                <div className="font-semibold text-white truncate">{reqUser?.nickname || reqId}</div>
+                                <div className="text-[11px] font-mono text-slate-400">#{reqId}</div>
+                              </div>
+                            </button>
+
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const res = await acceptFriendRequest(reqId);
+                                  notify(res.message, res.ok ? "ok" : "err");
+                                }}
+                                className="px-2 py-1 rounded-md bg-emerald-500 text-slate-950 font-semibold text-[11px]"
+                              >
+                                Accept
+                              </button>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const res = await rejectFriendRequest(reqId);
+                                  notify(res.message, res.ok ? "ok" : "err");
+                                }}
+                                className="px-2 py-1 rounded-md bg-slate-800 text-rose-300 border border-slate-700 text-[11px]"
+                              >
+                                Reject
+                              </button>
+                            </div>
                           </div>
-                        </div>
-                      );
-                    })
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Friends List (Click any friend to inspect & like) */}
+                <div className="rounded-2xl bg-[#131822] border border-slate-800 p-4 space-y-2.5">
+                  <h3 className="text-sm font-bold text-white flex items-center justify-between">
+                    <span className="flex items-center gap-2">
+                      <Users className="w-4 h-4 text-emerald-400" /> Friends List
+                    </span>
+                    <span className="text-xs font-mono text-emerald-300">{state.friends.length}</span>
+                  </h3>
+
+                  {state.friends.length === 0 ? (
+                    <div className="text-xs text-slate-400">No friends yet.</div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {state.friends.map((fid) => {
+                        const fUser = state.users[fid];
+                        return (
+                          <button
+                            key={fid}
+                            type="button"
+                            onClick={() => setInspectedUserId(fid)}
+                            className="w-full flex items-center justify-between p-2.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-emerald-500/40 text-xs text-left transition"
+                          >
+                            <span className="flex items-center gap-2.5 min-w-0">
+                              <TraderAvatarBadge avatarId={fUser?.avatarId} size="sm" />
+                              <span className="truncate">
+                                <span className="font-semibold text-white block truncate">{fUser?.nickname || fid}</span>
+                                <span className="text-[11px] font-mono text-slate-400">#{fid}</span>
+                              </span>
+                            </span>
+                            <span className="text-[11px] text-emerald-300 shrink-0">Inspect</span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   )}
                 </div>
               </div>
@@ -1551,12 +1754,16 @@ export default function BharatPipsApp() {
                             key={p.userId}
                             className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-800 text-xs"
                           >
-                            <span className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setInspectedUserId(p.userId)}
+                              className="flex items-center gap-2 text-left"
+                            >
                               <TraderAvatarBadge avatarId={state.users[p.userId]?.avatarId} size="sm" />
                               <span>
                                 #{idx + 1} <strong className="font-mono">{p.userId}</strong> ({p.nickname})
                               </span>
-                            </span>
+                            </button>
                             <span className="font-mono font-bold tabular-nums text-emerald-400">
                               {p.pnlPct >= 0 ? `+${p.pnlPct}%` : `${p.pnlPct}%`}
                             </span>
@@ -1569,7 +1776,6 @@ export default function BharatPipsApp() {
             </div>
           )}
 
-          {/* WALLET */}
           {tab === "wallet" && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               <form onSubmit={handleTopup} className="rounded-2xl bg-[#131822] border border-slate-800 p-5 space-y-3">
@@ -1623,7 +1829,6 @@ export default function BharatPipsApp() {
             </div>
           )}
 
-          {/* RULES */}
           {tab === "rules" && (
             <div className="rounded-2xl bg-[#131822] border border-slate-800 p-5 space-y-3 text-xs">
               <h2 className="text-base font-bold text-white">Competition & Account Rules</h2>
@@ -1641,7 +1846,6 @@ export default function BharatPipsApp() {
             </div>
           )}
 
-          {/* SEPARATE RANK PER COMPETITION */}
           {tab === "rank" && (
             <div className="rounded-2xl bg-[#131822] border border-slate-800 p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1670,7 +1874,11 @@ export default function BharatPipsApp() {
                       key={row.id}
                       className="p-3 rounded-xl bg-slate-900/90 border border-slate-800 flex items-center justify-between text-xs"
                     >
-                      <div className="flex items-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setInspectedUserId(row.userId)}
+                        className="flex items-center gap-2.5 text-left"
+                      >
                         <span className="font-mono font-bold text-amber-300">#{row.rankPos}</span>
                         <TraderAvatarBadge avatarId={state.users[row.userId]?.avatarId} size="sm" />
                         <div>
@@ -1679,7 +1887,7 @@ export default function BharatPipsApp() {
                             #{row.userId} • {row.status}
                           </div>
                         </div>
-                      </div>
+                      </button>
                       <span className={`font-mono font-bold tabular-nums ${row.pnlPct >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
                         {row.pnlPct >= 0 ? `+${row.pnlPct}%` : `${row.pnlPct}%`}
                       </span>
@@ -1690,7 +1898,6 @@ export default function BharatPipsApp() {
             </div>
           )}
 
-          {/* KYC */}
           {tab === "kyc" && (
             <form onSubmit={handleKycSubmit} className="rounded-2xl bg-[#131822] border border-slate-800 p-5 space-y-4">
               <div className="flex items-center justify-between flex-wrap gap-2">
@@ -1772,7 +1979,6 @@ export default function BharatPipsApp() {
             </form>
           )}
 
-          {/* SUPPORT */}
           {tab === "support" && (
             <div className="rounded-2xl bg-[#131822] border border-slate-800 p-5 space-y-4">
               <div className="flex items-center justify-between flex-wrap gap-2">
@@ -1825,7 +2031,6 @@ export default function BharatPipsApp() {
             </div>
           )}
 
-          {/* ADMIN */}
           {tab === "admin" && isRootAdmin && (
             <div className="space-y-4">
               <div className="rounded-2xl bg-[#131822] border border-amber-500/30 p-4 flex items-center justify-between flex-wrap gap-2">
@@ -2121,7 +2326,6 @@ export default function BharatPipsApp() {
         </main>
       </div>
 
-      {/* 5-TAB BOTTOM NAVIGATION (Competitions, Charts, Battles, Wallet, Settings) */}
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[#0E131D]/95 backdrop-blur border-t border-slate-800 flex justify-around py-2 text-[11px]">
         <button
           onClick={() => setTab("competitions")}
@@ -2166,4 +2370,3 @@ export default function BharatPipsApp() {
     </div>
   );
 }
-

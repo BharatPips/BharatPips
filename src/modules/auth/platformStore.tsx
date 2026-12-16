@@ -161,12 +161,20 @@ export interface CompetitionRankRow {
   status: string;
 }
 
+export interface FriendRequestItem {
+  id: string;
+  requesterId: string;
+  recipientId: string;
+  status: "PENDING" | "ACCEPTED" | "REJECTED";
+}
+
 export interface PlatformState {
   currentUserId: string;
   activeMode: AppMode;
   users: Record<string, TraderProfile>;
   friends: string[];
   incomingRequests: string[];
+  outgoingRequests: string[];
   walletLedger: Record<string, WalletTx[]>;
   coupons: CouponRule[];
   userCouponUsage: Record<string, Record<string, number>>;
@@ -206,6 +214,7 @@ function createEmptyState(): PlatformState {
     users: {},
     friends: [],
     incomingRequests: [],
+    outgoingRequests: [],
     walletLedger: {},
     coupons: [],
     userCouponUsage: {},
@@ -279,8 +288,9 @@ interface PlatformContextValue {
   updatePositionSlTp: (positionId: string, slPrice: number | null, tpPrice: number | null) => Promise<void>;
   triggerLossCheck: (lossPct: number, ruleLabel?: string) => void;
   dismissLossPopup: () => void;
-  sendFriendRequest: (targetUserIdOrNick: string) => { ok: boolean; message: string };
-  acceptFriendRequest: (fromUserId: string) => void;
+  sendFriendRequest: (targetUserId: string) => Promise<{ ok: boolean; message: string }>;
+  acceptFriendRequest: (fromUserId: string) => Promise<{ ok: boolean; message: string }>;
+  rejectFriendRequest: (fromUserId: string) => Promise<{ ok: boolean; message: string }>;
   createPrivateBattle: (title: string, maxPlayers: number, startingCapitalBp: number, invitedIds: string[]) => Promise<{ ok: boolean; message: string }>;
   sendSupportMessage: (threadUserId: string, asAdmin: boolean, text: string) => Promise<{ ok: boolean; error?: string }>;
   getRemainingUserMessages4h: (userId: string) => number;
@@ -357,10 +367,11 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     const sb = getSupabaseClient();
     if (!sb) return;
 
-    const [profRes, likesRes, ledgerRes, coupRes, compRes, batRes, accRes, posRes, rankRes, msgRes, audRes] =
+    const [profRes, likesRes, frRes, ledgerRes, coupRes, compRes, batRes, accRes, posRes, rankRes, msgRes, audRes] =
       await Promise.all([
         sb.from("profiles").select("*").order("user_id", { ascending: true }),
         sb.from("profile_likes").select("target_user_id, liker_user_id, liked_at").order("liked_at", { ascending: false }),
+        sb.from("friend_requests").select("*").order("created_at", { ascending: false }),
         sb.from("wallet_ledger").select("*").order("created_at", { ascending: false }),
         sb.from("coupons").select("*").order("created_at", { ascending: false }),
         sb.from("competitions").select("*").order("created_at", { ascending: false }),
@@ -422,6 +433,21 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     }
     for (const uid of Object.keys(usersMap)) {
       usersMap[uid].likedByMe = likedTargetsByMe.has(uid);
+    }
+
+    const friendsSet = new Set<string>();
+    const incomingSet = new Set<string>();
+    const outgoingSet = new Set<string>();
+
+    for (const fr of (frRes.data || []) as FriendRequestItem[]) {
+      if (!matchedCurrentId) continue;
+      if (fr.status === "ACCEPTED") {
+        if (fr.requester_id === matchedCurrentId) friendsSet.add(fr.recipient_id);
+        if (fr.recipient_id === matchedCurrentId) friendsSet.add(fr.requester_id);
+      } else if (fr.status === "PENDING") {
+        if (fr.recipient_id === matchedCurrentId) incomingSet.add(fr.requester_id);
+        if (fr.requester_id === matchedCurrentId) outgoingSet.add(fr.recipient_id);
+      }
     }
 
     const ledgerMap: Record<string, WalletTx[]> = {};
@@ -571,6 +597,9 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
         ...prev,
         currentUserId: uid,
         users: usersMap,
+        friends: Array.from(friendsSet),
+        incomingRequests: Array.from(incomingSet),
+        outgoingRequests: Array.from(outgoingSet),
         walletLedger: ledgerMap,
         coupons: couponsList,
         competitions: compsList,
@@ -1323,25 +1352,63 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
 
   const dismissLossPopup = () => setState((prev) => ({ ...prev, activeLossPopup: null }));
 
-  const sendFriendRequest: PlatformContextValue["sendFriendRequest"] = (query) => {
-    const q = query.trim().toLowerCase();
-    const match = Object.values(state.users).find(
-      (u) => u.userId.toLowerCase() === q || u.nickname.toLowerCase() === q
-    );
-    if (!match) return { ok: false, message: "Trader not found." };
-    if (match.userId === state.currentUserId) return { ok: false, message: "Cannot add self." };
-    if (state.friends.includes(match.userId)) return { ok: false, message: "Already in friends." };
+  const sendFriendRequest: PlatformContextValue["sendFriendRequest"] = async (targetUserId) => {
+    const sb = getSupabaseClient();
+    const myId = state.currentUserId;
+    const cleanTarget = targetUserId.trim().toUpperCase();
+    if (!sb || !myId) return { ok: false, message: "Database ready nahi hai." };
+    if (!state.users[cleanTarget]) return { ok: false, message: "Player ID not found." };
+    if (cleanTarget === myId) return { ok: false, message: "Cannot send request to yourself." };
+    if (state.friends.includes(cleanTarget)) return { ok: false, message: "Already friends." };
+    if (state.outgoingRequests.includes(cleanTarget)) return { ok: false, message: "Request already sent." };
+    if (state.incomingRequests.includes(cleanTarget)) {
+      return acceptFriendRequest(cleanTarget);
+    }
 
-    setState((prev) => ({ ...prev, friends: [...prev.friends, match.userId] }));
-    return { ok: true, message: `${match.userId} added.` };
+    const { error } = await sb.from("friend_requests").insert({
+      id: `FR-${myId}-${cleanTarget}-${Date.now()}`,
+      requester_id: myId,
+      recipient_id: cleanTarget,
+      status: "PENDING",
+    });
+    if (error) return { ok: false, message: error.message };
+
+    await refreshAllFromSupabase(authUser?.email);
+    return { ok: true, message: `Friend request sent to #${cleanTarget}.` };
   };
 
-  const acceptFriendRequest = (fromUserId: string) => {
-    setState((prev) => ({
-      ...prev,
-      incomingRequests: prev.incomingRequests.filter((id) => id !== fromUserId),
-      friends: prev.friends.includes(fromUserId) ? prev.friends : [...prev.friends, fromUserId],
-    }));
+  const acceptFriendRequest: PlatformContextValue["acceptFriendRequest"] = async (fromUserId) => {
+    const sb = getSupabaseClient();
+    const myId = state.currentUserId;
+    if (!sb || !myId) return { ok: false, message: "Database ready nahi hai." };
+
+    const { error } = await sb
+      .from("friend_requests")
+      .update({ status: "ACCEPTED", updated_at: new Date().toISOString() })
+      .eq("requester_id", fromUserId)
+      .eq("recipient_id", myId)
+      .eq("status", "PENDING");
+
+    if (error) return { ok: false, message: error.message };
+    await refreshAllFromSupabase(authUser?.email);
+    return { ok: true, message: `Accepted friend request from #${fromUserId}.` };
+  };
+
+  const rejectFriendRequest: PlatformContextValue["rejectFriendRequest"] = async (fromUserId) => {
+    const sb = getSupabaseClient();
+    const myId = state.currentUserId;
+    if (!sb || !myId) return { ok: false, message: "Database ready nahi hai." };
+
+    const { error } = await sb
+      .from("friend_requests")
+      .update({ status: "REJECTED", updated_at: new Date().toISOString() })
+      .eq("requester_id", fromUserId)
+      .eq("recipient_id", myId)
+      .eq("status", "PENDING");
+
+    if (error) return { ok: false, message: error.message };
+    await refreshAllFromSupabase(authUser?.email);
+    return { ok: true, message: `Request from #${fromUserId} declined.` };
   };
 
   const createPrivateBattle: PlatformContextValue["createPrivateBattle"] = async (
@@ -1470,6 +1537,7 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
         dismissLossPopup,
         sendFriendRequest,
         acceptFriendRequest,
+        rejectFriendRequest,
         createPrivateBattle,
         sendSupportMessage,
         getRemainingUserMessages4h,
