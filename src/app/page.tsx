@@ -179,7 +179,7 @@ export default function BharatPipsApp() {
       setCopiedId(true);
       setTimeout(() => setCopiedId(false), 1800);
     } catch {
-      notify(`Account #: ${me.userId}`);
+      notify(me.userId);
     }
   };
 
@@ -198,10 +198,10 @@ export default function BharatPipsApp() {
     const res = await sendRegisterOtp(authEmail);
     setSubmittingAuth(false);
     if (!res.ok) {
-      setAuthError(res.error || "OTP send nahi ho paya");
+      setAuthError(res.error || "OTP failed");
     } else {
       setOtpSentFor("register");
-      setAuthNotice("Email par OTP bhej diya gaya hai. Neeche OTP aur Password daal kar account banayein.");
+      setAuthNotice("OTP sent to email.");
     }
   };
 
@@ -212,9 +212,9 @@ export default function BharatPipsApp() {
     const res = await verifyRegisterOtpAndCreateAccount(authEmail, otpInput, authPass);
     setSubmittingAuth(false);
     if (!res.ok) {
-      setAuthError(res.error || "OTP verification failed");
+      setAuthError(res.error || "Verification failed");
     } else if (res.accountNumber) {
-      notify(`Account created! Aapka unique Account Number hai: ${res.accountNumber}`);
+      notify(`Account ${res.accountNumber} created.`);
     }
   };
 
@@ -224,10 +224,10 @@ export default function BharatPipsApp() {
     const res = await sendForgotPasswordOtp(authEmail);
     setSubmittingAuth(false);
     if (!res.ok) {
-      setAuthError(res.error || "Reset OTP nahi bhej paye");
+      setAuthError(res.error || "OTP failed");
     } else {
       setOtpSentFor("forgot");
-      setAuthNotice("Password reset OTP email par bhej diya gaya hai. OTP aur naya password daalein.");
+      setAuthNotice("Reset OTP sent to email.");
     }
   };
 
@@ -238,16 +238,16 @@ export default function BharatPipsApp() {
     const res = await verifyOtpAndResetPassword(authEmail, otpInput, newPassInput);
     setSubmittingAuth(false);
     if (!res.ok) {
-      setAuthError(res.error || "Password reset failed");
+      setAuthError(res.error || "Reset failed");
     } else {
-      notify("Password successfully change ho gaya hai!");
+      notify("Password updated.");
     }
   };
 
   if (authLoading) {
     return (
       <div className="min-h-screen bg-[#0B0E14] text-slate-200 flex items-center justify-center text-sm">
-        Connecting to BharatPips...
+        Loading BharatPips...
       </div>
     );
   }
@@ -263,7 +263,7 @@ export default function BharatPipsApp() {
               className="h-20 w-auto max-w-[260px] object-contain px-3 py-1.5 rounded-xl bg-[#0E131D] border border-slate-700/80"
             />
             <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">
-              {supabaseConnected ? "Supabase Live" : "Offline"}
+              {supabaseConnected ? "Live" : "Offline"}
             </span>
           </div>
 
@@ -309,7 +309,7 @@ export default function BharatPipsApp() {
           {authScreen === "login" && (
             <form onSubmit={handleLoginSubmit} className="space-y-3 text-xs">
               <div>
-                <label className="text-slate-300 block mb-1">Email Address</label>
+                <label className="text-slate-300 block mb-1">Email</label>
                 <input
                   type="email"
                   required
@@ -340,7 +340,7 @@ export default function BharatPipsApp() {
                   required
                   value={authPass}
                   onChange={(e) => setAuthPass(e.target.value)}
-                  placeholder="Apna password daalein"
+                  placeholder="Password"
                   className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-white"
                 />
               </div>
@@ -358,7 +358,7 @@ export default function BharatPipsApp() {
           {authScreen === "register" && (
             <form onSubmit={handleVerifyRegisterSubmit} className="space-y-3 text-xs">
               <div>
-                <label className="text-slate-300 block mb-1">Email Address (OTP yahan aayega)</label>
+                <label className="text-slate-300 block mb-1">Email</label>
                 <div className="flex gap-2">
                   <input
                     type="email"
@@ -380,7 +380,7 @@ export default function BharatPipsApp() {
               </div>
 
               <div>
-                <label className="text-slate-300 block mb-1">Email OTP Code</label>
+                <label className="text-slate-300 block mb-1">OTP Code</label>
                 <input
                   required
                   value={otpInput}
@@ -391,14 +391,14 @@ export default function BharatPipsApp() {
               </div>
 
               <div>
-                <label className="text-slate-300 block mb-1">Create Password</label>
+                <label className="text-slate-300 block mb-1">Password</label>
                 <input
                   type="password"
                   required
                   minLength={6}
                   value={authPass}
                   onChange={(e) => setAuthPass(e.target.value)}
-                  placeholder="Minimum 6 characters"
+                  placeholder="Min 6 characters"
                   className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-white"
                 />
               </div>
@@ -408,7 +408,7 @@ export default function BharatPipsApp() {
                 type="submit"
                 className="w-full py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-semibold hover:bg-emerald-400 disabled:opacity-60"
               >
-                {submittingAuth ? "Verifying OTP..." : "Verify OTP & Create Account"}
+                {submittingAuth ? "Verifying..." : "Verify OTP & Create Account"}
               </button>
             </form>
           )}
@@ -416,7 +416,7 @@ export default function BharatPipsApp() {
           {authScreen === "forgot" && (
             <form onSubmit={handleResetPasswordSubmit} className="space-y-3 text-xs">
               <div>
-                <label className="text-slate-300 block mb-1">Registered Email Address</label>
+                <label className="text-slate-300 block mb-1">Email</label>
                 <div className="flex gap-2">
                   <input
                     type="email"
@@ -438,7 +438,7 @@ export default function BharatPipsApp() {
               </div>
 
               <div>
-                <label className="text-slate-300 block mb-1">Email OTP Code</label>
+                <label className="text-slate-300 block mb-1">OTP Code</label>
                 <input
                   required
                   value={otpInput}
@@ -456,7 +456,7 @@ export default function BharatPipsApp() {
                   minLength={6}
                   value={newPassInput}
                   onChange={(e) => setNewPassInput(e.target.value)}
-                  placeholder="Naya password (min 6 chars)"
+                  placeholder="Min 6 characters"
                   className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-white"
                 />
               </div>
@@ -466,7 +466,7 @@ export default function BharatPipsApp() {
                 type="submit"
                 className="w-full py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-semibold hover:bg-emerald-400 disabled:opacity-60"
               >
-                {submittingAuth ? "Updating Password..." : "Verify OTP & Change Password"}
+                {submittingAuth ? "Updating..." : "Verify OTP & Reset Password"}
               </button>
 
               <button
@@ -504,36 +504,36 @@ export default function BharatPipsApp() {
     });
     setSavingProfile(false);
     if (res.ok) {
-      notify(`Saved! Avatar: ${getTraderAvatar(profileAvatarInput).label}`);
+      notify("Profile saved.");
     } else {
-      notify(res.error || "Save nahi ho paya—SQL columns check karein.", "err");
+      notify(res.error || "Save failed.", "err");
     }
   };
 
   const handleKycSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const res = await submitKyc(kycForm);
-    notify(res.ok ? "KYC verified aur lock ho chuki hai." : res.error || "Error", res.ok ? "ok" : "err");
+    notify(res.ok ? "KYC verified & locked." : res.error || "Error", res.ok ? "ok" : "err");
   };
 
   const handleTopup = async (e: React.FormEvent) => {
     e.preventDefault();
     const res = await topupWallet(Number(topupInr), couponInput);
     notify(
-      res.ok ? `Topup complete: ₹${res.finalInr} (+${res.bpCredited} BP)` : res.error || "Topup failed",
+      res.ok ? `Topup: ₹${res.finalInr} (+${res.bpCredited} BP)` : res.error || "Topup failed",
       res.ok ? "ok" : "err"
     );
   };
 
   const navItems: { id: NavTab; label: string; icon: React.ReactNode }[] = [
-    { id: "overview", label: "Overview & Profile", icon: <Activity className="w-4 h-4" /> },
-    { id: "trade", label: "Chart & Guard", icon: <Flame className="w-4 h-4" /> },
+    { id: "overview", label: "Profile", icon: <Activity className="w-4 h-4" /> },
+    { id: "trade", label: "Risk Guard", icon: <Flame className="w-4 h-4" /> },
     { id: "competitions", label: "Competitions", icon: <Trophy className="w-4 h-4" /> },
-    { id: "battles", label: "Friends & Battles", icon: <Swords className="w-4 h-4" /> },
-    { id: "wallet", label: "Wallet & Coupons", icon: <Wallet className="w-4 h-4" /> },
-    { id: "kyc", label: "KYC Lock", icon: <ShieldCheck className="w-4 h-4" /> },
-    { id: "support", label: "Support Chat", icon: <MessageSquare className="w-4 h-4" /> },
-    ...(isRootAdmin ? [{ id: "admin" as const, label: "Galaxy Admin", icon: <Crown className="w-4 h-4" /> }] : []),
+    { id: "battles", label: "Battles", icon: <Swords className="w-4 h-4" /> },
+    { id: "wallet", label: "Wallet", icon: <Wallet className="w-4 h-4" /> },
+    { id: "kyc", label: "KYC", icon: <ShieldCheck className="w-4 h-4" /> },
+    { id: "support", label: "Support", icon: <MessageSquare className="w-4 h-4" /> },
+    ...(isRootAdmin ? [{ id: "admin" as const, label: "Admin", icon: <Crown className="w-4 h-4" /> }] : []),
   ];
 
   const totalMatches = me.wins + me.losses;
@@ -557,7 +557,7 @@ export default function BharatPipsApp() {
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-mono font-semibold">
-                Account #: {me.userId}
+                #{me.userId}
               </span>
               <span
                 className={`text-[11px] px-2 py-0.5 rounded-full border ${
@@ -570,7 +570,7 @@ export default function BharatPipsApp() {
               </span>
               {isRootAdmin && (
                 <span className="text-[11px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
-                  Galaxy Root Admin
+                  Admin
                 </span>
               )}
             </div>
@@ -628,14 +628,14 @@ export default function BharatPipsApp() {
           <div className="max-w-md w-full rounded-2xl bg-[#131824] border border-rose-500/40 p-5 shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30">
-                Discipline & Risk Mentor
+                Risk Guard
               </span>
-              <span className="text-xs font-mono text-slate-400">{me.userId}</span>
+              <span className="text-xs font-mono text-slate-400">#{me.userId}</span>
             </div>
 
             {state.activeLossPopup.ruleBreached && (
               <div className="p-2.5 rounded-lg bg-rose-950/50 border border-rose-500/30 text-xs text-rose-200">
-                <strong>Rule Breached:</strong> {state.activeLossPopup.ruleBreached}
+                {state.activeLossPopup.ruleBreached}
               </div>
             )}
 
@@ -649,7 +649,7 @@ export default function BharatPipsApp() {
                 }}
                 className="flex-1 py-2.5 px-3 rounded-xl bg-emerald-500 text-slate-950 font-semibold text-xs hover:bg-emerald-400 transition"
               >
-                Haan bhai, break leta hoon
+                Take Break
               </button>
               <button
                 onClick={dismissLossPopup}
@@ -683,7 +683,7 @@ export default function BharatPipsApp() {
         <main className="flex-1 p-4 pb-20 md:pb-6 max-w-5xl w-full mx-auto space-y-4">
           {tab === "overview" && (
             <div className="space-y-4">
-              {/* 1. Clean Hero Trader Card */}
+              {/* 1. Trader Identity Card */}
               <div className="rounded-2xl bg-[#131822] border border-slate-800 p-5 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                   <div className="flex items-center gap-4">
@@ -695,7 +695,6 @@ export default function BharatPipsApp() {
                           type="button"
                           onClick={handleCopyAccountId}
                           className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/35 font-mono text-xs font-semibold hover:bg-indigo-500/25 transition"
-                          title="Copy Account Number"
                         >
                           <span>#{me.userId}</span>
                           {copiedId ? <Check className="w-3 h-3 text-emerald-300" /> : <Copy className="w-3 h-3" />}
@@ -735,7 +734,7 @@ export default function BharatPipsApp() {
                   <div className="flex items-center justify-between text-xs gap-2">
                     <span className="inline-flex items-center gap-1.5 text-slate-200">
                       <Target className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                      <span>{me.goalTitle || "Trading goal set karein"}</span>
+                      <span>{me.goalTitle || "Trading Goal"}</span>
                     </span>
                     <span className="font-mono text-emerald-300 font-semibold tabular-nums">{clampedGoalPct}%</span>
                   </div>
@@ -748,7 +747,7 @@ export default function BharatPipsApp() {
                 </div>
               </div>
 
-              {/* 2. Four Crisp Core Stats */}
+              {/* 2. Core Stats */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="p-4 rounded-2xl bg-[#131822] border border-slate-800">
                   <div className="text-[11px] text-slate-400">BP Balance</div>
@@ -757,29 +756,29 @@ export default function BharatPipsApp() {
                   </div>
                 </div>
                 <div className="p-4 rounded-2xl bg-[#131822] border border-slate-800">
-                  <div className="text-[11px] text-slate-400">Win Rate & Record</div>
+                  <div className="text-[11px] text-slate-400">Win Rate</div>
                   <div className="text-lg font-mono font-bold text-cyan-300 tabular-nums mt-0.5">
                     {winRatePct}% <span className="text-xs text-slate-400 font-normal">({me.wins}W/{me.losses}L)</span>
                   </div>
                 </div>
                 <div className="p-4 rounded-2xl bg-[#131822] border border-slate-800">
-                  <div className="text-[11px] text-slate-400">Streak / Arena</div>
+                  <div className="text-[11px] text-slate-400">Streak & Events</div>
                   <div className="text-lg font-mono font-bold text-emerald-400 tabular-nums mt-0.5">
-                    {me.streak} <span className="text-xs text-slate-400 font-normal">• {activeCompsCount + activeBattlesCount} active</span>
+                    {me.streak} <span className="text-xs text-slate-400 font-normal">• {activeCompsCount + activeBattlesCount}</span>
                   </div>
                 </div>
                 <div className="p-4 rounded-2xl bg-[#131822] border border-slate-800">
-                  <div className="text-[11px] text-slate-400">Profile Likes</div>
+                  <div className="text-[11px] text-slate-400">Likes</div>
                   <div className="text-lg font-mono font-bold text-rose-400 tabular-nums mt-0.5">{me.likes}</div>
                 </div>
               </div>
 
-              {/* 3. Weekly / Monthly Report Card */}
+              {/* 3. Weekly / Monthly Report */}
               <div className="rounded-2xl bg-[#131822] border border-slate-800 p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <BarChart3 className="w-4 h-4 text-emerald-400" />
-                    <h2 className="text-xs sm:text-sm font-bold text-white">Player Performance Report</h2>
+                    <h2 className="text-xs sm:text-sm font-bold text-white">Performance Report</h2>
                     <span
                       className={`text-[11px] px-2 py-0.5 rounded-full border inline-flex items-center gap-1 ${
                         me.publicReports
@@ -823,8 +822,8 @@ export default function BharatPipsApp() {
                       <div className="font-mono font-bold text-white mt-1">{me.wins}W / {me.losses}L</div>
                     </div>
                     <div className="p-3 rounded-xl bg-slate-900/80 border border-slate-800">
-                      <div className="text-slate-400">Drawdown Guard</div>
-                      <div className="font-mono font-bold text-amber-300 mt-1">{me.drawdownAlertPct}% Alert</div>
+                      <div className="text-slate-400">Drawdown Alert</div>
+                      <div className="font-mono font-bold text-amber-300 mt-1">{me.drawdownAlertPct}%</div>
                     </div>
                     <div className="p-3 rounded-xl bg-slate-900/80 border border-slate-800">
                       <div className="text-slate-400">Style</div>
@@ -849,11 +848,11 @@ export default function BharatPipsApp() {
                 )}
               </div>
 
-              {/* 4. Profile Editor + Compact Avatar Picker */}
+              {/* 4. Profile & Emblem Editor */}
               <form onSubmit={handleProfileSave} className="rounded-2xl bg-[#131822] border border-slate-800 p-5 space-y-4">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <h2 className="text-sm font-bold text-white flex items-center gap-1.5">
-                    <Sparkles className="w-4 h-4 text-emerald-400" /> Profile & Avatar Settings (#{me.userId})
+                    <Sparkles className="w-4 h-4 text-emerald-400" /> Profile Settings (#{me.userId})
                   </h2>
                   <button
                     type="submit"
@@ -864,22 +863,18 @@ export default function BharatPipsApp() {
                   </button>
                 </div>
 
-                {/* Collapsible Clean Avatar Grid */}
                 <div className="rounded-xl bg-slate-950/60 border border-slate-800 p-3 space-y-2.5">
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <div className="flex items-center gap-2.5">
                       <TraderAvatarBadge avatarId={profileAvatarInput} size="sm" />
-                      <div>
-                        <div className="text-slate-200 font-medium">Avatar: {pickedAvatar.label}</div>
-                        <div className="text-[11px] text-slate-400">40 trading emblems mein se chunein</div>
-                      </div>
+                      <div className="text-slate-200 font-medium">{pickedAvatar.label}</div>
                     </div>
                     <button
                       type="button"
                       onClick={() => setAvatarPickerOpen(!avatarPickerOpen)}
                       className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-300 hover:text-white text-xs"
                     >
-                      <span>{avatarPickerOpen ? "Hide Grid" : "Pick Avatar"}</span>
+                      <span>{avatarPickerOpen ? "Hide" : "Emblems"}</span>
                       {avatarPickerOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                     </button>
                   </div>
@@ -953,7 +948,7 @@ export default function BharatPipsApp() {
                     <input
                       value={profileGoalInput}
                       onChange={(e) => setProfileGoalInput(e.target.value)}
-                      placeholder="e.g. Zero overtrading & 5% weekly discipline"
+                      placeholder="Trading Goal"
                       className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white"
                     />
                   </div>
@@ -971,7 +966,7 @@ export default function BharatPipsApp() {
                 </div>
 
                 <div className="flex items-center justify-between p-3 rounded-xl bg-slate-900/70 border border-slate-800 text-xs">
-                  <span className="text-slate-200">Public Weekly & Monthly Report</span>
+                  <span className="text-slate-200">Public Report Visibility</span>
                   <button
                     type="button"
                     onClick={() => setProfilePublicReportsInput(!profilePublicReportsInput)}
@@ -991,23 +986,18 @@ export default function BharatPipsApp() {
           {tab === "trade" && (
             <div className="rounded-2xl bg-[#131822] border border-slate-800 p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h2 className="text-base font-bold text-white">Chart & Risk Guard</h2>
-                  <p className="text-xs text-slate-400">
-                    Loss / rule breach hone par Hinglish mentor popup open hoga.
-                  </p>
-                </div>
+                <h2 className="text-base font-bold text-white">Risk Guard</h2>
                 <span className="text-xs font-mono px-3 py-1 rounded-full bg-slate-900 border border-slate-700 text-emerald-300">
-                  Drawdown Alert: {me.drawdownAlertPct}%
+                  Alert: {me.drawdownAlertPct}%
                 </span>
               </div>
 
               <div className="flex flex-wrap gap-2.5">
                 <button
-                  onClick={() => triggerLossCheck(me.drawdownAlertPct, `Daily Drawdown (${me.drawdownAlertPct}%) Breached`)}
+                  onClick={() => triggerLossCheck(me.drawdownAlertPct, `Daily Drawdown (${me.drawdownAlertPct}%)`)}
                   className="px-4 py-2 rounded-xl bg-rose-500/20 text-rose-300 border border-rose-500/40 font-semibold text-xs hover:bg-rose-500/30"
                 >
-                  Trigger Drawdown Mentor Alert
+                  Test Drawdown Alert
                 </button>
               </div>
             </div>
@@ -1018,7 +1008,7 @@ export default function BharatPipsApp() {
               <h2 className="text-base font-bold text-white">Competitions</h2>
               {state.competitions.length === 0 ? (
                 <div className="rounded-2xl bg-[#131822] border border-slate-800 p-5 text-xs text-slate-400">
-                  Abhi koi live competition publish nahi hua hai.
+                  No active competitions.
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1037,20 +1027,18 @@ export default function BharatPipsApp() {
                         <div className="text-xs text-slate-300 space-y-1 bg-slate-900/70 p-3 rounded-xl border border-slate-800/80">
                           <div>
                             <strong>Entry:</strong>{" "}
-                            {comp.entryType === "Paid" ? `${comp.entryBp} BP` : `Free (Pass: ${comp.requiredPass || "Pass"})`} •{" "}
-                            <strong>Prize Pool:</strong> {comp.prizePoolBp.toLocaleString()} BP
+                            {comp.entryType === "Paid" ? `${comp.entryBp} BP` : `Pass: ${comp.requiredPass || "Pass"}`} •{" "}
+                            <strong>Prize:</strong> {comp.prizePoolBp.toLocaleString()} BP
                           </div>
                           <div>
-                            <strong>Seats:</strong> {comp.joinedIds.length} / {comp.maxEntries} Joined (Min {comp.minEntries}) •{" "}
+                            <strong>Seats:</strong> {comp.joinedIds.length}/{comp.maxEntries} (Min {comp.minEntries}) •{" "}
                             <strong>Waitlist:</strong> {comp.waitlistIds.length}
                           </div>
                           <div>
-                            <strong>Rules:</strong> Max Lev {comp.rules.maxLeverage}x • Daily DD {comp.rules.maxDailyDrawdownPct}% • Total DD{" "}
+                            <strong>Rules:</strong> {comp.rules.maxLeverage}x • Daily DD {comp.rules.maxDailyDrawdownPct}% • Total DD{" "}
                             {comp.rules.maxTotalDrawdownPct}% • Target +{comp.rules.profitTargetPct}%
                           </div>
-                          <div className="text-slate-400">
-                            <strong>Tie-Breaker:</strong> {comp.tieBreakerRule}
-                          </div>
+                          <div className="text-slate-400">{comp.tieBreakerRule}</div>
                         </div>
 
                         <button
@@ -1087,7 +1075,7 @@ export default function BharatPipsApp() {
                   <input
                     value={friendQuery}
                     onChange={(e) => setFriendQuery(e.target.value)}
-                    placeholder="Account # (e.g. BP002)"
+                    placeholder="BP002"
                     className="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white font-mono"
                   />
                   <button
@@ -1116,7 +1104,7 @@ export default function BharatPipsApp() {
 
                 <div className="space-y-1.5">
                   {state.friends.length === 0 ? (
-                    <div className="text-xs text-slate-400">Friends: None yet</div>
+                    <div className="text-xs text-slate-400">No friends added.</div>
                   ) : (
                     state.friends.map((fid) => {
                       const fUser = state.users[fid];
@@ -1136,7 +1124,7 @@ export default function BharatPipsApp() {
 
               <div className="lg:col-span-2 space-y-4">
                 <div className="rounded-2xl bg-[#131822] border border-slate-800 p-4 space-y-3">
-                  <h3 className="text-sm font-bold text-white">Create Private Battle (2 to Max 10 • % P&L Only)</h3>
+                  <h3 className="text-sm font-bold text-white">Private Battle (2–10 • % P&L)</h3>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     <input
                       value={battleTitle}
@@ -1168,7 +1156,7 @@ export default function BharatPipsApp() {
                     }}
                     className="px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-semibold text-xs hover:bg-emerald-400"
                   >
-                    Create Battle Room
+                    Create Room
                   </button>
                 </div>
 
@@ -1180,7 +1168,7 @@ export default function BharatPipsApp() {
                         <h4 className="text-sm font-bold text-white">{room.title}</h4>
                       </div>
                       <span className="text-xs font-mono text-slate-400">
-                        {room.players.length}/{room.maxPlayers} • Cap: {room.startingCapitalBp.toLocaleString()} BP
+                        {room.players.length}/{room.maxPlayers} • {room.startingCapitalBp.toLocaleString()} BP
                       </span>
                     </div>
                     <div className="space-y-1.5">
@@ -1198,7 +1186,7 @@ export default function BharatPipsApp() {
                               </span>
                             </span>
                             <span className="font-mono font-bold tabular-nums text-emerald-400">
-                              {p.pnlPct >= 0 ? `+${p.pnlPct}% P&L` : `${p.pnlPct}% P&L`}
+                              {p.pnlPct >= 0 ? `+${p.pnlPct}%` : `${p.pnlPct}%`}
                             </span>
                           </div>
                         ))}
@@ -1212,7 +1200,7 @@ export default function BharatPipsApp() {
           {tab === "wallet" && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               <form onSubmit={handleTopup} className="rounded-2xl bg-[#131822] border border-slate-800 p-5 space-y-3">
-                <h2 className="text-base font-bold text-white">Wallet Topup & Coupon</h2>
+                <h2 className="text-base font-bold text-white">Wallet Topup</h2>
                 <div>
                   <label className="text-xs text-slate-300 block mb-1">Amount (INR ₹)</label>
                   <input
@@ -1240,10 +1228,10 @@ export default function BharatPipsApp() {
               </form>
 
               <div className="rounded-2xl bg-[#131822] border border-slate-800 p-5 space-y-3">
-                <h3 className="text-sm font-bold text-white">Wallet Ledger ({me.userId})</h3>
+                <h3 className="text-sm font-bold text-white">Ledger ({me.userId})</h3>
                 <div className="space-y-2 max-h-72 overflow-y-auto">
                   {(state.walletLedger[me.userId] || []).length === 0 ? (
-                    <div className="text-xs text-slate-400">No transactions yet.</div>
+                    <div className="text-xs text-slate-400">No transactions.</div>
                   ) : (
                     (state.walletLedger[me.userId] || []).map((tx) => (
                       <div key={tx.id} className="p-3 rounded-xl bg-slate-900/90 border border-slate-800 text-xs flex justify-between">
@@ -1265,14 +1253,9 @@ export default function BharatPipsApp() {
           {tab === "kyc" && (
             <form onSubmit={handleKycSubmit} className="rounded-2xl bg-[#131822] border border-slate-800 p-5 space-y-4">
               <div className="flex items-center justify-between flex-wrap gap-2">
-                <div>
-                  <h2 className="text-base font-bold text-white flex items-center gap-2">
-                    <ShieldCheck className="w-4 h-4 text-emerald-400" /> KYC ({me.userId})
-                  </h2>
-                  <p className="text-xs text-slate-400">
-                    Verify hote hi Aadhaar, PAN aur Email ID lock ho jayenge.
-                  </p>
-                </div>
+                <h2 className="text-base font-bold text-white flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-emerald-400" /> KYC ({me.userId})
+                </h2>
                 {me.kyc.locked && (
                   <span className="text-xs px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
                     <Lock className="w-3.5 h-3.5" /> Locked
@@ -1282,7 +1265,7 @@ export default function BharatPipsApp() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 <div>
-                  <label className="text-slate-300 block mb-1">Full Name (Mandatory)</label>
+                  <label className="text-slate-300 block mb-1">Full Name</label>
                   <input
                     disabled={me.kyc.locked}
                     value={kycForm.fullName}
@@ -1291,7 +1274,7 @@ export default function BharatPipsApp() {
                   />
                 </div>
                 <div>
-                  <label className="text-slate-300 block mb-1">Aadhaar Number (Mandatory)</label>
+                  <label className="text-slate-300 block mb-1">Aadhaar Number</label>
                   <input
                     disabled={me.kyc.locked}
                     value={kycForm.aadhaarNumber}
@@ -1300,7 +1283,7 @@ export default function BharatPipsApp() {
                   />
                 </div>
                 <div>
-                  <label className="text-slate-300 block mb-1">PAN Card Number (Mandatory)</label>
+                  <label className="text-slate-300 block mb-1">PAN Number</label>
                   <input
                     disabled={me.kyc.locked}
                     value={kycForm.panNumber}
@@ -1309,7 +1292,7 @@ export default function BharatPipsApp() {
                   />
                 </div>
                 <div>
-                  <label className="text-slate-300 block mb-1">Email ID (Mandatory)</label>
+                  <label className="text-slate-300 block mb-1">Email ID</label>
                   <input
                     disabled={me.kyc.locked}
                     value={kycForm.email}
@@ -1318,7 +1301,7 @@ export default function BharatPipsApp() {
                   />
                 </div>
                 <div>
-                  <label className="text-slate-300 block mb-1">Mobile & City/State</label>
+                  <label className="text-slate-300 block mb-1">City / State</label>
                   <input
                     disabled={me.kyc.locked}
                     value={kycForm.cityState}
@@ -1327,7 +1310,7 @@ export default function BharatPipsApp() {
                   />
                 </div>
                 <div>
-                  <label className="text-slate-300 block mb-1">Instagram ID (Optional)</label>
+                  <label className="text-slate-300 block mb-1">Instagram ID</label>
                   <input
                     disabled={me.kyc.locked}
                     value={kycForm.instagramId}
@@ -1335,10 +1318,6 @@ export default function BharatPipsApp() {
                     className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 disabled:opacity-60"
                   />
                 </div>
-              </div>
-
-              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">
-                <strong>Note:</strong> Sabhi proof aur details real daalein taaki future prizes aur rewards mein koi dikkat na aaye.
               </div>
 
               {!me.kyc.locked && (
@@ -1355,18 +1334,15 @@ export default function BharatPipsApp() {
           {tab === "support" && (
             <div className="rounded-2xl bg-[#131822] border border-slate-800 p-5 space-y-4">
               <div className="flex items-center justify-between flex-wrap gap-2">
-                <div>
-                  <h2 className="text-base font-bold text-white">Support Chat ({rootAdminEmail})</h2>
-                  <p className="text-xs text-slate-400">Limit: 10 messages / 4 hours.</p>
-                </div>
+                <h2 className="text-base font-bold text-white">Support ({rootAdminEmail})</h2>
                 <span className="text-xs font-mono px-3 py-1 rounded-full bg-slate-900 border border-slate-700 text-emerald-300 tabular-nums">
-                  {remaining4h} / 10 left in 4h
+                  {remaining4h}/10 (4h)
                 </span>
               </div>
 
               <div className="space-y-2 max-h-72 overflow-y-auto p-3 rounded-xl bg-slate-950/70 border border-slate-800">
                 {myThread.length === 0 ? (
-                  <div className="text-xs text-slate-500">No messages yet.</div>
+                  <div className="text-xs text-slate-500">No messages.</div>
                 ) : (
                   myThread.map((m) => (
                     <div
@@ -1390,7 +1366,7 @@ export default function BharatPipsApp() {
                 <input
                   value={chatInput}
                   onChange={(e) => setChatInput(e.target.value)}
-                  placeholder="Write message..."
+                  placeholder="Message..."
                   className="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
                 />
                 <button
@@ -1410,23 +1386,21 @@ export default function BharatPipsApp() {
           {tab === "admin" && isRootAdmin && (
             <div className="space-y-4">
               <div className="rounded-2xl bg-[#131822] border border-amber-500/30 p-4 flex items-center justify-between flex-wrap gap-2">
-                <div>
-                  <h2 className="text-base font-bold text-white flex items-center gap-2">
-                    <Crown className="w-4 h-4 text-amber-400" /> Galaxy Admin
-                  </h2>
-                  <p className="text-xs text-slate-400">Root: {rootAdminEmail}</p>
-                </div>
+                <h2 className="text-base font-bold text-white flex items-center gap-2">
+                  <Crown className="w-4 h-4 text-amber-400" /> Admin
+                </h2>
+                <span className="text-xs text-slate-400">{rootAdminEmail}</span>
               </div>
 
               <div className="rounded-2xl bg-[#131822] border border-slate-800 p-4 space-y-3">
                 <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                  <Ticket className="w-4 h-4 text-emerald-400" /> Create Coupon (₹ or % + Validity + Limits)
+                  <Ticket className="w-4 h-4 text-emerald-400" /> Coupons
                 </h3>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
                   <input
                     value={newCode}
                     onChange={(e) => setNewCode(e.target.value.toUpperCase())}
-                    placeholder="Coupon Code"
+                    placeholder="CODE"
                     className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 font-mono"
                   />
                   <select
@@ -1434,14 +1408,14 @@ export default function BharatPipsApp() {
                     onChange={(e) => setNewDiscType(e.target.value as "FLAT_INR" | "PERCENT")}
                     className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2"
                   >
-                    <option value="PERCENT">Percent (%)</option>
-                    <option value="FLAT_INR">Flat Rupees (₹)</option>
+                    <option value="PERCENT">%</option>
+                    <option value="FLAT_INR">₹</option>
                   </select>
                   <input
                     type="number"
                     value={newDiscVal}
                     onChange={(e) => setNewDiscVal(Number(e.target.value))}
-                    placeholder="Discount"
+                    placeholder="Value"
                     className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 font-mono"
                   />
                   <input
@@ -1461,14 +1435,14 @@ export default function BharatPipsApp() {
                     type="number"
                     value={newMaxUses}
                     onChange={(e) => setNewMaxUses(Number(e.target.value))}
-                    placeholder="Max Total Uses"
+                    placeholder="Max Uses"
                     className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 font-mono"
                   />
                   <input
                     type="number"
                     value={newPerUser}
                     onChange={(e) => setNewPerUser(Number(e.target.value))}
-                    placeholder="Per User Limit"
+                    placeholder="Per User"
                     className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 font-mono"
                   />
                   <button
@@ -1484,24 +1458,24 @@ export default function BharatPipsApp() {
                         perUserLimit: newPerUser,
                         active: true,
                       });
-                      notify(`Coupon ${newCode} saved.`);
+                      notify(`Saved ${newCode}`);
                     }}
                     className="rounded-xl bg-emerald-500 text-slate-950 font-semibold px-3 py-2"
                   >
-                    Save Coupon
+                    Save
                   </button>
                 </div>
               </div>
 
               <div className="rounded-2xl bg-[#131822] border border-slate-800 p-4 space-y-3">
                 <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                  <Award className="w-4 h-4 text-amber-400" /> Publish Competition & Lifecycle
+                  <Award className="w-4 h-4 text-amber-400" /> Competitions
                 </h3>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
                   <input
                     value={compTitle}
                     onChange={(e) => setCompTitle(e.target.value)}
-                    placeholder="Competition Title"
+                    placeholder="Title"
                     className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 col-span-2"
                   />
                   <select
@@ -1510,7 +1484,7 @@ export default function BharatPipsApp() {
                     className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2"
                   >
                     <option value="Paid">Paid (BP)</option>
-                    <option value="FreeWithPass">Free + Pass</option>
+                    <option value="FreeWithPass">Pass</option>
                   </select>
                   <input
                     type="number"
@@ -1529,7 +1503,7 @@ export default function BharatPipsApp() {
                     type="number"
                     value={compPrizeBp}
                     onChange={(e) => setCompPrizeBp(Number(e.target.value))}
-                    placeholder="Prize Pool BP"
+                    placeholder="Prize BP"
                     className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 font-mono"
                   />
                   <input
@@ -1583,18 +1557,18 @@ export default function BharatPipsApp() {
                         },
                         tieBreakerRule: "Higher % P&L -> Lower Drawdown",
                       });
-                      notify("Competition published.");
+                      notify("Published.");
                     }}
                     className="col-span-2 rounded-xl bg-emerald-500 text-slate-950 font-semibold px-3 py-2"
                   >
-                    Publish Competition
+                    Publish
                   </button>
                 </div>
 
                 {state.competitions.map((c) => (
                   <div key={c.id} className="p-3 rounded-xl bg-slate-900 border border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div>
-                      <strong className="font-mono">{c.id}</strong> • {c.title} • Seats: {c.joinedIds.length}/{c.maxEntries} • Status:{" "}
+                      <strong className="font-mono">{c.id}</strong> • {c.title} • {c.joinedIds.length}/{c.maxEntries} •{" "}
                       <span className="text-amber-300">{c.status}</span>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
@@ -1618,7 +1592,7 @@ export default function BharatPipsApp() {
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 <div className="rounded-2xl bg-[#131822] border border-slate-800 p-4 space-y-3">
                   <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                    <UserCheck className="w-4 h-4 text-emerald-400" /> KYC Lookup By Account #
+                    <UserCheck className="w-4 h-4 text-emerald-400" /> KYC Lookup
                   </h3>
                   <input
                     value={kycLookupId}
@@ -1628,22 +1602,21 @@ export default function BharatPipsApp() {
                   />
                   {state.users[kycLookupId] ? (
                     <div className="p-3 rounded-xl bg-slate-900 border border-slate-800 text-xs space-y-1">
-                      <div><strong>Account #:</strong> <span className="font-mono">{state.users[kycLookupId].userId}</span></div>
+                      <div><strong>ID:</strong> <span className="font-mono">{state.users[kycLookupId].userId}</span></div>
                       <div><strong>Name:</strong> {state.users[kycLookupId].kyc.fullName || "—"}</div>
                       <div><strong>Aadhaar:</strong> <span className="font-mono">{state.users[kycLookupId].kyc.aadhaarNumber || "—"}</span></div>
                       <div><strong>PAN:</strong> <span className="font-mono">{state.users[kycLookupId].kyc.panNumber || "—"}</span></div>
                       <div><strong>Email:</strong> {state.users[kycLookupId].kyc.email || "—"}</div>
-                      <div><strong>Instagram:</strong> {state.users[kycLookupId].kyc.instagramId || "—"}</div>
                       <div><strong>Status:</strong> {state.users[kycLookupId].kyc.status}</div>
                       <div className="flex gap-2 pt-2">
                         <button
                           onClick={() => adminSetKycStatus(kycLookupId, "Verified")}
                           className="px-3 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
                         >
-                          Verify & Lock
+                          Verify
                         </button>
                         <button
-                          onClick={() => adminSetKycStatus(kycLookupId, "Needs Fix", "Real proof submit karein.")}
+                          onClick={() => adminSetKycStatus(kycLookupId, "Needs Fix", "Fix required")}
                           className="px-3 py-1 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/30"
                         >
                           Needs Fix
@@ -1651,13 +1624,13 @@ export default function BharatPipsApp() {
                       </div>
                     </div>
                   ) : (
-                    <div className="text-xs text-slate-400">No account found for {kycLookupId}.</div>
+                    <div className="text-xs text-slate-400">Not found: {kycLookupId}</div>
                   )}
                 </div>
 
                 <div className="rounded-2xl bg-[#131822] border border-slate-800 p-4 space-y-3">
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-sm font-bold text-white">Admin Support Thread (Unlimited)</h3>
+                    <h3 className="text-sm font-bold text-white">Support Thread</h3>
                     <select
                       value={adminSelectedThreadUser}
                       onChange={(e) => setAdminSelectedThreadUser(e.target.value)}
@@ -1685,7 +1658,7 @@ export default function BharatPipsApp() {
                     <input
                       value={adminReplyInput}
                       onChange={(e) => setAdminReplyInput(e.target.value)}
-                      placeholder="Admin reply..."
+                      placeholder="Reply..."
                       className="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2"
                     />
                     <button
@@ -1708,7 +1681,7 @@ export default function BharatPipsApp() {
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[#0E131D]/95 backdrop-blur border-t border-slate-800 flex justify-around py-2 text-[11px]">
         <button onClick={() => setTab("overview")} className="flex flex-col items-center gap-0.5 text-slate-300">
           <CheckCircle2 className="w-4 h-4" />
-          <span>Home</span>
+          <span>Profile</span>
         </button>
         <button onClick={() => setTab("competitions")} className="flex flex-col items-center gap-0.5 text-slate-300">
           <Trophy className="w-4 h-4" />
