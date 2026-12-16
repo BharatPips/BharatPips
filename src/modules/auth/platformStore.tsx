@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { createClient, SupabaseClient, User } from "@supabase/supabase-js";
 import { pickNextLossPopup } from "@/data/lossPopups";
+import { MARKET_SYMBOLS, calcPositionPnl, calcSwapAmount } from "@/data/marketFeed";
 
 export type AppMode = "practice" | "competition" | "battle";
 export type CompetitionStatus = "Draft" | "Open" | "Live" | "Freeze" | "Settled" | "Cancelled";
@@ -111,6 +112,55 @@ export interface SupportMessage {
   timestamp: string;
 }
 
+export interface TradingAccountRecord {
+  id: string;
+  userId: string;
+  accountType: "competition" | "battle";
+  referenceId: string;
+  title: string;
+  startingBalance: number;
+  balance: number;
+  equity: number;
+  dailyStartEquity: number;
+  maxDailyDrawdownPct: number;
+  maxTotalDrawdownPct: number;
+  profitTargetPct: number;
+  status: "Active" | "Breached" | "Settled";
+  breachReason?: string;
+}
+
+export interface TradePositionRecord {
+  id: string;
+  accountId: string;
+  userId: string;
+  symbol: string;
+  side: "BUY" | "SELL";
+  lots: number;
+  entryPrice: number;
+  closePrice?: number;
+  slPrice?: number | null;
+  tpPrice?: number | null;
+  swapCost: number;
+  pnl: number;
+  status: "OPEN" | "CLOSED";
+  closeReason?: string;
+  openedAt: string;
+  closedAt?: string;
+}
+
+export interface CompetitionRankRow {
+  id: string;
+  competitionId: string;
+  competitionTitle: string;
+  userId: string;
+  nickname: string;
+  accountId: string;
+  pnlPct: number;
+  maxDdPct: number;
+  rankPos: number;
+  status: string;
+}
+
 export interface PlatformState {
   currentUserId: string;
   activeMode: AppMode;
@@ -122,6 +172,10 @@ export interface PlatformState {
   userCouponUsage: Record<string, Record<string, number>>;
   competitions: CompetitionItem[];
   battles: PrivateBattleRoom[];
+  tradingAccounts: TradingAccountRecord[];
+  selectedTradingAccountId: string;
+  positions: TradePositionRecord[];
+  competitionRanks: CompetitionRankRow[];
   supportThreads: Record<string, SupportMessage[]>;
   userMsgTimestamps: Record<string, number[]>;
   recentLossPopupIndices: number[];
@@ -157,6 +211,10 @@ function createEmptyState(): PlatformState {
     userCouponUsage: {},
     competitions: [],
     battles: [],
+    tradingAccounts: [],
+    selectedTradingAccountId: "",
+    positions: [],
+    competitionRanks: [],
     supportThreads: {},
     userMsgTimestamps: {},
     recentLossPopupIndices: [],
@@ -198,6 +256,7 @@ interface PlatformContextValue {
   signOutUser: () => Promise<void>;
   refreshAllFromSupabase: () => Promise<void>;
   setMode: (mode: AppMode) => void;
+  selectTradingAccount: (accountId: string) => void;
   updateProfileDetails: (payload: ProfileUpdatePayload) => Promise<{ ok: boolean; error?: string }>;
   toggleProfileLike: (targetUserId: string) => Promise<{ ok: boolean; message?: string }>;
   submitKyc: (payload: Omit<KycDetails, "status" | "locked" | "adminNote">) => Promise<{ ok: boolean; error?: string }>;
@@ -207,6 +266,17 @@ interface PlatformContextValue {
   joinCompetition: (compId: string) => Promise<{ ok: boolean; message: string }>;
   transitionCompetitionStatus: (compId: string, nextStatus: CompetitionStatus) => Promise<{ ok: boolean; message: string }>;
   createCompetition: (comp: Omit<CompetitionItem, "id" | "joinedIds" | "waitlistIds">) => Promise<void>;
+  placeMarketTrade: (input: {
+    symbol: string;
+    side: "BUY" | "SELL";
+    lots: number;
+    marketPrice: number;
+    slPrice?: number | null;
+    tpPrice?: number | null;
+  }) => Promise<{ ok: boolean; message: string }>;
+  syncLivePricesAndCheckBreach: (prices: Record<string, number>) => Promise<void>;
+  closeTradePosition: (positionId: string, closePrice: number, reason?: string) => Promise<{ ok: boolean; message: string }>;
+  updatePositionSlTp: (positionId: string, slPrice: number | null, tpPrice: number | null) => Promise<void>;
   triggerLossCheck: (lossPct: number, ruleLabel?: string) => void;
   dismissLossPopup: () => void;
   sendFriendRequest: (targetUserIdOrNick: string) => { ok: boolean; message: string };
@@ -261,7 +331,7 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
       user_id: nextId,
       email: cleanEmail,
       nickname: defaultNick,
-      avatar_id: "bull-crest",
+      avatar_id: "logo-candles",
       trading_style: "Intraday",
       role_title: cleanEmail === ROOT_ADMIN_EMAIL ? "Galaxy Root Admin" : "Trader",
       bp_balance: 0,
@@ -287,16 +357,20 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     const sb = getSupabaseClient();
     if (!sb) return;
 
-    const [profRes, likesRes, ledgerRes, coupRes, compRes, batRes, msgRes, audRes] = await Promise.all([
-      sb.from("profiles").select("*").order("user_id", { ascending: true }),
-      sb.from("profile_likes").select("target_user_id, liker_user_id, liked_at").order("liked_at", { ascending: false }),
-      sb.from("wallet_ledger").select("*").order("created_at", { ascending: false }),
-      sb.from("coupons").select("*").order("created_at", { ascending: false }),
-      sb.from("competitions").select("*").order("created_at", { ascending: false }),
-      sb.from("private_battles").select("*").order("created_at", { ascending: false }),
-      sb.from("support_messages").select("*").order("created_at", { ascending: true }),
-      sb.from("admin_audit_logs").select("*").order("created_at", { ascending: false }).limit(40),
-    ]);
+    const [profRes, likesRes, ledgerRes, coupRes, compRes, batRes, accRes, posRes, rankRes, msgRes, audRes] =
+      await Promise.all([
+        sb.from("profiles").select("*").order("user_id", { ascending: true }),
+        sb.from("profile_likes").select("target_user_id, liker_user_id, liked_at").order("liked_at", { ascending: false }),
+        sb.from("wallet_ledger").select("*").order("created_at", { ascending: false }),
+        sb.from("coupons").select("*").order("created_at", { ascending: false }),
+        sb.from("competitions").select("*").order("created_at", { ascending: false }),
+        sb.from("private_battles").select("*").order("created_at", { ascending: false }),
+        sb.from("trading_accounts").select("*").order("created_at", { ascending: false }),
+        sb.from("trade_positions").select("*").order("opened_at", { ascending: false }),
+        sb.from("competition_ranks").select("*").order("rank_pos", { ascending: true }),
+        sb.from("support_messages").select("*").order("created_at", { ascending: true }),
+        sb.from("admin_audit_logs").select("*").order("created_at", { ascending: false }).limit(40),
+      ]);
 
     const usersMap: Record<string, TraderProfile> = {};
     let matchedCurrentId = "";
@@ -307,7 +381,7 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
       usersMap[p.user_id] = {
         userId: p.user_id,
         nickname: p.nickname,
-        avatarId: p.avatar_id || "bull-crest",
+        avatarId: p.avatar_id || "logo-candles",
         tradingStyle: p.trading_style || "Intraday",
         roleTitle: p.role_title || "Trader",
         bpBalance: Number(p.bp_balance || 0),
@@ -394,7 +468,7 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
         startAt: c.start_at || "",
         endAt: c.end_at || "",
         rules: {
-          maxLeverage: Number(r.maxLeverage || 15),
+          maxLeverage: 1,
           maxDailyDrawdownPct: Number(r.maxDailyDrawdownPct || 5),
           maxTotalDrawdownPct: Number(r.maxTotalDrawdownPct || 10),
           minTradingDays: Number(r.minTradingDays || 1),
@@ -404,6 +478,9 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
       };
     });
 
+    const compTitleMap: Record<string, string> = {};
+    for (const c of compsList) compTitleMap[c.id] = c.title;
+
     const battlesList: PrivateBattleRoom[] = (batRes.data || []).map((b) => ({
       roomId: b.room_id,
       title: b.title,
@@ -411,6 +488,55 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
       startingCapitalBp: Number(b.starting_capital_bp || 1000),
       durationLabel: b.duration_label || "Live",
       players: (b.players || []) as BattlePlayer[],
+    }));
+
+    const accountsList: TradingAccountRecord[] = (accRes.data || []).map((a) => ({
+      id: a.id,
+      userId: a.user_id,
+      accountType: a.account_type as "competition" | "battle",
+      referenceId: a.reference_id,
+      title: a.title,
+      startingBalance: Number(a.starting_balance || 10000),
+      balance: Number(a.balance || 10000),
+      equity: Number(a.equity || 10000),
+      dailyStartEquity: Number(a.daily_start_equity || a.starting_balance || 10000),
+      maxDailyDrawdownPct: Number(a.max_daily_drawdown_pct || 5),
+      maxTotalDrawdownPct: Number(a.max_total_drawdown_pct || 10),
+      profitTargetPct: Number(a.profit_target_pct || 10),
+      status: (a.status as TradingAccountRecord["status"]) || "Active",
+      breachReason: a.breach_reason ?? undefined,
+    }));
+
+    const positionsList: TradePositionRecord[] = (posRes.data || []).map((p) => ({
+      id: p.id,
+      accountId: p.account_id,
+      userId: p.user_id,
+      symbol: p.symbol,
+      side: p.side as "BUY" | "SELL",
+      lots: Number(p.lots || 0.1),
+      entryPrice: Number(p.entry_price || 0),
+      closePrice: p.close_price !== null && p.close_price !== undefined ? Number(p.close_price) : undefined,
+      slPrice: p.sl_price !== null && p.sl_price !== undefined ? Number(p.sl_price) : null,
+      tpPrice: p.tp_price !== null && p.tp_price !== undefined ? Number(p.tp_price) : null,
+      swapCost: Number(p.swap_cost || 0),
+      pnl: Number(p.pnl || 0),
+      status: (p.status as TradePositionRecord["status"]) || "OPEN",
+      closeReason: p.close_reason ?? undefined,
+      openedAt: new Date(p.opened_at).toLocaleString(),
+      closedAt: p.closed_at ? new Date(p.closed_at).toLocaleString() : undefined,
+    }));
+
+    const ranksList: CompetitionRankRow[] = (rankRes.data || []).map((rk) => ({
+      id: rk.id,
+      competitionId: rk.competition_id,
+      competitionTitle: compTitleMap[rk.competition_id] || rk.competition_id,
+      userId: rk.user_id,
+      nickname: usersMap[rk.user_id]?.nickname || rk.user_id,
+      accountId: rk.account_id,
+      pnlPct: Number(rk.pnl_pct || 0),
+      maxDdPct: Number(rk.max_dd_pct || 0),
+      rankPos: Number(rk.rank_pos || 1),
+      status: rk.status || "Active",
     }));
 
     const threadsMap: Record<string, SupportMessage[]> = {};
@@ -436,18 +562,70 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
       timestamp: new Date(a.created_at).toLocaleTimeString(),
     }));
 
-    setState((prev) => ({
-      ...prev,
-      currentUserId: matchedCurrentId || prev.currentUserId,
-      users: usersMap,
-      walletLedger: ledgerMap,
-      coupons: couponsList,
-      competitions: compsList,
-      battles: battlesList,
-      supportThreads: threadsMap,
-      userMsgTimestamps: msgTimestampsMap,
-      adminAuditLogs: audits,
-    }));
+    setState((prev) => {
+      const uid = matchedCurrentId || prev.currentUserId;
+      const myAccs = accountsList.filter((a) => a.userId === uid);
+      const validSelected =
+        myAccs.find((a) => a.id === prev.selectedTradingAccountId)?.id || myAccs[0]?.id || "";
+      return {
+        ...prev,
+        currentUserId: uid,
+        users: usersMap,
+        walletLedger: ledgerMap,
+        coupons: couponsList,
+        competitions: compsList,
+        battles: battlesList,
+        tradingAccounts: accountsList,
+        selectedTradingAccountId: validSelected,
+        positions: positionsList,
+        competitionRanks: ranksList,
+        supportThreads: threadsMap,
+        userMsgTimestamps: msgTimestampsMap,
+        adminAuditLogs: audits,
+      };
+    });
+  };
+
+  const recalculateCompetitionRanks = async (sb: SupabaseClient, competitionId: string) => {
+    const { data: compAccounts } = await sb
+      .from("trading_accounts")
+      .select("*")
+      .eq("account_type", "competition")
+      .eq("reference_id", competitionId);
+
+    if (!compAccounts) return;
+
+    const scored = compAccounts
+      .map((a) => {
+        const startEq = Number(a.starting_balance || 10000);
+        const eq = Number(a.equity || startEq);
+        const pnlPct = startEq > 0 ? Number((((eq - startEq) / startEq) * 100).toFixed(2)) : 0;
+        const ddPct = startEq > 0 ? Number((Math.max(0, ((startEq - eq) / startEq) * 100)).toFixed(2)) : 0;
+        return {
+          accountId: a.id as string,
+          userId: a.user_id as string,
+          pnlPct,
+          maxDdPct: ddPct,
+          status: a.status as string,
+        };
+      })
+      .sort((x, y) => (y.pnlPct !== x.pnlPct ? y.pnlPct - x.pnlPct : x.maxDdPct - y.maxDdPct));
+
+    await sb.from("competition_ranks").delete().eq("competition_id", competitionId);
+
+    for (let i = 0; i < scored.length; i++) {
+      const s = scored[i];
+      await sb.from("competition_ranks").insert({
+        id: `RNK-${competitionId}-${s.userId}`,
+        competition_id: competitionId,
+        user_id: s.userId,
+        account_id: s.accountId,
+        pnl_pct: s.pnlPct,
+        max_dd_pct: s.maxDdPct,
+        rank_pos: i + 1,
+        status: s.status,
+      });
+    }
   };
 
   useEffect(() => {
@@ -531,20 +709,13 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
       });
     }
 
-    if (verifyRes.error) {
-      return { ok: false, error: verifyRes.error.message };
-    }
-
+    if (verifyRes.error) return { ok: false, error: verifyRes.error.message };
     const { error: pwErr } = await sb.auth.updateUser({ password });
-    if (pwErr) {
-      return { ok: false, error: `Password set error: ${pwErr.message}` };
-    }
+    if (pwErr) return { ok: false, error: `Password set error: ${pwErr.message}` };
 
     const targetEmail = (verifyRes.data.user?.email || cleanEmail).toLowerCase();
     const prof = await ensureProfileForEmail(sb, targetEmail);
-    if (prof.error || !prof.userId) {
-      return { ok: false, error: prof.error || "Account number generate nahi ho paya." };
-    }
+    if (prof.error || !prof.userId) return { ok: false, error: prof.error || "Account number error." };
 
     setAuthUser(verifyRes.data.user);
     setState((prev) => ({ ...prev, currentUserId: prof.userId! }));
@@ -562,9 +733,7 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     if (error) return { ok: false, error: error.message };
     if (data.user?.email) {
       const prof = await ensureProfileForEmail(sb, data.user.email);
-      if (prof.error || !prof.userId) {
-        return { ok: false, error: prof.error || "Profile load nahi ho paya." };
-      }
+      if (prof.error || !prof.userId) return { ok: false, error: prof.error || "Profile load error." };
       setAuthUser(data.user);
       setState((prev) => ({ ...prev, currentUserId: prof.userId! }));
       await refreshAllFromSupabase(data.user.email);
@@ -576,8 +745,7 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     const sb = getSupabaseClient();
     if (!sb) return { ok: false, error: "Supabase connected nahi hai." };
     const cleanEmail = email.trim().toLowerCase();
-    if (!cleanEmail) return { ok: false, error: "Registered email address daalein." };
-
+    if (!cleanEmail) return { ok: false, error: "Email address zaroori hai." };
     const { error } = await sb.auth.signInWithOtp({
       email: cleanEmail,
       options: { shouldCreateUser: false },
@@ -594,8 +762,8 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     const sb = getSupabaseClient();
     if (!sb) return { ok: false, error: "Supabase connected nahi hai." };
     const cleanEmail = email.trim().toLowerCase();
-    if (!otpToken.trim()) return { ok: false, error: "Email par aaya OTP daalein." };
-    if (newPassword.length < 6) return { ok: false, error: "Naya password kam se kam 6 characters ka hona chahiye." };
+    if (!otpToken.trim()) return { ok: false, error: "OTP code daalein." };
+    if (newPassword.length < 6) return { ok: false, error: "Password kam se kam 6 chars ka ho." };
 
     const { data: verifyData, error: verifyErr } = await sb.auth.verifyOtp({
       email: cleanEmail,
@@ -608,9 +776,7 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     if (passErr) return { ok: false, error: passErr.message };
 
     const prof = await ensureProfileForEmail(sb, cleanEmail);
-    if (prof.error || !prof.userId) {
-      return { ok: false, error: prof.error || "Profile sync error." };
-    }
+    if (prof.error || !prof.userId) return { ok: false, error: prof.error || "Profile sync error." };
 
     if (verifyData.user) setAuthUser(verifyData.user);
     setState((prev) => ({ ...prev, currentUserId: prof.userId! }));
@@ -625,6 +791,11 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     setState(createEmptyState());
   };
 
+  const setMode = (mode: AppMode) => setState((prev) => ({ ...prev, activeMode: mode }));
+
+  const selectTradingAccount = (accountId: string) =>
+    setState((prev) => ({ ...prev, selectedTradingAccountId: accountId }));
+
   const updateProfileDetails: PlatformContextValue["updateProfileDetails"] = async (payload) => {
     const sb = getSupabaseClient();
     const uid = state.currentUserId;
@@ -635,7 +806,7 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     const nextGoalPct = Math.max(0, Math.min(100, Math.round(Number(payload.goalProgressPct) || 0)));
     const nextDdAlert = Math.max(1, Math.min(50, Number(payload.drawdownAlertPct) || 5));
 
-    const { data, error } = await sb
+    const { error } = await sb
       .from("profiles")
       .update({
         nickname: cleanNick,
@@ -646,33 +817,9 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
         drawdown_alert_pct: nextDdAlert,
         public_reports: Boolean(payload.publicReports),
       })
-      .eq("user_id", uid)
-      .select("*")
-      .maybeSingle();
+      .eq("user_id", uid);
 
-    if (error) {
-      return { ok: false, error: `SQL Save Error: ${error.message}` };
-    }
-
-    if (data) {
-      setState((prev) => ({
-        ...prev,
-        users: {
-          ...prev.users,
-          [uid]: {
-            ...existing,
-            nickname: data.nickname ?? cleanNick,
-            avatarId: data.avatar_id ?? payload.avatarId,
-            tradingStyle: data.trading_style ?? payload.tradingStyle,
-            goalTitle: data.goal_title ?? payload.goalTitle.trim(),
-            goalProgressPct: Number(data.goal_progress_pct ?? nextGoalPct),
-            drawdownAlertPct: Number(data.drawdown_alert_pct ?? nextDdAlert),
-            publicReports: data.public_reports !== false,
-          },
-        },
-      }));
-    }
-
+    if (error) return { ok: false, error: `SQL Save Error: ${error.message}` };
     await refreshAllFromSupabase(authUser?.email);
     return { ok: true };
   };
@@ -682,8 +829,6 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     if (!sb) return;
     await sb.from("admin_audit_logs").insert({ id: `AUD-${Date.now()}`, action });
   };
-
-  const setMode = (mode: AppMode) => setState((prev) => ({ ...prev, activeMode: mode }));
 
   const toggleProfileLike: PlatformContextValue["toggleProfileLike"] = async (targetUserId) => {
     const sb = getSupabaseClient();
@@ -701,7 +846,6 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
       .limit(1);
 
     if (chkErr) return { ok: false, message: chkErr.message };
-
     if ((recentLikes && recentLikes.length > 0) || target.likedByMe) {
       await refreshAllFromSupabase(authUser?.email);
       return { ok: false, message: "24 hours mein 1 hi like allow hai." };
@@ -715,8 +859,7 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     });
     if (insErr) return { ok: false, message: insErr.message };
 
-    const nextLikes = target.likes + 1;
-    await sb.from("profiles").update({ likes: nextLikes }).eq("user_id", targetUserId);
+    await sb.from("profiles").update({ likes: target.likes + 1 }).eq("user_id", targetUserId);
     await refreshAllFromSupabase(authUser?.email);
     return { ok: true };
   };
@@ -725,25 +868,21 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     const sb = getSupabaseClient();
     const uid = state.currentUserId;
     const existing = state.users[uid];
-    if (!existing || !sb) return { ok: false, error: "User ya database ready nahi hai." };
+    if (!existing || !sb) return { ok: false, error: "Database ready nahi hai." };
     if (existing.kyc.locked && existing.kyc.status === "Verified") {
-      return { ok: false, error: "KYC verified aur lock ho chuki hai. Change ke liye admin support se sampark karein." };
+      return { ok: false, error: "KYC already locked." };
     }
     if (!payload.fullName.trim() || !payload.aadhaarNumber.trim() || !payload.panNumber.trim() || !payload.email.trim()) {
-      return { ok: false, error: "Full Name, Aadhaar, PAN aur Email ID mandatory hain." };
+      return { ok: false, error: "Full Name, Aadhaar, PAN aur Email zaroori hain." };
     }
 
     const kycJson = { ...payload, status: "Verified", locked: true };
     const { error } = await sb
       .from("profiles")
-      .update({
-        kyc_status: "Verified",
-        kyc_locked: true,
-        kyc_data: kycJson,
-      })
+      .update({ kyc_status: "Verified", kyc_locked: true, kyc_data: kycJson })
       .eq("user_id", uid);
-
     if (error) return { ok: false, error: error.message };
+
     await logAuditToDb(`KYC Verified & Locked for ${uid}`);
     await refreshAllFromSupabase(authUser?.email);
     return { ok: true };
@@ -772,7 +911,7 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     const user = state.users[uid];
     if (!user || !sb) return { ok: false, error: "User not found" };
     if (user.kyc.status !== "Verified") {
-      return { ok: false, error: "Pehle KYC verify karein—uske baad hi wallet topup allow hoga." };
+      return { ok: false, error: "KYC verification zaroori hai." };
     }
     if (!Number.isFinite(inrAmount) || inrAmount < 50) {
       return { ok: false, error: "Minimum topup ₹50 hai." };
@@ -784,27 +923,25 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     if (rawCoupon && rawCoupon.trim()) {
       const code = rawCoupon.trim().toUpperCase();
       const coup = state.coupons.find((c) => c.code === code);
-      if (!coup || !coup.active) return { ok: false, error: "Coupon code invalid ya inactive hai." };
+      if (!coup || !coup.active) return { ok: false, error: "Invalid coupon." };
       if (new Date(coup.validUntil) < new Date("2026-12-16")) {
-        return { ok: false, error: "Coupon ki validity expire ho chuki hai." };
+        return { ok: false, error: "Coupon expired." };
       }
       if (coup.usedCount >= coup.maxTotalUses) {
-        return { ok: false, error: "Coupon ki total usage limit poori ho chuki hai." };
+        return { ok: false, error: "Coupon limit reached." };
       }
       const userUsed = (state.walletLedger[uid] || []).filter((t) => t.couponUsed === code).length;
       if (userUsed >= coup.perUserLimit) {
-        return { ok: false, error: `Aap is coupon (${code}) ko max ${coup.perUserLimit} baar hi use kar sakte hain.` };
+        return { ok: false, error: "Per-user coupon limit reached." };
       }
       if (inrAmount < coup.minTopupInr) {
-        return { ok: false, error: `Is coupon ke liye minimum topup ₹${coup.minTopupInr} zaroori hai.` };
+        return { ok: false, error: `Min topup ₹${coup.minTopupInr}.` };
       }
 
-      if (coup.discountType === "FLAT_INR") {
-        discountInr = coup.discountValue;
-      } else {
-        const rawPct = Math.round((inrAmount * coup.discountValue) / 100);
-        discountInr = coup.maxDiscountInr ? Math.min(rawPct, coup.maxDiscountInr) : rawPct;
-      }
+      discountInr =
+        coup.discountType === "FLAT_INR"
+          ? coup.discountValue
+          : Math.round((inrAmount * coup.discountValue) / 100);
       discountInr = Math.min(discountInr, inrAmount - 10);
       appliedCode = code;
     }
@@ -812,11 +949,7 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     const finalInr = Math.max(10, inrAmount - discountInr);
     const bpCredited = inrAmount * 10;
 
-    await sb
-      .from("profiles")
-      .update({ bp_balance: user.bpBalance + bpCredited })
-      .eq("user_id", uid);
-
+    await sb.from("profiles").update({ bp_balance: user.bpBalance + bpCredited }).eq("user_id", uid);
     await sb.from("wallet_ledger").insert({
       id: `TX-${uid}-${Date.now()}`,
       user_id: uid,
@@ -864,49 +997,68 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     const uid = state.currentUserId;
     const user = state.users[uid];
     const comp = state.competitions.find((c) => c.id === compId);
-    if (!user || !comp || !sb) return { ok: false, message: "Competition ya user nahi mila." };
+    if (!user || !comp || !sb) return { ok: false, message: "Competition not found." };
     if (user.kyc.status !== "Verified") {
-      return { ok: false, message: "Competition join karne se pehle KYC verify karna zaroori hai." };
+      return { ok: false, message: "KYC verified hona zaroori hai." };
     }
     if (comp.status !== "Open" && comp.status !== "Live") {
-      return { ok: false, message: `Competition abhi '${comp.status}' state mein hai, entry band hai.` };
+      return { ok: false, message: `Competition is ${comp.status}.` };
     }
     if (comp.joinedIds.includes(uid)) {
-      return { ok: false, message: "Aap pehle se is competition mein enrolled hain." };
+      return { ok: false, message: "Already joined." };
     }
     if (comp.entryType === "Paid" && user.bpBalance < comp.entryBp) {
-      return { ok: false, message: `Insufficient BP balance. Zaroori: ${comp.entryBp} BP.` };
+      return { ok: false, message: `Insufficient BP (${comp.entryBp} BP required).` };
     }
 
-    const isFull = comp.joinedIds.length >= comp.maxEntries;
-
-    if (isFull) {
+    if (comp.joinedIds.length >= comp.maxEntries) {
       const nextWait = comp.waitlistIds.includes(uid) ? comp.waitlistIds : [...comp.waitlistIds, uid];
       await sb.from("competitions").update({ waitlist_ids: nextWait }).eq("id", compId);
-    } else {
-      const deductBp = comp.entryType === "Paid" ? comp.entryBp : 0;
-      if (deductBp > 0) {
-        await sb.from("profiles").update({ bp_balance: user.bpBalance - deductBp }).eq("user_id", uid);
-        await sb.from("wallet_ledger").insert({
-          id: `TX-ENT-${uid}-${Date.now()}`,
-          user_id: uid,
-          tx_type: "Entry",
-          amount_bp: -deductBp,
-          note: `Entry: ${comp.title}`,
-        });
-      }
-      await sb
-        .from("competitions")
-        .update({ joined_ids: [...comp.joinedIds, uid] })
-        .eq("id", compId);
+      await refreshAllFromSupabase(authUser?.email);
+      return { ok: true, message: "Waitlisted." };
     }
 
-    await logAuditToDb(isFull ? `${uid} waitlisted for ${compId}` : `${uid} joined ${compId}`);
+    const deductBp = comp.entryType === "Paid" ? comp.entryBp : 0;
+    if (deductBp > 0) {
+      await sb.from("profiles").update({ bp_balance: user.bpBalance - deductBp }).eq("user_id", uid);
+      await sb.from("wallet_ledger").insert({
+        id: `TX-ENT-${uid}-${Date.now()}`,
+        user_id: uid,
+        tx_type: "Entry",
+        amount_bp: -deductBp,
+        note: `Entry: ${comp.title}`,
+      });
+    }
+
+    await sb
+      .from("competitions")
+      .update({ joined_ids: [...comp.joinedIds, uid] })
+      .eq("id", compId);
+
+    const startCap = 10000;
+    const accId = `ACC-${compId}-${uid}`;
+    await sb.from("trading_accounts").upsert({
+      id: accId,
+      user_id: uid,
+      account_type: "competition",
+      reference_id: compId,
+      title: comp.title,
+      starting_balance: startCap,
+      balance: startCap,
+      equity: startCap,
+      daily_start_equity: startCap,
+      max_daily_drawdown_pct: comp.rules.maxDailyDrawdownPct,
+      max_total_drawdown_pct: comp.rules.maxTotalDrawdownPct,
+      profit_target_pct: comp.rules.profitTargetPct,
+      status: "Active",
+      breach_reason: null,
+    });
+
+    await recalculateCompetitionRanks(sb, compId);
+    await logAuditToDb(`${uid} joined ${compId} -> Account ${accId}`);
     await refreshAllFromSupabase(authUser?.email);
-    return {
-      ok: true,
-      message: isFull ? "Seats full hain—aapko Waitlist mein add kar diya gaya hai." : `Joined ${comp.title}.`,
-    };
+    setState((prev) => ({ ...prev, selectedTradingAccountId: accId }));
+    return { ok: true, message: `Account ${accId} issued for ${comp.title}.` };
   };
 
   const transitionCompetitionStatus: PlatformContextValue["transitionCompetitionStatus"] = async (compId, nextStatus) => {
@@ -921,16 +1073,13 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
           const refundKey = `REFUND-${comp.id}-${participantId}`;
           const alreadyRefunded = (state.walletLedger[participantId] || []).some((t) => t.id === refundKey);
           if (!alreadyRefunded) {
-            await sb
-              .from("profiles")
-              .update({ bp_balance: u.bpBalance + comp.entryBp })
-              .eq("user_id", participantId);
+            await sb.from("profiles").update({ bp_balance: u.bpBalance + comp.entryBp }).eq("user_id", participantId);
             await sb.from("wallet_ledger").insert({
               id: refundKey,
               user_id: participantId,
               tx_type: "Refund",
               amount_bp: comp.entryBp,
-              note: `Auto-Cancel Refund (${comp.title})`,
+              note: `Refund (${comp.title})`,
             });
           }
         }
@@ -938,9 +1087,9 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     }
 
     await sb.from("competitions").update({ status: nextStatus }).eq("id", compId);
-    await logAuditToDb(`Competition ${compId} moved to ${nextStatus}`);
+    await logAuditToDb(`Competition ${compId} -> ${nextStatus}`);
     await refreshAllFromSupabase(authUser?.email);
-    return { ok: true, message: `Status updated to ${nextStatus}.` };
+    return { ok: true, message: `Status: ${nextStatus}` };
   };
 
   const createCompetition = async (comp: Omit<CompetitionItem, "id" | "joinedIds" | "waitlistIds">) => {
@@ -961,11 +1110,192 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
       waitlist_ids: [],
       start_at: comp.startAt,
       end_at: comp.endAt,
-      rules: comp.rules,
+      rules: { ...comp.rules, maxLeverage: 1 },
       tie_breaker_rule: comp.tieBreakerRule,
     });
-    await logAuditToDb(`Created competition ${newId}`);
+    await logAuditToDb(`Created ${newId}`);
     await refreshAllFromSupabase(authUser?.email);
+  };
+
+  const placeMarketTrade: PlatformContextValue["placeMarketTrade"] = async ({
+    symbol,
+    side,
+    lots,
+    marketPrice,
+    slPrice,
+    tpPrice,
+  }) => {
+    const sb = getSupabaseClient();
+    const uid = state.currentUserId;
+    const acc = state.tradingAccounts.find((a) => a.id === state.selectedTradingAccountId && a.userId === uid);
+    if (!sb || !uid) return { ok: false, message: "Database ready nahi hai." };
+    if (!acc) {
+      return { ok: false, message: "Trade ke liye Competition ya Battle account select karein." };
+    }
+    if (acc.status === "Breached") {
+      return { ok: false, message: `Account breached: ${acc.breachReason || "Rule violated"}.` };
+    }
+    if (!Number.isFinite(lots) || lots <= 0) {
+      return { ok: false, message: "Valid lot size enter karein." };
+    }
+
+    const spec = MARKET_SYMBOLS.find((m) => m.symbol === symbol) || MARKET_SYMBOLS[0];
+    const swapCost = calcSwapAmount(side, lots, 1, spec);
+    const posId = `POS-${Date.now()}`;
+
+    const { error } = await sb.from("trade_positions").insert({
+      id: posId,
+      account_id: acc.id,
+      user_id: uid,
+      symbol: spec.symbol,
+      side,
+      lots,
+      entry_price: marketPrice,
+      sl_price: slPrice ?? null,
+      tp_price: tpPrice ?? null,
+      swap_cost: swapCost,
+      pnl: swapCost,
+      status: "OPEN",
+    });
+
+    if (error) return { ok: false, message: error.message };
+    await refreshAllFromSupabase(authUser?.email);
+    return { ok: true, message: `${side} ${lots} lot ${spec.symbol} @ ${marketPrice}` };
+  };
+
+  const closeTradePosition: PlatformContextValue["closeTradePosition"] = async (
+    positionId,
+    closePrice,
+    reason = "Manual Close"
+  ) => {
+    const sb = getSupabaseClient();
+    const pos = state.positions.find((p) => p.id === positionId);
+    if (!sb || !pos || pos.status === "CLOSED") return { ok: false, message: "Position not open." };
+
+    const acc = state.tradingAccounts.find((a) => a.id === pos.accountId);
+    const spec = MARKET_SYMBOLS.find((m) => m.symbol === pos.symbol) || MARKET_SYMBOLS[0];
+    const finalPnl = calcPositionPnl(pos.side, pos.lots, pos.entryPrice, closePrice, spec.contractSize, pos.swapCost);
+
+    await sb
+      .from("trade_positions")
+      .update({
+        status: "CLOSED",
+        close_price: closePrice,
+        pnl: finalPnl,
+        close_reason: reason,
+        closed_at: new Date().toISOString(),
+      })
+      .eq("id", positionId);
+
+    if (acc) {
+      const nextBal = Number((acc.balance + finalPnl).toFixed(2));
+      const dailyDdPct =
+        acc.dailyStartEquity > 0 ? ((acc.dailyStartEquity - nextBal) / acc.dailyStartEquity) * 100 : 0;
+      const totalDdPct =
+        acc.startingBalance > 0 ? ((acc.startingBalance - nextBal) / acc.startingBalance) * 100 : 0;
+
+      let nextStatus: TradingAccountRecord["status"] = acc.status;
+      let breachReason: string | null = acc.breachReason || null;
+
+      if (dailyDdPct >= acc.maxDailyDrawdownPct) {
+        nextStatus = "Breached";
+        breachReason = `Daily Drawdown breached (${dailyDdPct.toFixed(2)}% >= ${acc.maxDailyDrawdownPct}%)`;
+      } else if (totalDdPct >= acc.maxTotalDrawdownPct) {
+        nextStatus = "Breached";
+        breachReason = `Total Drawdown breached (${totalDdPct.toFixed(2)}% >= ${acc.maxTotalDrawdownPct}%)`;
+      }
+
+      await sb
+        .from("trading_accounts")
+        .update({
+          balance: nextBal,
+          equity: nextBal,
+          status: nextStatus,
+          breach_reason: breachReason,
+        })
+        .eq("id", acc.id);
+
+      if (acc.accountType === "competition") {
+        await recalculateCompetitionRanks(sb, acc.referenceId);
+      }
+    }
+
+    await refreshAllFromSupabase(authUser?.email);
+    return { ok: true, message: `Closed (${finalPnl >= 0 ? "+" : ""}${finalPnl})` };
+  };
+
+  const updatePositionSlTp = async (positionId: string, slPrice: number | null, tpPrice: number | null) => {
+    const sb = getSupabaseClient();
+    if (!sb) return;
+    await sb
+      .from("trade_positions")
+      .update({ sl_price: slPrice, tp_price: tpPrice })
+      .eq("id", positionId);
+    await refreshAllFromSupabase(authUser?.email);
+  };
+
+  const syncLivePricesAndCheckBreach = async (prices: Record<string, number>) => {
+    const sb = getSupabaseClient();
+    if (!sb) return;
+
+    for (const acc of state.tradingAccounts) {
+      if (acc.status !== "Active") continue;
+      const openPos = state.positions.filter((p) => p.accountId === acc.id && p.status === "OPEN");
+      let floatingPnl = 0;
+
+      for (const p of openPos) {
+        const spec = MARKET_SYMBOLS.find((m) => m.symbol === p.symbol) || MARKET_SYMBOLS[0];
+        const curPrice = prices[p.symbol] ?? p.entryPrice;
+
+        if (p.slPrice !== null && p.slPrice !== undefined) {
+          const hitSl = p.side === "BUY" ? curPrice <= p.slPrice : curPrice >= p.slPrice;
+          if (hitSl) {
+            await closeTradePosition(p.id, p.slPrice, "Stop Loss Hit");
+            continue;
+          }
+        }
+        if (p.tpPrice !== null && p.tpPrice !== undefined) {
+          const hitTp = p.side === "BUY" ? curPrice >= p.tpPrice : curPrice <= p.tpPrice;
+          if (hitTp) {
+            await closeTradePosition(p.id, p.tpPrice, "Take Profit Hit");
+            continue;
+          }
+        }
+
+        const pnl = calcPositionPnl(p.side, p.lots, p.entryPrice, curPrice, spec.contractSize, p.swapCost);
+        floatingPnl += pnl;
+        if (Math.abs(pnl - p.pnl) >= 0.05) {
+          await sb.from("trade_positions").update({ pnl }).eq("id", p.id);
+        }
+      }
+
+      const liveEq = Number((acc.balance + floatingPnl).toFixed(2));
+      const dailyDdPct =
+        acc.dailyStartEquity > 0 ? ((acc.dailyStartEquity - liveEq) / acc.dailyStartEquity) * 100 : 0;
+      const totalDdPct =
+        acc.startingBalance > 0 ? ((acc.startingBalance - liveEq) / acc.startingBalance) * 100 : 0;
+
+      let nextStatus: TradingAccountRecord["status"] = acc.status;
+      let breachReason: string | null = acc.breachReason || null;
+
+      if (dailyDdPct >= acc.maxDailyDrawdownPct) {
+        nextStatus = "Breached";
+        breachReason = `Daily Drawdown breached (${dailyDdPct.toFixed(2)}% >= ${acc.maxDailyDrawdownPct}%)`;
+      } else if (totalDdPct >= acc.maxTotalDrawdownPct) {
+        nextStatus = "Breached";
+        breachReason = `Total Drawdown breached (${totalDdPct.toFixed(2)}% >= ${acc.maxTotalDrawdownPct}%)`;
+      }
+
+      if (Math.abs(liveEq - acc.equity) >= 0.05 || nextStatus !== acc.status) {
+        await sb
+          .from("trading_accounts")
+          .update({ equity: liveEq, status: nextStatus, breach_reason: breachReason })
+          .eq("id", acc.id);
+        if (acc.accountType === "competition") {
+          await recalculateCompetitionRanks(sb, acc.referenceId);
+        }
+      }
+    }
   };
 
   const triggerLossCheck = (lossPct: number, ruleLabel?: string) => {
@@ -998,15 +1328,12 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     const match = Object.values(state.users).find(
       (u) => u.userId.toLowerCase() === q || u.nickname.toLowerCase() === q
     );
-    if (!match) return { ok: false, message: "Is ID ya Nickname se koi registered trader nahi mila." };
-    if (match.userId === state.currentUserId) return { ok: false, message: "Khud ko add nahi kar sakte." };
-    if (state.friends.includes(match.userId)) return { ok: false, message: "Pehle se friend list mein hai." };
+    if (!match) return { ok: false, message: "Trader not found." };
+    if (match.userId === state.currentUserId) return { ok: false, message: "Cannot add self." };
+    if (state.friends.includes(match.userId)) return { ok: false, message: "Already in friends." };
 
-    setState((prev) => ({
-      ...prev,
-      friends: [...prev.friends, match.userId],
-    }));
-    return { ok: true, message: `${match.userId} (${match.nickname}) friend list mein add ho gaya.` };
+    setState((prev) => ({ ...prev, friends: [...prev.friends, match.userId] }));
+    return { ok: true, message: `${match.userId} added.` };
   };
 
   const acceptFriendRequest = (fromUserId: string) => {
@@ -1038,17 +1365,39 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     }));
 
     const roomId = `BAT-${Date.now().toString().slice(-5)}`;
+    const battleTitle = title.trim() || "Private Battle";
+    const cap = Math.max(100, startingCapitalBp);
+
     await sb.from("private_battles").insert({
       room_id: roomId,
-      title: title.trim() || "Private Battle",
+      title: battleTitle,
       max_players: clampedMax,
-      starting_capital_bp: startingCapitalBp,
+      starting_capital_bp: cap,
       duration_label: "Live",
       players,
     });
 
+    const accId = `ACC-${roomId}-${uid}`;
+    await sb.from("trading_accounts").upsert({
+      id: accId,
+      user_id: uid,
+      account_type: "battle",
+      reference_id: roomId,
+      title: battleTitle,
+      starting_balance: cap,
+      balance: cap,
+      equity: cap,
+      daily_start_equity: cap,
+      max_daily_drawdown_pct: 8,
+      max_total_drawdown_pct: 15,
+      profit_target_pct: 15,
+      status: "Active",
+      breach_reason: null,
+    });
+
     await refreshAllFromSupabase(authUser?.email);
-    return { ok: true, message: `Battle Room ${roomId} ready hai.` };
+    setState((prev) => ({ ...prev, selectedTradingAccountId: accId }));
+    return { ok: true, message: `Battle ${roomId} & Account ${accId} ready.` };
   };
 
   const getRemainingUserMessages4h = (userId: string) => {
@@ -1062,7 +1411,7 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
   const sendSupportMessage: PlatformContextValue["sendSupportMessage"] = async (threadUserId, asAdmin, text) => {
     const sb = getSupabaseClient();
     const clean = text.trim();
-    if (!clean || !sb) return { ok: false, error: "Message khali nahi ho sakta." };
+    if (!clean || !sb) return { ok: false, error: "Empty message." };
 
     const now = Date.now();
     const fourHoursMs = 4 * 60 * 60 * 1000;
@@ -1070,9 +1419,7 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
 
     if (!asAdmin) {
       const recent = (state.userMsgTimestamps[threadUserId] || []).filter((ts) => ts > cutoff);
-      if (recent.length >= 10) {
-        return { ok: false, error: "4 ghante mein 10 messages ki limit poori ho chuki hai." };
-      }
+      if (recent.length >= 10) return { ok: false, error: "Limit: 10 messages / 4h." };
     }
 
     await sb.from("support_messages").insert({
@@ -1105,6 +1452,7 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
         signOutUser,
         refreshAllFromSupabase: () => refreshAllFromSupabase(authUser?.email),
         setMode,
+        selectTradingAccount,
         updateProfileDetails,
         toggleProfileLike,
         submitKyc,
@@ -1114,6 +1462,10 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
         joinCompetition,
         transitionCompetitionStatus,
         createCompetition,
+        placeMarketTrade,
+        syncLivePricesAndCheckBreach,
+        closeTradePosition,
+        updatePositionSlTp,
         triggerLossCheck,
         dismissLossPopup,
         sendFriendRequest,
