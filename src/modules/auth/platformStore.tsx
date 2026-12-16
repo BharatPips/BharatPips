@@ -622,7 +622,7 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     const nextGoalPct = Math.max(0, Math.min(100, Math.round(Number(payload.goalProgressPct) || 0)));
     const nextDdAlert = Math.max(1, Math.min(50, Number(payload.drawdownAlertPct) || 5));
 
-    const { error } = await sb
+    const { data, error } = await sb
       .from("profiles")
       .update({
         nickname: cleanNick,
@@ -633,9 +633,33 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
         drawdown_alert_pct: nextDdAlert,
         public_reports: Boolean(payload.publicReports),
       })
-      .eq("user_id", uid);
+      .eq("user_id", uid)
+      .select("*")
+      .maybeSingle();
 
-    if (error) return { ok: false, error: error.message };
+    if (error) {
+      return { ok: false, error: `SQL Save Error: ${error.message}` };
+    }
+
+    if (data) {
+      setState((prev) => ({
+        ...prev,
+        users: {
+          ...prev.users,
+          [uid]: {
+            ...existing,
+            nickname: data.nickname ?? cleanNick,
+            avatarId: data.avatar_id ?? payload.avatarId,
+            tradingStyle: data.trading_style ?? payload.tradingStyle,
+            goalTitle: data.goal_title ?? payload.goalTitle.trim(),
+            goalProgressPct: Number(data.goal_progress_pct ?? nextGoalPct),
+            drawdownAlertPct: Number(data.drawdown_alert_pct ?? nextDdAlert),
+            publicReports: data.public_reports !== false,
+          },
+        },
+      }));
+    }
+
     await refreshAllFromSupabase(authUser?.email);
     return { ok: true };
   };
@@ -728,7 +752,7 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
       const code = rawCoupon.trim().toUpperCase();
       const coup = state.coupons.find((c) => c.code === code);
       if (!coup || !coup.active) return { ok: false, error: "Coupon code invalid ya inactive hai." };
-      if (new Date(coup.validUntil) < new Date("2026-12-15")) {
+      if (new Date(coup.validUntil) < new Date("2026-12-16")) {
         return { ok: false, error: "Coupon ki validity expire ho chuki hai." };
       }
       if (coup.usedCount >= coup.maxTotalUses) {
