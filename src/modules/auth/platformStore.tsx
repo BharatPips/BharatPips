@@ -606,7 +606,10 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
 
       battlesList.push({
         roomId: b.room_id,
-        hostUserId: b.host_user_id || ((b.players || [])[0]?.userId ?? ""),
+        hostUserId:
+          b.host_user_id ||
+          ((b.players || [])[0]?.userId ?? "") ||
+          matchedCurrentId,
         title: b.title,
         status: effectiveStatus,
         maxPlayers,
@@ -1736,10 +1739,11 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     const uid = state.currentUserId;
     const room = state.battles.find((b) => b.roomId === roomId);
     if (!sb || !uid || !room) return { ok: false, message: "Room not found." };
-    if (room.hostUserId !== uid) return { ok: false, message: "Sirf host room close kar sakta hai." };
+    const isRoomHost = room.hostUserId === uid || (room.players || [])[0]?.userId === uid;
+    if (!isRoomHost) return { ok: false, message: "Sirf host room close kar sakta hai." };
     if (room.status !== "Waiting") return { ok: false, message: "Sirf start se pehle waiting room close ho sakta hai." };
 
-    await sb
+    const { error } = await sb
       .from("private_battles")
       .update({
         status: "Closed",
@@ -1747,6 +1751,10 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
         closed_reason: "Closed by host before start",
       })
       .eq("room_id", roomId);
+
+    if (error) {
+      return { ok: false, message: `Close failed: ${error.message}. SQL run karein.` };
+    }
 
     await refreshAllFromSupabase(authUser?.email);
     return { ok: true, message: `Room ${roomId} closed.` };
@@ -1888,4 +1896,5 @@ export function usePlatform() {
   if (!ctx) throw new Error("usePlatform must be used inside PlatformProvider");
   return ctx;
 }
+
 
