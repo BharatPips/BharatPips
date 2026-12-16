@@ -902,7 +902,7 @@ export default function BharatPipsApp() {
                             <div
                               className={`w-8 h-8 rounded-md border ${av.ringClass} bg-gradient-to-br ${av.bgClass} flex items-center justify-center`}
                             >
-                              <span className={av.iconColor}>{av.renderIcon("w-4 h-4")}</span>
+                              {av.renderArt("w-8 h-8")}
                             </div>
                             <span className="text-[10px] truncate w-full text-center mt-1">{av.label} <span className="text-slate-500 font-mono">{av.ageBand}</span></span>
                           </button>
@@ -1709,5 +1709,6 @@ export default function BharatPipsApp() {
     </div>
   );
 }
+
 
 
