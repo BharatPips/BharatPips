@@ -884,7 +884,7 @@ export default function BharatPipsApp() {
                   </div>
 
                   {avatarPickerOpen && (
-                    <div className="grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 gap-1.5 max-h-44 overflow-y-auto pt-1">
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-1">
                       {TRADER_AVATARS.map((av) => {
                         const active = profileAvatarInput === av.id;
                         return (
@@ -904,7 +904,7 @@ export default function BharatPipsApp() {
                             >
                               <span className={av.iconColor}>{av.renderIcon("w-4 h-4")}</span>
                             </div>
-                            <span className="text-[9px] truncate w-full text-center mt-1">{av.label}</span>
+                            <span className="text-[10px] truncate w-full text-center mt-1">{av.label} <span className="text-slate-500 font-mono">{av.ageBand}</span></span>
                           </button>
                         );
                       })}
@@ -1709,4 +1709,5 @@ export default function BharatPipsApp() {
     </div>
   );
 }
+
 
