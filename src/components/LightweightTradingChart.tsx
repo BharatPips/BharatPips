@@ -3,6 +3,14 @@
 import React, { useEffect, useRef, useState } from "react";
 import { CandleBar } from "@/data/marketFeed";
 
+export interface ChartPositionMarker {
+  id: string;
+  side: "BUY" | "SELL";
+  lots: number;
+  entryPrice: number;
+  livePnl: number;
+}
+
 interface Props {
   candles: CandleBar[];
   slPrice: number | null;
@@ -11,6 +19,7 @@ interface Props {
   previewSide: "BUY" | "SELL";
   previewLots: number;
   contractSize: number;
+  openPositions: ChartPositionMarker[];
 }
 
 export function LightweightTradingChart({
@@ -21,11 +30,11 @@ export function LightweightTradingChart({
   previewSide,
   previewLots,
   contractSize,
+  openPositions,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [visibleCount, setVisibleCount] = useState<number>(110);
   const [rightOffset, setRightOffset] = useState<number>(0);
-  const [clickMode, setClickMode] = useState<"inspect" | "sl" | "tp">("inspect");
   const [hoverInfo, setHoverInfo] = useState<{
     x: number;
     y: number;
@@ -35,40 +44,58 @@ export function LightweightTradingChart({
   const [dragState, setDragState] = useState<{
     mode: "pan" | "sl" | "tp" | null;
     startX: number;
-    startY: number;
     startOffset: number;
-    moved: boolean;
-  }>({ mode: null, startX: 0, startY: 0, startOffset: 0, moved: false });
+  }>({ mode: null, startX: 0, startOffset: 0 });
 
   const lastCandle = candles[candles.length - 1];
-  const refPrice = lastCandle?.close || 100;
+  const refPrice = lastCandle?.close && lastCandle.close > 0 ? lastCandle.close : 100;
+
+  const sanitizePrice = (p: number | null) => {
+    if (p === null || !Number.isFinite(p) || p <= 0) return null;
+    return Number(p.toFixed(2));
+  };
+
+  const cleanSl = sanitizePrice(slPrice);
+  const cleanTp = sanitizePrice(tpPrice);
 
   const getPriceBounds = () => {
     const total = candles.length;
-    if (total === 0) return { minP: 0, maxP: 1, slice: [] as CandleBar[] };
+    if (total === 0) return { minP: refPrice * 0.98, maxP: refPrice * 1.02, slice: [] as CandleBar[] };
     const endIdx = Math.max(1, Math.min(total, total - rightOffset));
     const startIdx = Math.max(0, endIdx - visibleCount);
     const slice = candles.slice(startIdx, endIdx);
+
     let minP = Infinity;
     let maxP = -Infinity;
     for (const c of slice) {
-      if (c.low < minP) minP = c.low;
-      if (c.high > maxP) maxP = c.high;
+      if (c.low > 0 && c.low < minP) minP = c.low;
+      if (c.high > 0 && c.high > maxP) maxP = c.high;
     }
-    if (slPrice !== null) {
-      minP = Math.min(minP, slPrice);
-      maxP = Math.max(maxP, slPrice);
+
+    for (const pos of openPositions) {
+      if (pos.entryPrice > 0) {
+        minP = Math.min(minP, pos.entryPrice);
+        maxP = Math.max(maxP, pos.entryPrice);
+      }
     }
-    if (tpPrice !== null) {
-      minP = Math.min(minP, tpPrice);
-      maxP = Math.max(maxP, tpPrice);
+
+    // Keep SL/TP inside visible range only if reasonably close to market price
+    if (cleanSl !== null && cleanSl > refPrice * 0.25 && cleanSl < refPrice * 2.5) {
+      minP = Math.min(minP, cleanSl);
+      maxP = Math.max(maxP, cleanSl);
     }
-    if (!Number.isFinite(minP) || !Number.isFinite(maxP) || minP === maxP) {
-      minP = refPrice * 0.99;
-      maxP = refPrice * 1.01;
+    if (cleanTp !== null && cleanTp > refPrice * 0.25 && cleanTp < refPrice * 2.5) {
+      minP = Math.min(minP, cleanTp);
+      maxP = Math.max(maxP, cleanTp);
     }
-    const pad = (maxP - minP) * 0.08;
-    return { minP: minP - pad, maxP: maxP + pad, slice };
+
+    if (!Number.isFinite(minP) || !Number.isFinite(maxP) || minP <= 0 || maxP <= minP) {
+      minP = refPrice * 0.985;
+      maxP = refPrice * 1.015;
+    }
+
+    const pad = (maxP - minP) * 0.1;
+    return { minP: Math.max(0.01, minP - pad), maxP: maxP + pad, slice };
   };
 
   useEffect(() => {
@@ -87,7 +114,7 @@ export function LightweightTradingChart({
     ctx.fillStyle = "#0B0E14";
     ctx.fillRect(0, 0, width, height);
 
-    const plotW = Math.max(120, width - 68);
+    const plotW = Math.max(120, width - 72);
     const plotH = Math.max(80, height - 28);
     const { minP, maxP, slice } = getPriceBounds();
     const priceRange = Math.max(0.0001, maxP - minP);
@@ -97,7 +124,7 @@ export function LightweightTradingChart({
       return 12 + ratio * Math.max(20, plotH - 12);
     };
 
-    // Grid & Price Axis
+    // Price Grid & Axis
     ctx.strokeStyle = "rgba(148, 163, 184, 0.08)";
     ctx.lineWidth = 1;
     ctx.font = "11px monospace";
@@ -112,7 +139,7 @@ export function LightweightTradingChart({
       ctx.fillText(pVal.toFixed(2), plotW + 6, y + 4);
     }
 
-    // Candles (No Indicators)
+    // Candles (Clean, indicator-free)
     const count = Math.max(1, slice.length);
     const stepX = plotW / count;
     const bodyW = Math.max(2, Math.min(14, stepX * 0.68));
@@ -140,7 +167,7 @@ export function LightweightTradingChart({
       ctx.fillRect(xCenter - bodyW / 2, top, bodyW, h);
     });
 
-    // Time axis label at bottom
+    // Time Axis
     if (slice.length > 0) {
       const firstT = new Date(slice[0].time * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
       const lastT = new Date(slice[slice.length - 1].time * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -150,11 +177,32 @@ export function LightweightTradingChart({
       ctx.fillText(lastT, Math.max(90, plotW - 42), height - 6);
     }
 
-    // SL Line
-    if (slPrice !== null) {
-      const ySl = yFromPrice(slPrice);
-      const estLoss =
-        (previewSide === "BUY" ? slPrice - refPrice : refPrice - slPrice) * previewLots * contractSize;
+    // Live Open Position Lines on Chart
+    for (const pos of openPositions) {
+      if (pos.entryPrice < minP || pos.entryPrice > maxP) continue;
+      const yPos = yFromPrice(pos.entryPrice);
+      const isProfit = pos.livePnl >= 0;
+      const lineColor = isProfit ? "#10B981" : "#F43F5E";
+
+      ctx.strokeStyle = lineColor;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(0, yPos);
+      ctx.lineTo(plotW, yPos);
+      ctx.stroke();
+
+      const tagText = `${pos.side} ${pos.lots}L • ${isProfit ? "+" : ""}${pos.livePnl.toFixed(2)}`;
+      ctx.fillStyle = lineColor;
+      ctx.fillRect(8, yPos - 10, 156, 20);
+      ctx.fillStyle = "#06110D";
+      ctx.font = "bold 10px monospace";
+      ctx.fillText(tagText, 12, yPos + 3);
+    }
+
+    // Draggable SL Line
+    if (cleanSl !== null && cleanSl >= minP && cleanSl <= maxP) {
+      const ySl = yFromPrice(cleanSl);
+      const estLoss = (previewSide === "BUY" ? cleanSl - refPrice : refPrice - cleanSl) * previewLots * contractSize;
       ctx.strokeStyle = "#F43F5E";
       ctx.setLineDash([5, 4]);
       ctx.lineWidth = 1.5;
@@ -165,17 +213,20 @@ export function LightweightTradingChart({
       ctx.setLineDash([]);
 
       ctx.fillStyle = "#F43F5E";
-      ctx.fillRect(8, ySl - 18, 180, 16);
+      ctx.fillRect(Math.max(8, plotW - 188), ySl - 10, 182, 20);
       ctx.fillStyle = "#FFFFFF";
       ctx.font = "bold 10px monospace";
-      ctx.fillText(`SL ${slPrice.toFixed(2)} (${estLoss >= 0 ? "+" : ""}${estLoss.toFixed(1)})`, 12, ySl - 6);
+      ctx.fillText(
+        `SL ${cleanSl.toFixed(2)} (${estLoss >= 0 ? "+" : ""}${estLoss.toFixed(1)})`,
+        Math.max(12, plotW - 184),
+        ySl + 3
+      );
     }
 
-    // TP Line
-    if (tpPrice !== null) {
-      const yTp = yFromPrice(tpPrice);
-      const estGain =
-        (previewSide === "BUY" ? tpPrice - refPrice : refPrice - tpPrice) * previewLots * contractSize;
+    // Draggable TP Line
+    if (cleanTp !== null && cleanTp >= minP && cleanTp <= maxP) {
+      const yTp = yFromPrice(cleanTp);
+      const estGain = (previewSide === "BUY" ? cleanTp - refPrice : refPrice - cleanTp) * previewLots * contractSize;
       ctx.strokeStyle = "#10B981";
       ctx.setLineDash([5, 4]);
       ctx.lineWidth = 1.5;
@@ -186,15 +237,19 @@ export function LightweightTradingChart({
       ctx.setLineDash([]);
 
       ctx.fillStyle = "#10B981";
-      ctx.fillRect(8, yTp + 2, 180, 16);
+      ctx.fillRect(Math.max(8, plotW - 188), yTp - 10, 182, 20);
       ctx.fillStyle = "#042F2E";
       ctx.font = "bold 10px monospace";
-      ctx.fillText(`TP ${tpPrice.toFixed(2)} (${estGain >= 0 ? "+" : ""}${estGain.toFixed(1)})`, 12, yTp + 14);
+      ctx.fillText(
+        `TP ${cleanTp.toFixed(2)} (${estGain >= 0 ? "+" : ""}${estGain.toFixed(1)})`,
+        Math.max(12, plotW - 184),
+        yTp + 3
+      );
     }
 
-    // Crosshair on hover/click
+    // Crosshair on hover
     if (hoverInfo && hoverInfo.x <= plotW && hoverInfo.y <= plotH) {
-      ctx.strokeStyle = "rgba(226, 232, 240, 0.25)";
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.22)";
       ctx.setLineDash([3, 3]);
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -206,12 +261,12 @@ export function LightweightTradingChart({
       ctx.setLineDash([]);
 
       ctx.fillStyle = "#1E293B";
-      ctx.fillRect(plotW + 2, hoverInfo.y - 9, 64, 18);
+      ctx.fillRect(plotW + 2, hoverInfo.y - 9, 68, 18);
       ctx.fillStyle = "#F8FAFC";
       ctx.font = "bold 10px monospace";
       ctx.fillText(hoverInfo.price.toFixed(2), plotW + 6, hoverInfo.y + 3);
     }
-  }, [candles, visibleCount, rightOffset, slPrice, tpPrice, previewSide, previewLots, contractSize, refPrice, hoverInfo]);
+  }, [candles, visibleCount, rightOffset, cleanSl, cleanTp, previewSide, previewLots, contractSize, refPrice, hoverInfo, openPositions]);
 
   const priceFromClientY = (clientY: number) => {
     const canvas = canvasRef.current;
@@ -221,7 +276,7 @@ export function LightweightTradingChart({
     const plotH = Math.max(80, rect.height - 28);
     const { minP, maxP } = getPriceBounds();
     const ratio = Math.max(0, Math.min(1, (y - 12) / Math.max(20, plotH - 12)));
-    return Number((maxP - ratio * (maxP - minP)).toFixed(2));
+    return Number(Math.max(0.01, maxP - ratio * (maxP - minP)).toFixed(2));
   };
 
   const updateHoverAtClientPos = (clientX: number, clientY: number) => {
@@ -230,7 +285,7 @@ export function LightweightTradingChart({
     const rect = canvas.getBoundingClientRect();
     const x = clientX - rect.left;
     const y = clientY - rect.top;
-    const plotW = Math.max(120, rect.width - 68);
+    const plotW = Math.max(120, rect.width - 72);
     const { slice } = getPriceBounds();
     const idx = Math.max(0, Math.min(slice.length - 1, Math.floor((x / Math.max(1, plotW)) * slice.length)));
     setHoverInfo({
@@ -254,59 +309,45 @@ export function LightweightTradingChart({
 
     updateHoverAtClientPos(e.clientX, e.clientY);
 
-    if (slPrice !== null && Math.abs(y - yFromP(slPrice)) < 12) {
-      setDragState({ mode: "sl", startX: e.clientX, startY: e.clientY, startOffset: rightOffset, moved: false });
+    if (cleanSl !== null && Math.abs(y - yFromP(cleanSl)) < 14) {
+      setDragState({ mode: "sl", startX: e.clientX, startOffset: rightOffset });
       return;
     }
-    if (tpPrice !== null && Math.abs(y - yFromP(tpPrice)) < 12) {
-      setDragState({ mode: "tp", startX: e.clientX, startY: e.clientY, startOffset: rightOffset, moved: false });
+    if (cleanTp !== null && Math.abs(y - yFromP(cleanTp)) < 14) {
+      setDragState({ mode: "tp", startX: e.clientX, startOffset: rightOffset });
       return;
     }
-    setDragState({ mode: "pan", startX: e.clientX, startY: e.clientY, startOffset: rightOffset, moved: false });
+    setDragState({ mode: "pan", startX: e.clientX, startOffset: rightOffset });
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     updateHoverAtClientPos(e.clientX, e.clientY);
     if (!dragState.mode) return;
 
-    const dx = Math.abs(e.clientX - dragState.startX);
-    const dy = Math.abs(e.clientY - dragState.startY);
-    const isMove = dragState.moved || dx > 4 || dy > 4;
-
     if (dragState.mode === "sl") {
-      onChangeSlTp(priceFromClientY(e.clientY), tpPrice);
-      setDragState((prev) => ({ ...prev, moved: true }));
+      onChangeSlTp(priceFromClientY(e.clientY), cleanTp);
       return;
     }
     if (dragState.mode === "tp") {
-      onChangeSlTp(slPrice, priceFromClientY(e.clientY));
-      setDragState((prev) => ({ ...prev, moved: true }));
+      onChangeSlTp(cleanSl, priceFromClientY(e.clientY));
       return;
     }
     const canvas = canvasRef.current;
-    const plotW = Math.max(120, (canvas?.clientWidth || 720) - 68);
+    const plotW = Math.max(120, (canvas?.clientWidth || 720) - 72);
     const barShift = Math.round(((e.clientX - dragState.startX) / plotW) * visibleCount);
     const maxOffset = Math.max(0, candles.length - visibleCount);
     setRightOffset(Math.max(0, Math.min(maxOffset, dragState.startOffset + barShift)));
-    if (isMove) setDragState((prev) => ({ ...prev, moved: true }));
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!dragState.mode) return;
-    if (!dragState.moved) {
-      const clickedPrice = priceFromClientY(e.clientY);
-      if (clickMode === "sl") {
-        onChangeSlTp(clickedPrice, tpPrice);
-      } else if (clickMode === "tp") {
-        onChangeSlTp(slPrice, clickedPrice);
+    if (dragState.mode) {
+      try {
+        canvasRef.current?.releasePointerCapture(e.pointerId);
+      } catch {
+        // ignore
       }
+      setDragState({ mode: null, startX: 0, startOffset: 0 });
     }
-    try {
-      canvasRef.current?.releasePointerCapture(e.pointerId);
-    } catch {
-      // ignore
-    }
-    setDragState({ mode: null, startX: 0, startY: 0, startOffset: 0, moved: false });
   };
 
   const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
@@ -339,13 +380,23 @@ export function LightweightTradingChart({
     }
   };
 
+  const addDefaultSl = () => {
+    const defaultSl = previewSide === "BUY" ? refPrice * 0.994 : refPrice * 1.006;
+    onChangeSlTp(Number(defaultSl.toFixed(2)), cleanTp);
+  };
+
+  const addDefaultTp = () => {
+    const defaultTp = previewSide === "BUY" ? refPrice * 1.008 : refPrice * 0.992;
+    onChangeSlTp(cleanSl, Number(defaultTp.toFixed(2)));
+  };
+
   const estSlAmount =
-    slPrice !== null
-      ? (previewSide === "BUY" ? slPrice - refPrice : refPrice - slPrice) * previewLots * contractSize
+    cleanSl !== null
+      ? (previewSide === "BUY" ? cleanSl - refPrice : refPrice - cleanSl) * previewLots * contractSize
       : null;
   const estTpAmount =
-    tpPrice !== null
-      ? (previewSide === "BUY" ? tpPrice - refPrice : refPrice - tpPrice) * previewLots * contractSize
+    cleanTp !== null
+      ? (previewSide === "BUY" ? cleanTp - refPrice : refPrice - cleanTp) * previewLots * contractSize
       : null;
 
   return (
@@ -374,35 +425,41 @@ export function LightweightTradingChart({
             Latest
           </button>
 
-          <div className="flex rounded-lg bg-slate-900 p-0.5 border border-slate-800 ml-1">
+          {cleanSl === null ? (
             <button
               type="button"
-              onClick={() => setClickMode("inspect")}
-              className={`px-2 py-0.5 rounded-md ${
-                clickMode === "inspect" ? "bg-slate-700 text-white font-semibold" : "text-slate-400"
-              }`}
+              onClick={addDefaultSl}
+              className="px-2.5 py-1 rounded-lg bg-rose-500/15 border border-rose-500/35 text-rose-300 font-semibold hover:bg-rose-500/25"
             >
-              Inspect
+              + SL Line
             </button>
+          ) : (
             <button
               type="button"
-              onClick={() => setClickMode("sl")}
-              className={`px-2 py-0.5 rounded-md ${
-                clickMode === "sl" ? "bg-rose-500 text-white font-semibold" : "text-slate-400"
-              }`}
+              onClick={() => onChangeSlTp(null, cleanTp)}
+              className="px-2.5 py-1 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-200 font-semibold hover:bg-rose-500/30"
             >
-              Click = SL
+              × SL
             </button>
+          )}
+
+          {cleanTp === null ? (
             <button
               type="button"
-              onClick={() => setClickMode("tp")}
-              className={`px-2 py-0.5 rounded-md ${
-                clickMode === "tp" ? "bg-emerald-500 text-slate-950 font-semibold" : "text-slate-400"
-              }`}
+              onClick={addDefaultTp}
+              className="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 font-semibold hover:bg-emerald-500/25"
             >
-              Click = TP
+              + TP Line
             </button>
-          </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onChangeSlTp(cleanSl, null)}
+              className="px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-200 font-semibold hover:bg-emerald-500/30"
+            >
+              × TP
+            </button>
+          )}
         </div>
 
         <div className="flex items-center gap-2 font-mono text-[11px] tabular-nums">

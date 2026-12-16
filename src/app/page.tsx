@@ -1187,6 +1187,17 @@ export default function BharatPipsApp() {
                   previewSide={previewSide}
                   previewLots={orderLots}
                   contractSize={activeSymbolSpec.contractSize}
+                  openPositions={runningPositions.map((p) => {
+                    const spec = MARKET_SYMBOLS.find((m) => m.symbol === p.symbol) || MARKET_SYMBOLS[0];
+                    const curPx = p.symbol === selectedSymbol ? liveMarketPrice : p.entryPrice;
+                    return {
+                      id: p.id,
+                      side: p.side,
+                      lots: p.lots,
+                      entryPrice: p.entryPrice,
+                      livePnl: calcPositionPnl(p.side, p.lots, p.entryPrice, curPx, spec.contractSize, p.swapCost),
+                    };
+                  })}
                 />
 
                 {/* Order Ticket (Lots + SL + TP + Buy/Sell) */}
@@ -2155,3 +2166,4 @@ export default function BharatPipsApp() {
     </div>
   );
 }
+
