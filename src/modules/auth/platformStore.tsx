@@ -439,7 +439,12 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     const incomingSet = new Set<string>();
     const outgoingSet = new Set<string>();
 
-    for (const fr of (frRes.data || []) as FriendRequestItem[]) {
+    for (const rawFr of frRes.data || []) {
+      const fr = rawFr as {
+        requester_id: string;
+        recipient_id: string;
+        status: "PENDING" | "ACCEPTED" | "REJECTED";
+      };
       if (!matchedCurrentId) continue;
       if (fr.status === "ACCEPTED") {
         if (fr.requester_id === matchedCurrentId) friendsSet.add(fr.recipient_id);
@@ -1553,3 +1558,4 @@ export function usePlatform() {
   if (!ctx) throw new Error("usePlatform must be used inside PlatformProvider");
   return ctx;
 }
+
