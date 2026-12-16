@@ -904,7 +904,7 @@ export default function BharatPipsApp() {
                             >
                               {av.renderArt("w-8 h-8")}
                             </div>
-                            <span className="text-[10px] truncate w-full text-center mt-1">{av.label} <span className="text-slate-500 font-mono">{av.ageBand}</span></span>
+                            <span className="text-[10px] truncate w-full text-center mt-1">{av.label} <span className="text-slate-500 font-mono">{av.tag}</span></span>
                           </button>
                         );
                       })}
@@ -1709,6 +1709,8 @@ export default function BharatPipsApp() {
     </div>
   );
 }
+
+
 
 
 
