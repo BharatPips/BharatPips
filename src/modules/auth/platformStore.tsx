@@ -287,8 +287,9 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     const sb = getSupabaseClient();
     if (!sb) return;
 
-    const [profRes, ledgerRes, coupRes, compRes, batRes, msgRes, audRes] = await Promise.all([
+    const [profRes, likesRes, ledgerRes, coupRes, compRes, batRes, msgRes, audRes] = await Promise.all([
       sb.from("profiles").select("*").order("user_id", { ascending: true }),
+      sb.from("profile_likes").select("target_user_id, liker_user_id"),
       sb.from("wallet_ledger").select("*").order("created_at", { ascending: false }),
       sb.from("coupons").select("*").order("created_at", { ascending: false }),
       sb.from("competitions").select("*").order("created_at", { ascending: false }),
@@ -299,6 +300,7 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
 
     const usersMap: Record<string, TraderProfile> = {};
     let matchedCurrentId = "";
+    const likedTargetsByMe = new Set<string>();
 
     for (const p of profRes.data || []) {
       const kd = (p.kyc_data || {}) as Partial<KycDetails>;
@@ -422,6 +424,16 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
       action: a.action,
       timestamp: new Date(a.created_at).toLocaleTimeString(),
     }));
+
+    const activeViewerId = matchedCurrentId || state.currentUserId;
+    for (const lk of likesRes.data || []) {
+      if (activeViewerId && lk.liker_user_id === activeViewerId) {
+        likedTargetsByMe.add(lk.target_user_id);
+      }
+    }
+    for (const uid of Object.keys(usersMap)) {
+      usersMap[uid].likedByMe = likedTargetsByMe.has(uid);
+    }
 
     setState((prev) => ({
       ...prev,
@@ -1100,3 +1112,4 @@ export function usePlatform() {
   if (!ctx) throw new Error("usePlatform must be used inside PlatformProvider");
   return ctx;
 }
+
