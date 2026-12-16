@@ -10,7 +10,7 @@
 export interface MarketSymbolSpec {
   symbol: string;
   label: string;
-  contractSize: number; // 1:1 equal base multiplier per lot
+  contractSize: number;
   pipSize: number;
   swapLongDaily: number;
   swapShortDaily: number;
@@ -43,7 +43,12 @@ const TF_BINANCE_INTERVAL: Record<TimeframeKey, string> = {
   "1d": "1d",
 };
 
-function generateFallbackCandles(symbol: string, tf: TimeframeKey, count = 2000): CandleBar[] {
+function seededNoise(n: number): number {
+  const x = Math.sin(n * 12.9898 + 78.233) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+export function generateFallbackCandles(symbol: string, tf: TimeframeKey, count = 2000): CandleBar[] {
   const stepSec = TF_SECONDS[tf];
   const baseMap: Record<string, number> = {
     BTCUSDT: 86500,
@@ -58,13 +63,21 @@ function generateFallbackCandles(symbol: string, tf: TimeframeKey, count = 2000)
 
   for (let i = 0; i < count; i++) {
     const t = startSec + i * stepSec;
-    const wave = Math.sin(i * 0.045) * 0.0035 + Math.cos(i * 0.11) * 0.002;
+    const n1 = seededNoise(i + symbol.length * 31) - 0.5;
+    const n2 = seededNoise(i * 3 + 17) - 0.5;
+    const macroWave = Math.sin(i / 65) * 0.0045 + Math.cos(i / 19) * 0.0028;
+    const impulse = Math.abs(n2) > 0.44 ? n2 * 0.012 : n1 * 0.0055;
+    const pctMove = macroWave * 0.25 + impulse;
+
     const open = Number(price.toFixed(2));
-    const close = Number((open * (1 + wave)).toFixed(2));
-    const spread = Math.max(open * 0.0018, 0.05);
-    const high = Number((Math.max(open, close) + spread).toFixed(2));
-    const low = Number((Math.min(open, close) - spread).toFixed(2));
-    const vol = Number((120 + Math.abs(Math.sin(i * 0.23)) * 880).toFixed(1));
+    const close = Number(Math.max(0.05, open * (1 + pctMove)).toFixed(2));
+
+    const upperWickPct = Math.abs(n1) * 0.0045 + 0.0005;
+    const lowerWickPct = Math.abs(n2) * 0.0045 + 0.0005;
+    const high = Number((Math.max(open, close) * (1 + upperWickPct)).toFixed(2));
+    const low = Number((Math.max(0.02, Math.min(open, close) * (1 - lowerWickPct))).toFixed(2));
+    const vol = Number((180 + Math.abs(n2) * 1400 + Math.abs(Math.sin(i / 12)) * 500).toFixed(1));
+
     out.push({ time: t, open, high, low, close, volume: vol });
     price = close;
   }
@@ -90,18 +103,13 @@ export async function fetchHistoricalCandles(
     }
     const parsed: CandleBar[] = rows.map((r) => {
       const arr = r as (string | number)[];
-      const open = Number(arr[1]);
-      const high = Number(arr[2]);
-      const low = Number(arr[3]);
-      const close = Number(arr[4]);
-      const volume = Number(arr[5]);
       return {
         time: Math.floor(Number(arr[0]) / 1000),
-        open,
-        high,
-        low,
-        close,
-        volume,
+        open: Number(arr[1]),
+        high: Number(arr[2]),
+        low: Number(arr[3]),
+        close: Number(arr[4]),
+        volume: Number(arr[5]),
       };
     });
     if (parsed.length < clampedLimit) {
