@@ -199,7 +199,7 @@ interface PlatformContextValue {
   refreshAllFromSupabase: () => Promise<void>;
   setMode: (mode: AppMode) => void;
   updateProfileDetails: (payload: ProfileUpdatePayload) => Promise<{ ok: boolean; error?: string }>;
-  toggleProfileLike: (targetUserId: string) => Promise<void>;
+  toggleProfileLike: (targetUserId: string) => Promise<{ ok: boolean; message?: string }>;
   submitKyc: (payload: Omit<KycDetails, "status" | "locked" | "adminNote">) => Promise<{ ok: boolean; error?: string }>;
   adminSetKycStatus: (userId: string, status: KycDetails["status"], adminNote?: string) => Promise<void>;
   topupWallet: (inrAmount: number, couponCode?: string) => Promise<{ ok: boolean; error?: string; finalInr?: number; bpCredited?: number }>;
@@ -289,7 +289,7 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
 
     const [profRes, likesRes, ledgerRes, coupRes, compRes, batRes, msgRes, audRes] = await Promise.all([
       sb.from("profiles").select("*").order("user_id", { ascending: true }),
-      sb.from("profile_likes").select("target_user_id, liker_user_id"),
+      sb.from("profile_likes").select("target_user_id, liker_user_id, liked_at").order("liked_at", { ascending: false }),
       sb.from("wallet_ledger").select("*").order("created_at", { ascending: false }),
       sb.from("coupons").select("*").order("created_at", { ascending: false }),
       sb.from("competitions").select("*").order("created_at", { ascending: false }),
@@ -425,9 +425,10 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
       timestamp: new Date(a.created_at).toLocaleTimeString(),
     }));
 
-    const activeViewerId = matchedCurrentId || state.currentUserId;
+    const cutoff24h = Date.now() - 24 * 60 * 60 * 1000;
     for (const lk of likesRes.data || []) {
-      if (activeViewerId && lk.liker_user_id === activeViewerId) {
+      const likedMs = new Date(lk.liked_at).getTime();
+      if (matchedCurrentId && lk.liker_user_id === matchedCurrentId && likedMs > cutoff24h) {
         likedTargetsByMe.add(lk.target_user_id);
       }
     }
@@ -684,65 +685,40 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
 
   const setMode = (mode: AppMode) => setState((prev) => ({ ...prev, activeMode: mode }));
 
-  const toggleProfileLike = async (targetUserId: string) => {
+  const toggleProfileLike: PlatformContextValue["toggleProfileLike"] = async (targetUserId) => {
     const sb = getSupabaseClient();
+    const likerId = state.currentUserId;
     const target = state.users[targetUserId];
-    if (!target || !sb) return;
-    const nextLiked = !target.likedByMe;
-    const nextLikes = Math.max(0, target.likes + (nextLiked ? 1 : -1));
+    if (!target || !sb || !likerId) return { ok: false, message: "Profile ready nahi hai." };
+
+    const cutoffIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const { data: recentLikes, error: chkErr } = await sb
+      .from("profile_likes")
+      .select("id, liked_at")
+      .eq("target_user_id", targetUserId)
+      .eq("liker_user_id", likerId)
+      .gte("liked_at", cutoffIso)
+      .limit(1);
+
+    if (chkErr) return { ok: false, message: chkErr.message };
+
+    if ((recentLikes && recentLikes.length > 0) || target.likedByMe) {
+      await refreshAllFromSupabase(authUser?.email);
+      return { ok: false, message: "24 ghante mein 1 hi like allow hai." };
+    }
+
+    const { error: insErr } = await sb.from("profile_likes").insert({
+      id: `LK-${likerId}-${targetUserId}-${Date.now()}`,
+      target_user_id: targetUserId,
+      liker_user_id: likerId,
+      liked_at: new Date().toISOString(),
+    });
+    if (insErr) return { ok: false, message: insErr.message };
+
+    const nextLikes = target.likes + 1;
     await sb.from("profiles").update({ likes: nextLikes }).eq("user_id", targetUserId);
-    setState((prev) => ({
-      ...prev,
-      users: {
-        ...prev.users,
-        [targetUserId]: { ...target, likedByMe: nextLiked, likes: nextLikes },
-      },
-    }));
-  };
-
-  const submitKyc: PlatformContextValue["submitKyc"] = async (payload) => {
-    const sb = getSupabaseClient();
-    const uid = state.currentUserId;
-    const existing = state.users[uid];
-    if (!existing || !sb) return { ok: false, error: "User ya database ready nahi hai." };
-    if (existing.kyc.locked && existing.kyc.status === "Verified") {
-      return { ok: false, error: "KYC verified aur lock ho chuki hai. Change ke liye admin support se sampark karein." };
-    }
-    if (!payload.fullName.trim() || !payload.aadhaarNumber.trim() || !payload.panNumber.trim() || !payload.email.trim()) {
-      return { ok: false, error: "Full Name, Aadhaar, PAN aur Email ID mandatory hain." };
-    }
-
-    const kycJson = { ...payload, status: "Verified", locked: true };
-    const { error } = await sb
-      .from("profiles")
-      .update({
-        kyc_status: "Verified",
-        kyc_locked: true,
-        kyc_data: kycJson,
-      })
-      .eq("user_id", uid);
-
-    if (error) return { ok: false, error: error.message };
-    await logAuditToDb(`KYC Verified & Locked for ${uid}`);
     await refreshAllFromSupabase(authUser?.email);
     return { ok: true };
-  };
-
-  const adminSetKycStatus = async (userId: string, status: KycDetails["status"], adminNote?: string) => {
-    const sb = getSupabaseClient();
-    const u = state.users[userId];
-    if (!sb || !u) return;
-    const nextLocked = status === "Verified" ? true : u.kyc.locked;
-    await sb
-      .from("profiles")
-      .update({
-        kyc_status: status,
-        kyc_locked: nextLocked,
-        kyc_data: { ...u.kyc, status, locked: nextLocked, adminNote },
-      })
-      .eq("user_id", userId);
-    await logAuditToDb(`Admin set KYC of ${userId} to ${status}`);
-    await refreshAllFromSupabase(authUser?.email);
   };
 
   const topupWallet: PlatformContextValue["topupWallet"] = async (inrAmount, rawCoupon) => {
@@ -1112,4 +1088,5 @@ export function usePlatform() {
   if (!ctx) throw new Error("usePlatform must be used inside PlatformProvider");
   return ctx;
 }
+
 

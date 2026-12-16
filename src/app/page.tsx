@@ -710,7 +710,11 @@ export default function BharatPipsApp() {
 
                   <div className="flex items-center gap-2">
                     <button
-                      onClick={() => toggleProfileLike(me.userId)}
+                      disabled={me.likedByMe}
+                    onClick={async () => {
+                      const res = await toggleProfileLike(me.userId);
+                      if (!res.ok && res.message) notify(res.message, "err");
+                    }}
                       className={`py-2 px-3.5 rounded-xl font-semibold text-xs inline-flex items-center gap-1.5 border transition ${
                         me.likedByMe
                           ? "bg-rose-500/20 text-rose-300 border-rose-500/40"
@@ -718,7 +722,7 @@ export default function BharatPipsApp() {
                       }`}
                     >
                       <Heart className={`w-3.5 h-3.5 ${me.likedByMe ? "fill-rose-400 text-rose-400" : ""}`} />
-                      <span className="font-mono tabular-nums">Like ({me.likes})</span>
+                      <span className="font-mono tabular-nums">{me.likedByMe ? `Liked (${me.likes})` : `Like (${me.likes})`}</span>
                     </button>
                     <button
                       onClick={() => setTab("wallet")}
@@ -1705,3 +1709,4 @@ export default function BharatPipsApp() {
     </div>
   );
 }
+
