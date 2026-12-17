@@ -1,23 +1,23 @@
 ﻿import type { Metadata } from "next";
-import { Space_Grotesk, JetBrains_Mono } from "next/font/google";
+import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { PlatformProvider } from "@/modules/auth/platformStore";
 
-const spaceGrotesk = Space_Grotesk({
+const inter = Inter({
   subsets: ["latin"],
-  variable: "--font-space-grotesk",
   weight: ["400", "500", "600", "700"],
+  variable: "--font-inter",
 });
 
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
-  variable: "--font-jetbrains-mono",
-  weight: ["400", "500", "600", "700"],
+  weight: ["500", "600", "700"],
+  variable: "--font-mono",
 });
 
 export const metadata: Metadata = {
   title: "BharatPips",
-  description: "BharatPips Trading & Competition Platform",
+  description: "Trading competitions, battles, and live market terminal.",
 };
 
 export default function RootLayout({
@@ -26,8 +26,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${spaceGrotesk.variable} ${jetbrainsMono.variable}`}>
-      <body className="font-sans antialiased bg-[#0B0E14] text-slate-100">
+    <html lang="en" data-theme="light" className={`${inter.variable} ${jetbrainsMono.variable}`}>
+      <body className="font-sans antialiased overflow-x-hidden">
         <PlatformProvider>{children}</PlatformProvider>
       </body>
     </html>

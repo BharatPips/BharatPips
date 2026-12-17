@@ -2,37 +2,41 @@
 
 :root,
 html[data-theme="light"] {
-  --bg-page: #f8fafc;
+  --bg-page: #ffffff;
   --bg-surface: #ffffff;
-  --bg-subtle: #f1f5f9;
-  --border-color: #cbd5e1;
-  --text-main: #0f172a;
-  --text-muted: #475569;
+  --bg-subtle: #f6f7f9;
+  --border-color: #e5e7eb;
+  --text-main: #44475b;
+  --text-strong: #1e2029;
+  --text-muted: #7c7e8c;
   --brand: #00b386;
   --brand-hover: #009973;
+  --loss: #eb5b3c;
 }
 
 html[data-theme="dark"] {
-  --bg-page: #000000;
-  --bg-surface: #0d0f12;
-  --bg-subtle: #16191f;
-  --border-color: #262b36;
-  --text-main: #f8fafc;
-  --text-muted: #94a3b8;
+  --bg-page: #0c0e12;
+  --bg-surface: #131720;
+  --bg-subtle: #191e2a;
+  --border-color: #252b3a;
+  --text-main: #e5e7eb;
+  --text-strong: #ffffff;
+  --text-muted: #9ca3af;
   --brand: #00c08b;
   --brand-hover: #00d49a;
+  --loss: #f06548;
 }
 
-html, body {
+html,
+body {
   background-color: var(--bg-page) !important;
   color: var(--text-main) !important;
-  font-family: var(--font-jakarta), system-ui, -apple-system, sans-serif;
-  overflow-x: hidden;
-  transition: background-color 160ms ease, color 160ms ease;
+  font-family: var(--font-inter), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
 }
 
-code, pre, .font-mono {
-  font-family: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
+.font-mono,
+[class*="font-mono"] {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
   font-variant-numeric: tabular-nums;
 }
 
@@ -43,7 +47,7 @@ h1, h2, h3, h4, h5, h6, label, span, p {
 input, textarea, select, [contenteditable="true"] {
   caret-color: var(--brand);
   background-color: var(--bg-subtle) !important;
-  color: var(--text-main) !important;
+  color: var(--text-strong) !important;
   border-color: var(--border-color) !important;
 }
 
@@ -54,23 +58,6 @@ button:not(:disabled),
 
 button:not(:disabled):active,
 [role="button"]:not([aria-disabled="true"]):active {
-  transform: scale(0.97);
-  transition: transform 90ms ease-out;
-}
-
-.groww-card {
-  background-color: var(--bg-surface) !important;
-  border: 1px solid var(--border-color) !important;
-  border-radius: 14px;
-}
-
-.groww-btn-primary {
-  background-color: var(--brand) !important;
-  color: #ffffff !important;
-  font-weight: 600;
-  border-radius: 12px;
-}
-
-.groww-btn-primary:hover {
-  background-color: var(--brand-hover) !important;
+  transform: scale(0.98);
+  transition: transform 80ms ease-out;
 }

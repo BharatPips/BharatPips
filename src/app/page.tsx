@@ -462,7 +462,7 @@ export default function BharatPipsApp() {
                     type="button"
                     disabled={submittingAuth}
                     onClick={handleSendRegisterOtp}
-                    className="px-3 py-2 rounded-xl bg-slate-800 border border-slate-600 text-[#00b386] font-semibold hover:bg-slate-700 shrink-0"
+                    className="px-3 py-2 rounded-xl bg-[var(--bg-surface)] border border-slate-600 text-[#00b386] font-semibold hover:bg-slate-700 shrink-0"
                   >
                     {otpSentFor === "register" ? "Resend OTP" : "Send OTP"}
                   </button>
@@ -520,7 +520,7 @@ export default function BharatPipsApp() {
                     type="button"
                     disabled={submittingAuth}
                     onClick={handleSendForgotOtp}
-                    className="px-3 py-2 rounded-xl bg-slate-800 border border-slate-600 text-[#00b386] font-semibold hover:bg-slate-700 shrink-0"
+                    className="px-3 py-2 rounded-xl bg-[var(--bg-surface)] border border-slate-600 text-[#00b386] font-semibold hover:bg-slate-700 shrink-0"
                   >
                     {otpSentFor === "forgot" ? "Resend OTP" : "Send OTP"}
                   </button>
@@ -743,6 +743,14 @@ export default function BharatPipsApp() {
           </button>
 
           <button
+            type="button"
+            onClick={() => setUiTheme((prev) => (prev === "light" ? "dark" : "light"))}
+            className="px-3 py-1.5 rounded-full text-xs font-medium border border-[var(--border-color)] bg-[var(--bg-subtle)] text-[var(--text-strong)]"
+          >
+            {uiTheme === "light" ? "Dark" : "Light"}
+          </button>
+
+          <button
             onClick={signOutUser}
             className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-color)] text-[var(--text-main)] hover:text-[var(--text-main)] text-xs"
           >
@@ -792,7 +800,7 @@ export default function BharatPipsApp() {
               <button
                 type="button"
                 onClick={() => setConfirmEndRoomId(null)}
-                className="flex-1 py-2.5 rounded-xl bg-slate-800 text-[var(--text-main)] font-medium"
+                className="flex-1 py-2.5 rounded-xl bg-[var(--bg-surface)] text-[var(--text-main)] font-medium"
               >
                 Cancel
               </button>
@@ -907,7 +915,7 @@ export default function BharatPipsApp() {
               </button>
               <button
                 onClick={dismissLossPopup}
-                className="flex-1 py-2.5 px-3 rounded-xl bg-slate-800 text-[var(--text-main)] font-medium text-xs hover:bg-slate-700 transition"
+                className="flex-1 py-2.5 px-3 rounded-xl bg-[var(--bg-surface)] text-[var(--text-main)] font-medium text-xs hover:bg-slate-700 transition"
               >
                 Close
               </button>
@@ -933,6 +941,14 @@ export default function BharatPipsApp() {
             </button>
           ))}
           
+
+          <button
+            type="button"
+            onClick={() => setUiTheme((prev) => (prev === "light" ? "dark" : "light"))}
+            className="px-3 py-1.5 rounded-full text-xs font-medium border border-[var(--border-color)] bg-[var(--bg-subtle)] text-[var(--text-strong)]"
+          >
+            {uiTheme === "light" ? "Dark" : "Light"}
+          </button>
 
           <button
             onClick={signOutUser}
@@ -1037,7 +1053,7 @@ export default function BharatPipsApp() {
                     </span>
                     <span className="font-mono num-tabular text-[#00b386] font-semibold tabular-nums">{clampedGoalPct}%</span>
                   </div>
-                  <div className="h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
+                  <div className="h-1.5 w-full rounded-full bg-[var(--bg-surface)] overflow-hidden">
                     <div
                       className="h-full rounded-full bg-[#00b386] transition-all duration-300"
                       style={{ width: `${clampedGoalPct}%` }}
@@ -1080,7 +1096,7 @@ export default function BharatPipsApp() {
                       className={`text-[11px] px-2 py-0.5 rounded-full border inline-flex items-center gap-1 ${
                         me.publicReports
                           ? "bg-[#00b386]/10 text-[#00b386] border-[#00b386]/30"
-                          : "bg-slate-800 text-[var(--text-muted)] border-[var(--border-color)]"
+                          : "bg-[var(--bg-surface)] text-[var(--text-muted)] border-[var(--border-color)]"
                       }`}
                     >
                       {me.publicReports ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
@@ -1265,7 +1281,7 @@ export default function BharatPipsApp() {
                     className={`px-3 py-1 rounded-lg font-semibold transition ${
                       profilePublicReportsInput
                         ? "groww-btn-primary"
-                        : "bg-slate-800 text-[var(--text-main)] border border-[var(--border-color)]"
+                        : "bg-[var(--bg-surface)] text-[var(--text-main)] border border-[var(--border-color)]"
                     }`}
                   >
                     {profilePublicReportsInput ? "Public" : "Private"}
@@ -1575,7 +1591,7 @@ export default function BharatPipsApp() {
                                   const res = await closeTradePosition(p.id, curPx, "Closed by Trader");
                                   notify(res.message);
                                 }}
-                                className="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-600 text-[var(--text-main)] hover:bg-slate-700"
+                                className="px-2.5 py-1 rounded-lg bg-[var(--bg-surface)] border border-slate-600 text-[var(--text-main)] hover:bg-slate-700"
                               >
                                 Close
                               </button>
@@ -1726,7 +1742,7 @@ export default function BharatPipsApp() {
                               }}
                               className={`w-full min-h-12 px-4 py-3 rounded-xl font-semibold text-sm ${
                                 waitlisted
-                                  ? "bg-slate-800 text-amber-400 border border-[var(--border-color)]"
+                                  ? "bg-[var(--bg-surface)] text-amber-400 border border-[var(--border-color)]"
                                   : "groww-btn-primary hover:bg-[#009973]"
                               }`}
                             >
@@ -1855,7 +1871,7 @@ export default function BharatPipsApp() {
                                   const res = await rejectFriendRequest(reqId);
                                   notify(res.message, res.ok ? "ok" : "err");
                                 }}
-                                className="px-2 py-1 rounded-md bg-slate-800 text-rose-300 border border-[var(--border-color)] text-[11px]"
+                                className="px-2 py-1 rounded-md bg-[var(--bg-surface)] text-rose-300 border border-[var(--border-color)] text-[11px]"
                               >
                                 Reject
                               </button>
@@ -2116,7 +2132,7 @@ export default function BharatPipsApp() {
                                       const res = await leaveBattleRoom(room.roomId);
                                       notify(res.message, res.ok ? "ok" : "err");
                                     }}
-                                    className="px-2.5 py-1.5 rounded-lg bg-slate-800 text-rose-300 border border-[var(--border-color)] font-semibold text-xs"
+                                    className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-surface)] text-rose-300 border border-[var(--border-color)] font-semibold text-xs"
                                   >
                                     Leave
                                   </button>
@@ -2156,7 +2172,7 @@ export default function BharatPipsApp() {
                                     }
                                     notify(res.message, res.ok ? "ok" : "err");
                                   }}
-                                  className="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-600 text-[#00b386] font-semibold"
+                                  className="px-3 py-1.5 rounded-xl bg-[var(--bg-surface)] border border-slate-600 text-[#00b386] font-semibold"
                                 >
                                   Invite
                                 </button>
@@ -2429,7 +2445,7 @@ export default function BharatPipsApp() {
                   <button
                     type="button"
                     onClick={() => setEditingKycDetails((prev) => !prev)}
-                    className="text-xs px-3 py-1 rounded-lg bg-slate-800 border border-slate-600 text-[#00b386] font-semibold hover:bg-slate-700"
+                    className="text-xs px-3 py-1 rounded-lg bg-[var(--bg-surface)] border border-slate-600 text-[#00b386] font-semibold hover:bg-slate-700"
                   >
                     {editingKycDetails ? "Cancel Edit" : "Edit"}
                   </button>
@@ -2761,7 +2777,7 @@ export default function BharatPipsApp() {
                             const r = await transitionCompetitionStatus(c.id, st);
                             notify(r.message);
                           }}
-                          className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[var(--text-main)]"
+                          className="px-2.5 py-1 rounded-lg bg-[var(--bg-surface)] hover:bg-slate-700 text-[var(--text-main)]"
                         >
                           {st}
                         </button>
@@ -2904,6 +2920,7 @@ export default function BharatPipsApp() {
     </div>
   );
 }
+
 
 
 
