@@ -2245,8 +2245,6 @@ export default function BharatPipsApp() {
                       {editingKycDetails ? "Cancel Edit" : "Edit"}
                     </button>
                   )}
-                  {me.kyc.locked && (
-                  )}
                 </div>
               </div>
 
@@ -2718,5 +2716,6 @@ export default function BharatPipsApp() {
     </div>
   );
 }
+
 
 
