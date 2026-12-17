@@ -650,7 +650,8 @@ export default function BharatPipsApp() {
     setPreviewSide(side);
     const parsedSl = slInput.trim() ? Number(slInput) : null;
     const parsedTp = tpInput.trim() ? Number(tpInput) : null;
-    const res = await placeMarketTrade({\r\n      symbol: selectedSymbol,
+    const res = await placeMarketTrade({
+      symbol: selectedSymbol,
       side,
       lots: orderLots,
       marketPrice: liveMarketPrice,
@@ -2834,6 +2835,7 @@ export default function BharatPipsApp() {
     </div>
   );
 }
+
 
 
 
