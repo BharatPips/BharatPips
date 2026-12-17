@@ -592,7 +592,7 @@ export default function BharatPipsApp() {
     return sum + calcPositionPnl(p.side, p.lots, p.entryPrice, px, spec.contractSize, p.swapCost);
   }, 0);
 
-  const computedEquity = activeAcc ? Number((activeAcc.balance + liveFloatingPnl).toFixed(2)) : 0;
+  const spreadRate = Number((activeSymbolSpec as { spreadPct?: number; spread?: number }).spreadPct ?? (activeSymbolSpec as { spread?: number }).spread ?? 0.0004); const swapLongRate = Number((activeSymbolSpec as { swapLong?: number }).swapLong ?? -0.45); const swapShortRate = Number((activeSymbolSpec as { swapShort?: number }).swapShort ?? -0.15); const askPrice = liveMarketPrice * (1 + (Number.isFinite(spreadRate) ? spreadRate : 0.0004)); const bidPrice = liveMarketPrice; const previewSwapVal = ((previewSide === "BUY" ? swapLongRate : swapShortRate) * (Number(orderLots) || 0)); const computedEquity = activeAcc ? Number((activeAcc.balance + liveFloatingPnl).toFixed(2)) : 0;
 
   const inspectedTrader = inspectedUserId ? state.users[inspectedUserId] : null;
   const searchTrimmed = playerSearchQuery.trim().toLowerCase();
@@ -1462,7 +1462,7 @@ export default function BharatPipsApp() {
                     >
                       <div>BUY (Ask)</div>
                       <div className="font-mono text-[10px]">
-                        {(liveMarketPrice * (1 + activeSymbolSpec.spreadPct)).toFixed(2)}
+                        {askPrice.toFixed(2)}
                       </div>
                     </button>
                     <button
@@ -1491,24 +1491,7 @@ export default function BharatPipsApp() {
                   <span>
                     Swap ({orderLots || 0} lot):{" "}
                     <strong className="text-slate-200">
-                      {((previewSide === "BUY" ? activeSymbolSpec.swapLong : activeSymbolSpec.swapShort) *
-                        (orderLots || 0)).toFixed(2)}
-                    </strong>
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between text-[11px] font-mono text-slate-400 pt-1">
-                  <span>
-                    Required Capital ({orderLots || 0} lot):{" "}
-                    <strong className="text-amber-300">
-                      {calcRequiredCapitalForLots(orderLots, liveMarketPrice).toFixed(2)}
-                    </strong>
-                  </span>
-                  <span>
-                    Swap ({orderLots || 0} lot):{" "}
-                    <strong className="text-slate-200">
-                      {((previewSide === "BUY" ? activeSymbolSpec.swapLong : activeSymbolSpec.swapShort) *
-                        (orderLots || 0)).toFixed(2)}
+                      {(Number.isFinite(previewSwapVal) ? previewSwapVal : 0).toFixed(2)}
                     </strong>
                   </span>
                 </div>
@@ -2853,5 +2836,6 @@ export default function BharatPipsApp() {
     </div>
   );
 }
+
 
 
