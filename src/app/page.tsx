@@ -34,7 +34,7 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { usePlatform, CompetitionStatus } from "@/modules/auth/platformStore";
+import { usePlatform, CompetitionStatus, calcRequiredCapitalForLots } from "@/modules/auth/platformStore";
 import { TRADER_AVATARS, TraderAvatarBadge, getTraderAvatar } from "@/data/traderAvatars";
 import {
   MARKET_SYMBOLS,
@@ -651,6 +651,7 @@ export default function BharatPipsApp() {
     const parsedSl = slInput.trim() ? Number(slInput) : null;
     const parsedTp = tpInput.trim() ? Number(tpInput) : null;
     const res = await placeMarketTrade({
+      accountId: activeAcc?.id,
       symbol: selectedSymbol,
       side,
       lots: orderLots,
@@ -1451,21 +1452,65 @@ export default function BharatPipsApp() {
                   <div className="flex items-end gap-2">
                     <button
                       type="button"
-                      disabled={!activeAcc || activeAcc.status === "Breached"}
+                      disabled={
+                        !activeAcc ||
+                        activeAcc.status === "Breached" ||
+                        calcRequiredCapitalForLots(orderLots, liveMarketPrice) > (activeAcc?.balance || 0)
+                      }
                       onClick={() => handlePlaceOrder("BUY")}
-                      className="flex-1 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs hover:bg-emerald-400 disabled:opacity-50"
+                      className="flex-1 py-2 px-2 rounded-xl bg-emerald-500 text-slate-950 font-bold text-[11px] hover:bg-emerald-400 disabled:opacity-50 leading-tight"
                     >
-                      BUY
+                      <div>BUY (Ask)</div>
+                      <div className="font-mono text-[10px]">
+                        {(liveMarketPrice * (1 + activeSymbolSpec.spreadPct)).toFixed(2)}
+                      </div>
                     </button>
                     <button
                       type="button"
-                      disabled={!activeAcc || activeAcc.status === "Breached"}
+                      disabled={
+                        !activeAcc ||
+                        activeAcc.status === "Breached" ||
+                        calcRequiredCapitalForLots(orderLots, liveMarketPrice) > (activeAcc?.balance || 0)
+                      }
                       onClick={() => handlePlaceOrder("SELL")}
-                      className="flex-1 py-2 rounded-xl bg-rose-500 text-white font-bold text-xs hover:bg-rose-400 disabled:opacity-50"
+                      className="flex-1 py-2 px-2 rounded-xl bg-rose-500 text-white font-bold text-[11px] hover:bg-rose-400 disabled:opacity-50 leading-tight"
                     >
-                      SELL
+                      <div>SELL (Bid)</div>
+                      <div className="font-mono text-[10px]">{liveMarketPrice.toFixed(2)}</div>
                     </button>
                   </div>
+                </div>
+
+                <div className="flex items-center justify-between text-[11px] font-mono text-slate-400 pt-1">
+                  <span>
+                    Required Capital ({orderLots || 0} lot):{" "}
+                    <strong className="text-amber-300">
+                      {calcRequiredCapitalForLots(orderLots, liveMarketPrice).toFixed(2)}
+                    </strong>
+                  </span>
+                  <span>
+                    Swap ({orderLots || 0} lot):{" "}
+                    <strong className="text-slate-200">
+                      {((previewSide === "BUY" ? activeSymbolSpec.swapLong : activeSymbolSpec.swapShort) *
+                        (orderLots || 0)).toFixed(2)}
+                    </strong>
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between text-[11px] font-mono text-slate-400 pt-1">
+                  <span>
+                    Required Capital ({orderLots || 0} lot):{" "}
+                    <strong className="text-amber-300">
+                      {calcRequiredCapitalForLots(orderLots, liveMarketPrice).toFixed(2)}
+                    </strong>
+                  </span>
+                  <span>
+                    Swap ({orderLots || 0} lot):{" "}
+                    <strong className="text-slate-200">
+                      {((previewSide === "BUY" ? activeSymbolSpec.swapLong : activeSymbolSpec.swapShort) *
+                        (orderLots || 0)).toFixed(2)}
+                    </strong>
+                  </span>
                 </div>
               </div>
 
@@ -2808,3 +2853,5 @@ export default function BharatPipsApp() {
     </div>
   );
 }
+
+
