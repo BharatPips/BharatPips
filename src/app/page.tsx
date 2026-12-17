@@ -77,6 +77,7 @@ export default function BharatPipsApp() {
     updateProfileDetails,
     toggleProfileLike,
     submitKyc,
+    updateKycEditableDetails,
     adminSetKycStatus,
     topupWallet,
     createCoupon,
@@ -234,6 +235,7 @@ export default function BharatPipsApp() {
   const [compTotalDd, setCompTotalDd] = useState(10);
 
   const [kycLookupId, setKycLookupId] = useState("BP001");
+  const [editingKycDetails, setEditingKycDetails] = useState(false);
 
   const notify = (text: string, tone: "ok" | "err" = "ok") => setBannerMsg({ text, tone });
 
@@ -606,6 +608,16 @@ export default function BharatPipsApp() {
 
   const handleKycSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (me.kyc.locked) {
+      const res = await updateKycEditableDetails({
+        fullName: kycForm.fullName,
+        cityState: kycForm.cityState,
+        instagramId: kycForm.instagramId,
+      });
+      if (res.ok) setEditingKycDetails(false);
+      notify(res.ok ? "KYC details updated." : res.error || "Update failed.", res.ok ? "ok" : "err");
+      return;
+    }
     const res = await submitKyc(kycForm);
     notify(res.ok ? "KYC verified & locked." : res.error || "Error", res.ok ? "ok" : "err");
   };
@@ -2224,54 +2236,65 @@ export default function BharatPipsApp() {
                 <h2 className="text-base font-bold text-white flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-emerald-400" /> KYC ({me.userId})
                 </h2>
-                {me.kyc.locked && (
-                  <span className="text-xs px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
-                    <Lock className="w-3.5 h-3.5" /> Locked
-                  </span>
-                )}
+                <div className="flex items-center gap-2">
+                  {me.kyc.locked && (
+                    <button
+                      type="button"
+                      onClick={() => setEditingKycDetails((prev) => !prev)}
+                      className="text-xs px-3 py-1 rounded-lg bg-slate-800 border border-slate-600 text-emerald-300 font-semibold hover:bg-slate-700"
+                    >
+                      {editingKycDetails ? "Cancel Edit" : "Edit"}
+                    </button>
+                  )}
+                  {me.kyc.locked && (
+                    <span className="text-xs px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
+                      <Lock className="w-3.5 h-3.5" /> PAN/Aadhaar/Email Locked
+                    </span>
+                  )}
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 <div>
                   <label className="text-slate-300 block mb-1">Full Name</label>
                   <input
-                    disabled={me.kyc.locked}
+                    disabled={me.kyc.locked && !editingKycDetails}
                     value={kycForm.fullName}
                     onChange={(e) => setKycForm({ ...kycForm, fullName: e.target.value })}
                     className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 disabled:opacity-60"
                   />
                 </div>
                 <div>
-                  <label className="text-slate-300 block mb-1">Aadhaar Number</label>
+                  <label className="text-slate-300 block mb-1">Aadhaar Number (Locked)</label>
                   <input
-                    disabled={me.kyc.locked}
+                    disabled={true}
                     value={kycForm.aadhaarNumber}
                     onChange={(e) => setKycForm({ ...kycForm, aadhaarNumber: e.target.value })}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 font-mono disabled:opacity-60"
+                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 font-mono opacity-60 cursor-not-allowed"
                   />
                 </div>
                 <div>
-                  <label className="text-slate-300 block mb-1">PAN Number</label>
+                  <label className="text-slate-300 block mb-1">PAN Number (Locked)</label>
                   <input
-                    disabled={me.kyc.locked}
+                    disabled={true}
                     value={kycForm.panNumber}
                     onChange={(e) => setKycForm({ ...kycForm, panNumber: e.target.value.toUpperCase() })}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 uppercase font-mono disabled:opacity-60"
+                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 uppercase font-mono opacity-60 cursor-not-allowed"
                   />
                 </div>
                 <div>
-                  <label className="text-slate-300 block mb-1">Email ID</label>
+                  <label className="text-slate-300 block mb-1">Email ID (Locked)</label>
                   <input
-                    disabled={me.kyc.locked}
+                    disabled={true}
                     value={kycForm.email}
                     onChange={(e) => setKycForm({ ...kycForm, email: e.target.value })}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 disabled:opacity-60"
+                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 opacity-60 cursor-not-allowed"
                   />
                 </div>
                 <div>
                   <label className="text-slate-300 block mb-1">City / State</label>
                   <input
-                    disabled={me.kyc.locked}
+                    disabled={me.kyc.locked && !editingKycDetails}
                     value={kycForm.cityState}
                     onChange={(e) => setKycForm({ ...kycForm, cityState: e.target.value })}
                     className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 disabled:opacity-60"
@@ -2280,7 +2303,7 @@ export default function BharatPipsApp() {
                 <div>
                   <label className="text-slate-300 block mb-1">Instagram ID</label>
                   <input
-                    disabled={me.kyc.locked}
+                    disabled={me.kyc.locked && !editingKycDetails}
                     value={kycForm.instagramId}
                     onChange={(e) => setKycForm({ ...kycForm, instagramId: e.target.value })}
                     className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 disabled:opacity-60"
@@ -2294,6 +2317,15 @@ export default function BharatPipsApp() {
                   className="px-5 py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-semibold text-xs hover:bg-emerald-400"
                 >
                   Verify & Lock KYC
+                </button>
+              )}
+
+              {me.kyc.locked && editingKycDetails && (
+                <button
+                  type="submit"
+                  className="px-5 py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-semibold text-xs hover:bg-emerald-400"
+                >
+                  Save Changes
                 </button>
               )}
             </form>
@@ -2690,3 +2722,4 @@ export default function BharatPipsApp() {
     </div>
   );
 }
+

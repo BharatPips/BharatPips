@@ -284,6 +284,11 @@ interface PlatformContextValue {
   updateProfileDetails: (payload: ProfileUpdatePayload) => Promise<{ ok: boolean; error?: string }>;
   toggleProfileLike: (targetUserId: string) => Promise<{ ok: boolean; message?: string }>;
   submitKyc: (payload: Omit<KycDetails, "status" | "locked" | "adminNote">) => Promise<{ ok: boolean; error?: string }>;
+  updateKycEditableDetails: (payload: {
+    fullName: string;
+    cityState: string;
+    instagramId?: string;
+  }) => Promise<{ ok: boolean; error?: string }>;
   adminSetKycStatus: (userId: string, status: KycDetails["status"], adminNote?: string) => Promise<void>;
   topupWallet: (inrAmount: number, couponCode?: string) => Promise<{ ok: boolean; error?: string; finalInr?: number; bpCredited?: number }>;
   createCoupon: (coupon: Omit<CouponRule, "usedCount">) => Promise<void>;
@@ -1045,11 +1050,25 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     if (existing.kyc.locked && existing.kyc.status === "Verified") {
       return { ok: false, error: "KYC already locked." };
     }
-    if (!payload.fullName.trim() || !payload.aadhaarNumber.trim() || !payload.panNumber.trim() || !payload.email.trim()) {
+    const panClean = payload.panNumber.trim().toUpperCase();
+    const aadhaarClean = payload.aadhaarNumber.replace(/\s+/g, "").trim();
+    if (!payload.fullName.trim() || !aadhaarClean || !panClean || !payload.email.trim()) {
       return { ok: false, error: "Full Name, Aadhaar, PAN aur Email zaroori hain." };
     }
+    if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(panClean)) {
+      return { ok: false, error: "Invalid PAN format (e.g. ABCDE1234F)." };
+    }
+    if (!/^[2-9][0-9]{11}$/.test(aadhaarClean)) {
+      return { ok: false, error: "Invalid Aadhaar format (12 digits, 2-9 se start)." };
+    }
 
-    const kycJson = { ...payload, status: "Verified", locked: true };
+    const kycJson = {
+      ...payload,
+      aadhaarNumber: aadhaarClean,
+      panNumber: panClean,
+      status: "Verified",
+      locked: true,
+    };
     const { error } = await sb
       .from("profiles")
       .update({ kyc_status: "Verified", kyc_locked: true, kyc_data: kycJson })
@@ -1057,6 +1076,30 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     if (error) return { ok: false, error: error.message };
 
     await logAuditToDb(`KYC Verified & Locked for ${uid}`);
+    await refreshAllFromSupabase(authUser?.email);
+    return { ok: true };
+  };
+
+  const updateKycEditableDetails: PlatformContextValue["updateKycEditableDetails"] = async (payload) => {
+    const sb = getSupabaseClient();
+    const uid = state.currentUserId;
+    const existing = state.users[uid];
+    if (!existing || !sb) return { ok: false, error: "Database ready nahi hai." };
+    if (!payload.fullName.trim()) return { ok: false, error: "Full Name zaroori hai." };
+
+    const nextKyc = {
+      ...existing.kyc,
+      fullName: payload.fullName.trim(),
+      cityState: payload.cityState.trim(),
+      instagramId: (payload.instagramId || "").trim(),
+    };
+
+    const { error } = await sb
+      .from("profiles")
+      .update({ kyc_data: nextKyc })
+      .eq("user_id", uid);
+    if (error) return { ok: false, error: error.message };
+
     await refreshAllFromSupabase(authUser?.email);
     return { ok: true };
   };
@@ -1859,6 +1902,7 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
         updateProfileDetails,
         toggleProfileLike,
         submitKyc,
+        updateKycEditableDetails,
         adminSetKycStatus,
         topupWallet,
         createCoupon,
@@ -1896,5 +1940,6 @@ export function usePlatform() {
   if (!ctx) throw new Error("usePlatform must be used inside PlatformProvider");
   return ctx;
 }
+
 
 
