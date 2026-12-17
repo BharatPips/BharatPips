@@ -1745,8 +1745,7 @@ export default function BharatPipsApp() {
               <div className="lg:col-span-2 space-y-4">
                 <div className="rounded-2xl bg-[#131822] border border-slate-800 p-4 space-y-3">
                   <div className="flex items-center justify-between flex-wrap gap-2">
-                    <h3 className="text-sm font-bold text-white">Create Battle Room (100 BP • Max 5 Slots)</h3>
-                    <span className="text-[11px] font-mono text-amber-300">No Refund • 1h–1w</span>
+                    <h3 className="text-sm font-bold text-white">Create Battle Room</h3>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
@@ -1757,7 +1756,7 @@ export default function BharatPipsApp() {
                       className="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2"
                     />
                     <div>
-                      <label className="text-[10px] text-slate-400 block mb-0.5">Duration (1h–168h)</label>
+                      <label className="text-[10px] text-slate-400 block mb-0.5">Duration (Hours)</label>
                       <input
                         type="number"
                         min={1}
@@ -2247,9 +2246,6 @@ export default function BharatPipsApp() {
                     </button>
                   )}
                   {me.kyc.locked && (
-                    <span className="text-xs px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
-                      <Lock className="w-3.5 h-3.5" /> PAN/Aadhaar/Email Locked
-                    </span>
                   )}
                 </div>
               </div>
@@ -2265,7 +2261,7 @@ export default function BharatPipsApp() {
                   />
                 </div>
                 <div>
-                  <label className="text-slate-300 block mb-1">Aadhaar Number (Locked)</label>
+                  <label className="text-slate-300 block mb-1">Aadhaar Number</label>
                   <input
                     disabled={true}
                     value={kycForm.aadhaarNumber}
@@ -2274,7 +2270,7 @@ export default function BharatPipsApp() {
                   />
                 </div>
                 <div>
-                  <label className="text-slate-300 block mb-1">PAN Number (Locked)</label>
+                  <label className="text-slate-300 block mb-1">PAN Number</label>
                   <input
                     disabled={true}
                     value={kycForm.panNumber}
@@ -2283,7 +2279,7 @@ export default function BharatPipsApp() {
                   />
                 </div>
                 <div>
-                  <label className="text-slate-300 block mb-1">Email ID (Locked)</label>
+                  <label className="text-slate-300 block mb-1">Email ID</label>
                   <input
                     disabled={true}
                     value={kycForm.email}
@@ -2722,4 +2718,5 @@ export default function BharatPipsApp() {
     </div>
   );
 }
+
 
