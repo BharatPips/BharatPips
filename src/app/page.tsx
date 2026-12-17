@@ -334,7 +334,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
 
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-[#0b0e14] text-slate-100 flex items-center justify-center text-sm">
+      <div className="min-h-screen bg-[#090c11] text-slate-100 flex items-center justify-center text-sm">
         Loading BharatPips...
       </div>
     );
@@ -342,16 +342,16 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
 
   if (!authUser || !me) {
     return (
-      <div className="min-h-screen bg-[#0b0e14] text-slate-100 flex flex-col items-center justify-center p-4">
-        <div className="max-w-md w-full rounded-2xl bg-[#121722] border border-slate-800 rounded-xl p-6 shadow-2xl space-y-5">
+      <div className="min-h-screen bg-[#090c11] text-slate-100 flex flex-col items-center justify-center p-4">
+        <div className="max-w-md w-full rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-6 shadow-2xl space-y-5">
           <div className="flex flex-col items-center text-center space-y-2">
-            <img src="/logo.png" alt="BharatPips" style={{ height: "38px", width: "auto", maxWidth: "150px", objectFit: "contain" }} className="rounded-lg bg-[#131926] px-2 py-1 border border-slate-800/80 shrink-0" />
+            <img src="/logo.png" alt="BharatPips" style={{ height: "38px", width: "auto", maxWidth: "150px", objectFit: "contain" }} className="rounded-lg bg-[#131926] px-2 py-1 border border-[#242d40]/80 shrink-0" />
             <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-[#00b386]/30">
               {supabaseConnected ? "Live" : "Offline"}
             </span>
           </div>
 
-          <div className="grid grid-cols-2 rounded-xl bg-[#182030] p-1 border border-slate-800 text-xs">
+          <div className="grid grid-cols-2 rounded-xl bg-[#171e2e] p-1 border border-[#242d40] text-xs">
             <button
               type="button"
               onClick={() => {
@@ -400,7 +400,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                   value={authEmail}
                   onChange={(e) => setAuthEmail(e.target.value)}
                   placeholder="you@example.com"
-                  className="w-full bg-[#182030] border border-slate-800 rounded-xl px-3 py-2.5 text-slate-100"
+                  className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2.5 text-slate-100"
                 />
               </div>
 
@@ -425,7 +425,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                   value={authPass}
                   onChange={(e) => setAuthPass(e.target.value)}
                   placeholder="Password"
-                  className="w-full bg-[#182030] border border-slate-800 rounded-xl px-3 py-2.5 text-slate-100"
+                  className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2.5 text-slate-100"
                 />
               </div>
 
@@ -450,13 +450,13 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                     value={authEmail}
                     onChange={(e) => setAuthEmail(e.target.value)}
                     placeholder="you@example.com"
-                    className="flex-1 bg-[#182030] border border-slate-800 rounded-xl px-3 py-2.5 text-slate-100"
+                    className="flex-1 bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2.5 text-slate-100"
                   />
                   <button
                     type="button"
                     disabled={submittingAuth}
                     onClick={handleSendRegisterOtp}
-                    className="px-3 py-2 rounded-xl bg-[#121722] border border-slate-600 text-emerald-400 font-semibold hover:bg-slate-700 shrink-0"
+                    className="px-3 py-2 rounded-xl bg-[#111622] border border-slate-600 text-emerald-400 font-semibold hover:bg-slate-700 shrink-0"
                   >
                     {otpSentFor === "register" ? "Resend OTP" : "Send OTP"}
                   </button>
@@ -470,7 +470,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                   value={otpInput}
                   onChange={(e) => setOtpInput(e.target.value)}
                   placeholder="6-digit OTP"
-                  className="w-full bg-[#182030] border border-slate-800 rounded-xl px-3 py-2.5 text-slate-100 font-mono num-tabular"
+                  className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2.5 text-slate-100 font-mono num-tabular"
                 />
               </div>
 
@@ -483,7 +483,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                   value={authPass}
                   onChange={(e) => setAuthPass(e.target.value)}
                   placeholder="Min 6 characters"
-                  className="w-full bg-[#182030] border border-slate-800 rounded-xl px-3 py-2.5 text-slate-100"
+                  className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2.5 text-slate-100"
                 />
               </div>
 
@@ -508,13 +508,13 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                     value={authEmail}
                     onChange={(e) => setAuthEmail(e.target.value)}
                     placeholder="you@example.com"
-                    className="flex-1 bg-[#182030] border border-slate-800 rounded-xl px-3 py-2.5 text-slate-100"
+                    className="flex-1 bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2.5 text-slate-100"
                   />
                   <button
                     type="button"
                     disabled={submittingAuth}
                     onClick={handleSendForgotOtp}
-                    className="px-3 py-2 rounded-xl bg-[#121722] border border-slate-600 text-emerald-400 font-semibold hover:bg-slate-700 shrink-0"
+                    className="px-3 py-2 rounded-xl bg-[#111622] border border-slate-600 text-emerald-400 font-semibold hover:bg-slate-700 shrink-0"
                   >
                     {otpSentFor === "forgot" ? "Resend OTP" : "Send OTP"}
                   </button>
@@ -528,7 +528,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                   value={otpInput}
                   onChange={(e) => setOtpInput(e.target.value)}
                   placeholder="6-digit OTP"
-                  className="w-full bg-[#182030] border border-slate-800 rounded-xl px-3 py-2.5 text-slate-100 font-mono num-tabular"
+                  className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2.5 text-slate-100 font-mono num-tabular"
                 />
               </div>
 
@@ -541,7 +541,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                   value={newPassInput}
                   onChange={(e) => setNewPassInput(e.target.value)}
                   placeholder="Min 6 characters"
-                  className="w-full bg-[#182030] border border-slate-800 rounded-xl px-3 py-2.5 text-slate-100"
+                  className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2.5 text-slate-100"
                 />
               </div>
 
@@ -559,7 +559,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                   setAuthScreen("login");
                   clearAuthMessages();
                 }}
-                className="w-full py-2 rounded-xl bg-[#182030] text-slate-100 hover:text-slate-100 border border-slate-800"
+                className="w-full py-2 rounded-xl bg-[#171e2e] text-slate-100 hover:text-slate-100 border border-[#242d40]"
               >
                 Back to Login
               </button>
@@ -698,10 +698,10 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
   );
 
   return (
-    <div className="min-h-screen bg-[#0b0e14] text-slate-100 flex flex-col">
-      <header className="sticky top-0 z-30 border-b border-slate-800/90 bg-[#0D1117]/95 backdrop-blur px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+    <div className="min-h-screen bg-[#090c11] text-slate-100 flex flex-col">
+      <header className="sticky top-0 z-30 border-b border-[#242d40]/90 bg-[#0D1117]/95 backdrop-blur px-4 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <img src="/logo.png" alt="BharatPips" style={{ height: "38px", width: "auto", maxWidth: "150px", objectFit: "contain" }} className="rounded-lg bg-[#131926] px-2 py-1 border border-slate-800/80 shrink-0" />
+          <img src="/logo.png" alt="BharatPips" style={{ height: "38px", width: "auto", maxWidth: "150px", objectFit: "contain" }} className="rounded-lg bg-[#131926] px-2 py-1 border border-[#242d40]/80 shrink-0" />
           <TraderAvatarBadge avatarId={me.avatarId} size="sm" />
           <div>
             <div className="flex items-center gap-2 flex-wrap">
@@ -731,14 +731,14 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
           <button
             type="button"
             onClick={() => setUiTheme((prev) => (prev === "dark" ? "light" : "dark"))}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#182030] border border-slate-800 text-slate-100 text-xs font-semibold"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#171e2e] border border-[#242d40] text-slate-100 text-xs font-semibold"
           >
             <span>{uiTheme === "dark" ? "Light" : "Dark"}</span>
           </button>
 
           <button
             onClick={signOutUser}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#182030] border border-slate-800 text-slate-100 hover:text-slate-100 text-xs"
+            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#171e2e] border border-[#242d40] text-slate-100 hover:text-slate-100 text-xs"
           >
             <LogOut className="w-3.5 h-3.5" />
             <span>Logout</span>
@@ -751,7 +751,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
           className={`mx-4 mt-3 px-4 py-2.5 rounded-xl border text-xs flex items-center justify-between ${
             bannerMsg.tone === "err"
               ? "bg-rose-950/60 border-rose-500/40 text-rose-200"
-              : "bg-[#182030] border-[#00b386]/40 text-emerald-200"
+              : "bg-[#171e2e] border-[#00b386]/40 text-emerald-200"
           }`}
         >
           <span>{bannerMsg.text}</span>
@@ -786,7 +786,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
               <button
                 type="button"
                 onClick={() => setConfirmEndRoomId(null)}
-                className="flex-1 py-2.5 rounded-xl bg-[#121722] text-slate-100 font-medium"
+                className="flex-1 py-2.5 rounded-xl bg-[#111622] text-slate-100 font-medium"
               >
                 Cancel
               </button>
@@ -797,7 +797,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
 
       {inspectedTrader && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="max-w-md w-full rounded-2xl bg-[#131824] border border-slate-800 p-5 shadow-2xl space-y-4">
+          <div className="max-w-md w-full rounded-2xl bg-[#131824] border border-[#242d40] p-5 shadow-2xl space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
                 <TraderAvatarBadge avatarId={inspectedTrader.avatarId} size="lg" />
@@ -805,7 +805,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                   <h3 className="text-base font-bold text-slate-100">{inspectedTrader.nickname}</h3>
                   <div className="flex items-center gap-2 mt-0.5">
                     <span className="text-xs font-mono num-tabular text-emerald-400">#{inspectedTrader.userId}</span>
-                    <span className="text-[11px] px-2 py-0.5 rounded bg-[#182030] border border-slate-800 text-emerald-400">
+                    <span className="text-[11px] px-2 py-0.5 rounded bg-[#171e2e] border border-[#242d40] text-emerald-400">
                       {inspectedTrader.tradingStyle}
                     </span>
                   </div>
@@ -814,24 +814,24 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
               <button
                 type="button"
                 onClick={() => setInspectedUserId(null)}
-                className="p-1.5 rounded-lg bg-[#182030] border border-slate-800 text-slate-400 hover:text-slate-100"
+                className="p-1.5 rounded-lg bg-[#171e2e] border border-[#242d40] text-slate-400 hover:text-slate-100"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <div className="grid grid-cols-3 gap-2 text-xs">
-              <div className="p-3 rounded-xl bg-[#182030]/90 border border-slate-800">
+              <div className="p-3 rounded-xl bg-[#171e2e]/90 border border-[#242d40]">
                 <div className="text-[10px] text-slate-400">Record</div>
                 <div className="font-mono num-tabular font-bold text-slate-100 mt-0.5">
                   {inspectedTrader.wins}W / {inspectedTrader.losses}L
                 </div>
               </div>
-              <div className="p-3 rounded-xl bg-[#182030]/90 border border-slate-800">
+              <div className="p-3 rounded-xl bg-[#171e2e]/90 border border-[#242d40]">
                 <div className="text-[10px] text-slate-400">Streak</div>
                 <div className="font-mono num-tabular font-bold text-emerald-400 mt-0.5">{inspectedTrader.streak}</div>
               </div>
-              <div className="p-3 rounded-xl bg-[#182030]/90 border border-slate-800">
+              <div className="p-3 rounded-xl bg-[#171e2e]/90 border border-[#242d40]">
                 <div className="text-[10px] text-slate-400">Likes</div>
                 <div className="font-mono num-tabular font-bold text-rose-400 mt-0.5">{inspectedTrader.likes}</div>
               </div>
@@ -849,7 +849,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                 className={`flex-1 py-2.5 px-3 rounded-xl font-semibold text-xs inline-flex items-center justify-center gap-1.5 border ${
                   inspectedTrader.likedByMe
                     ? "bg-rose-500/20 text-rose-300 border-rose-500/40"
-                    : "bg-[#182030] text-slate-100 border-slate-800 hover:border-rose-500/40"
+                    : "bg-[#171e2e] text-slate-100 border-[#242d40] hover:border-rose-500/40"
                 }`}
               >
                 <Heart className={`w-3.5 h-3.5 ${inspectedTrader.likedByMe ? "fill-rose-400 text-rose-400" : ""}`} />
@@ -901,7 +901,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
               </button>
               <button
                 onClick={dismissLossPopup}
-                className="flex-1 py-2.5 px-3 rounded-xl bg-[#121722] text-slate-100 font-medium text-xs hover:bg-slate-700 transition"
+                className="flex-1 py-2.5 px-3 rounded-xl bg-[#111622] text-slate-100 font-medium text-xs hover:bg-slate-700 transition"
               >
                 Close
               </button>
@@ -911,7 +911,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
       )}
 
       <div className="flex-1 flex flex-col md:flex-row">
-        <aside className="hidden md:flex md:w-56 shrink-0 flex-col border-r border-slate-800/80 bg-[#0B0F15] p-3 gap-1">
+        <aside className="hidden md:flex md:w-56 shrink-0 flex-col border-r border-[#242d40]/80 bg-[#0B0F15] p-3 gap-1">
           {settingsMenuItems.map((item) => (
             <button
               key={item.id}
@@ -919,7 +919,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
               className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium text-left transition ${
                 tab === item.id
                   ? "bg-emerald-500/15 text-emerald-400 border border-[#00b386]/30"
-                  : "text-slate-400 hover:bg-[#182030] hover:text-slate-100"
+                  : "text-slate-400 hover:bg-[#171e2e] hover:text-slate-100"
               }`}
             >
               {item.icon}
@@ -939,7 +939,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
 
         <main className="flex-1 p-4 pb-24 md:pb-6 max-w-5xl w-full mx-auto space-y-4">
           {tab === "settings" && (
-            <div className="rounded-2xl bg-[#121722] border border-slate-800 rounded-xl p-5 space-y-4">
+            <div className="rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <h1 className="text-base font-bold text-slate-100 flex items-center gap-2">
                   <Settings className="w-4 h-4 text-emerald-400" /> Settings
@@ -953,7 +953,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                     key={item.id}
                     type="button"
                     onClick={() => setTab(item.id)}
-                    className="flex items-center gap-2.5 p-3 rounded-xl bg-[#182030]/90 border border-slate-800 hover:border-[#00b386]/40 text-xs font-medium text-slate-100 text-left transition"
+                    className="flex items-center gap-2.5 p-3 rounded-xl bg-[#171e2e]/90 border border-[#242d40] hover:border-[#00b386]/40 text-xs font-medium text-slate-100 text-left transition"
                   >
                     <span className="text-emerald-400">{item.icon}</span>
                     <span>{item.label}</span>
@@ -974,7 +974,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
 
           {(tab === "profile" || tab === "overview") && (
             <div className="space-y-4">
-              <div className="rounded-2xl bg-[#121722] border border-slate-800 rounded-xl p-5 space-y-4">
+              <div className="rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-5 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                   <div className="flex items-center gap-4">
                     <TraderAvatarBadge avatarId={me.avatarId} size="lg" />
@@ -984,7 +984,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                         <button
                           type="button"
                           onClick={handleCopyAccountId}
-                          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#182030] text-emerald-400 border border-slate-800 font-mono num-tabular text-xs font-semibold hover:bg-slate-200/25 transition"
+                          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#171e2e] text-emerald-400 border border-[#242d40] font-mono num-tabular text-xs font-semibold hover:bg-slate-200/25 transition"
                         >
                           <span>#{me.userId}</span>
                           {copiedId ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
@@ -1008,7 +1008,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                       className={`py-2 px-3.5 rounded-xl font-semibold text-xs inline-flex items-center gap-1.5 border transition ${
                         me.likedByMe
                           ? "bg-rose-500/20 text-rose-300 border-rose-500/40"
-                          : "bg-[#182030] text-slate-100 border-slate-800 hover:border-rose-500/40"
+                          : "bg-[#171e2e] text-slate-100 border-[#242d40] hover:border-rose-500/40"
                       }`}
                     >
                       <Heart className={`w-3.5 h-3.5 ${me.likedByMe ? "fill-rose-400 text-rose-400" : ""}`} />
@@ -1023,7 +1023,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                   </div>
                 </div>
 
-                <div className="p-3 rounded-xl bg-[#182030] border border-slate-800/80 space-y-1.5">
+                <div className="p-3 rounded-xl bg-[#171e2e] border border-[#242d40]/80 space-y-1.5">
                   <div className="flex items-center justify-between text-xs gap-2">
                     <span className="inline-flex items-center gap-1.5 text-slate-100">
                       <Target className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
@@ -1031,7 +1031,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                     </span>
                     <span className="font-mono num-tabular text-emerald-400 font-semibold tabular-nums">{clampedGoalPct}%</span>
                   </div>
-                  <div className="h-1.5 w-full rounded-full bg-[#121722] overflow-hidden">
+                  <div className="h-1.5 w-full rounded-full bg-[#111622] overflow-hidden">
                     <div
                       className="h-full rounded-full bg-emerald-500 transition-all duration-300"
                       style={{ width: `${clampedGoalPct}%` }}
@@ -1041,31 +1041,31 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="p-4 rounded-2xl bg-[#121722] border border-slate-800 rounded-xl">
+                <div className="p-4 rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl">
                   <div className="text-[11px] text-slate-400">BP Balance</div>
                   <div className="text-lg font-mono num-tabular font-bold text-amber-300 tabular-nums mt-0.5">
                     {me.bpBalance.toLocaleString()} BP
                   </div>
                 </div>
-                <div className="p-4 rounded-2xl bg-[#121722] border border-slate-800 rounded-xl">
+                <div className="p-4 rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl">
                   <div className="text-[11px] text-slate-400">Win Rate</div>
                   <div className="text-lg font-mono num-tabular font-bold text-slate-100 tabular-nums mt-0.5">
                     {winRatePct}% <span className="text-xs text-slate-400 font-normal">({me.wins}W/{me.losses}L)</span>
                   </div>
                 </div>
-                <div className="p-4 rounded-2xl bg-[#121722] border border-slate-800 rounded-xl">
+                <div className="p-4 rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl">
                   <div className="text-[11px] text-slate-400">Streak & Events</div>
                   <div className="text-lg font-mono num-tabular font-bold text-emerald-400 tabular-nums mt-0.5">
                     {me.streak} <span className="text-xs text-slate-400 font-normal">• {activeCompsCount + activeBattlesCount}</span>
                   </div>
                 </div>
-                <div className="p-4 rounded-2xl bg-[#121722] border border-slate-800 rounded-xl">
+                <div className="p-4 rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl">
                   <div className="text-[11px] text-slate-400">Likes</div>
                   <div className="text-lg font-mono num-tabular font-bold text-rose-400 tabular-nums mt-0.5">{me.likes}</div>
                 </div>
               </div>
 
-              <div className="rounded-2xl bg-[#121722] border border-slate-800 rounded-xl p-4 space-y-3">
+              <div className="rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <BarChart3 className="w-4 h-4 text-emerald-400" />
@@ -1074,7 +1074,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                       className={`text-[11px] px-2 py-0.5 rounded-full border inline-flex items-center gap-1 ${
                         me.publicReports
                           ? "bg-emerald-500/10 text-emerald-400 border-[#00b386]/30"
-                          : "bg-[#121722] text-slate-400 border-slate-800"
+                          : "bg-[#111622] text-slate-400 border-[#242d40]"
                       }`}
                     >
                       {me.publicReports ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
@@ -1082,7 +1082,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                     </span>
                   </div>
 
-                  <div className="flex rounded-lg bg-[#182030] p-0.5 border border-slate-800 text-xs">
+                  <div className="flex rounded-lg bg-[#171e2e] p-0.5 border border-[#242d40] text-xs">
                     <button
                       type="button"
                       onClick={() => setReportTab("weekly")}
@@ -1106,32 +1106,32 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
 
                 {reportTab === "weekly" ? (
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-                    <div className="p-3 rounded-xl bg-[#182030]/80 border border-slate-800">
+                    <div className="p-3 rounded-xl bg-[#171e2e]/80 border border-[#242d40]">
                       <div className="text-slate-400 flex items-center gap-1">
                         <Calendar className="w-3.5 h-3.5 text-emerald-400" /> Weekly Record
                       </div>
                       <div className="font-mono num-tabular font-bold text-slate-100 mt-1">{me.wins}W / {me.losses}L</div>
                     </div>
-                    <div className="p-3 rounded-xl bg-[#182030]/80 border border-slate-800">
+                    <div className="p-3 rounded-xl bg-[#171e2e]/80 border border-[#242d40]">
                       <div className="text-slate-400">Drawdown Alert</div>
                       <div className="font-mono num-tabular font-bold text-amber-300 mt-1">{me.drawdownAlertPct}%</div>
                     </div>
-                    <div className="p-3 rounded-xl bg-[#182030]/80 border border-slate-800">
+                    <div className="p-3 rounded-xl bg-[#171e2e]/80 border border-[#242d40]">
                       <div className="text-slate-400">Style</div>
                       <div className="font-bold text-emerald-400 mt-1">{me.tradingStyle}</div>
                     </div>
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-                    <div className="p-3 rounded-xl bg-[#182030]/80 border border-slate-800">
+                    <div className="p-3 rounded-xl bg-[#171e2e]/80 border border-[#242d40]">
                       <div className="text-slate-400">Monthly Win Rate</div>
                       <div className="font-mono num-tabular font-bold text-slate-100 mt-1">{winRatePct}%</div>
                     </div>
-                    <div className="p-3 rounded-xl bg-[#182030]/80 border border-slate-800">
+                    <div className="p-3 rounded-xl bg-[#171e2e]/80 border border-[#242d40]">
                       <div className="text-slate-400">Best Streak</div>
                       <div className="font-mono num-tabular font-bold text-emerald-400 mt-1">{Math.max(me.streak, me.bestStreak)}</div>
                     </div>
-                    <div className="p-3 rounded-xl bg-[#182030]/80 border border-slate-800">
+                    <div className="p-3 rounded-xl bg-[#171e2e]/80 border border-[#242d40]">
                       <div className="text-slate-400">Active Events</div>
                       <div className="font-mono num-tabular font-bold text-emerald-400 mt-1">{activeCompsCount + activeBattlesCount}</div>
                     </div>
@@ -1139,7 +1139,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                 )}
               </div>
 
-              <form onSubmit={handleProfileSave} className="rounded-2xl bg-[#121722] border border-slate-800 rounded-xl p-5 space-y-4">
+              <form onSubmit={handleProfileSave} className="rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-5 space-y-4">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <h2 className="text-sm font-bold text-slate-100 flex items-center gap-1.5">
                     <Sparkles className="w-4 h-4 text-emerald-400" /> Profile Settings (#{me.userId})
@@ -1153,7 +1153,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                   </button>
                 </div>
 
-                <div className="rounded-xl bg-[#182030] border border-slate-800 p-3 space-y-2.5">
+                <div className="rounded-xl bg-[#171e2e] border border-[#242d40] p-3 space-y-2.5">
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <div className="flex items-center gap-2.5">
                       <TraderAvatarBadge avatarId={profileAvatarInput} size="sm" />
@@ -1162,7 +1162,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                     <button
                       type="button"
                       onClick={() => setAvatarPickerOpen(!avatarPickerOpen)}
-                      className="px-2.5 py-1 rounded-lg bg-[#182030] border border-slate-800 text-slate-100 hover:text-slate-100 text-xs"
+                      className="px-2.5 py-1 rounded-lg bg-[#171e2e] border border-[#242d40] text-slate-100 hover:text-slate-100 text-xs"
                     >
                       {avatarPickerOpen ? "Hide" : "Emblems"}
                     </button>
@@ -1180,7 +1180,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                             className={`flex flex-col items-center p-1.5 rounded-lg border transition ${
                               active
                                 ? "bg-emerald-500/20 border-[#E5C667] text-slate-100"
-                                : "bg-[#182030]/70 border-slate-800/90 text-slate-400 hover:border-slate-600"
+                                : "bg-[#171e2e]/70 border-[#242d40]/90 text-slate-400 hover:border-slate-600"
                             }`}
                           >
                             {av.renderArt("w-9 h-9")}
@@ -1200,7 +1200,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                     <input
                       value={profileNickInput}
                       onChange={(e) => setProfileNickInput(e.target.value)}
-                      className="w-full bg-[#182030] border border-slate-800 rounded-xl px-3 py-2 text-slate-100"
+                      className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 text-slate-100"
                     />
                   </div>
                   <div>
@@ -1208,7 +1208,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                     <select
                       value={profileStyleInput}
                       onChange={(e) => setProfileStyleInput(e.target.value)}
-                      className="w-full bg-[#182030] border border-slate-800 rounded-xl px-3 py-2 text-slate-100"
+                      className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 text-slate-100"
                     >
                       <option value="Intraday">Intraday</option>
                       <option value="Scalper">Scalper</option>
@@ -1226,7 +1226,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                       step="0.5"
                       value={profileDdAlertInput}
                       onChange={(e) => setProfileDdAlertInput(Number(e.target.value))}
-                      className="w-full bg-[#182030] border border-slate-800 rounded-xl px-3 py-2 text-slate-100 font-mono num-tabular"
+                      className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 text-slate-100 font-mono num-tabular"
                     />
                   </div>
                   <div className="sm:col-span-2">
@@ -1235,7 +1235,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                       value={profileGoalInput}
                       onChange={(e) => setProfileGoalInput(e.target.value)}
                       placeholder="Trading Goal"
-                      className="w-full bg-[#182030] border border-slate-800 rounded-xl px-3 py-2 text-slate-100"
+                      className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 text-slate-100"
                     />
                   </div>
                   <div>
@@ -1246,12 +1246,12 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                       max={100}
                       value={profileGoalPctInput}
                       onChange={(e) => setProfileGoalPctInput(Number(e.target.value))}
-                      className="w-full bg-[#182030] border border-slate-800 rounded-xl px-3 py-2 text-slate-100 font-mono num-tabular"
+                      className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 text-slate-100 font-mono num-tabular"
                     />
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between p-3 rounded-xl bg-[#182030]/70 border border-slate-800 text-xs">
+                <div className="flex items-center justify-between p-3 rounded-xl bg-[#171e2e]/70 border border-[#242d40] text-xs">
                   <span className="text-slate-100">Public Report Visibility</span>
                   <button
                     type="button"
@@ -1259,7 +1259,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                     className={`px-3 py-1 rounded-lg font-semibold transition ${
                       profilePublicReportsInput
                         ? "bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold rounded-xl"
-                        : "bg-[#121722] text-slate-100 border border-slate-800"
+                        : "bg-[#111622] text-slate-100 border border-[#242d40]"
                     }`}
                   >
                     {profilePublicReportsInput ? "Public" : "Private"}
@@ -1271,9 +1271,9 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
 
           {tab === "trade" && (
             <div className="space-y-4">
-              <div className="rounded-2xl bg-[#121722] border border-slate-800 rounded-xl p-4 space-y-3">
+              <div className="rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex rounded-xl bg-[#182030] p-1 border border-slate-800 text-xs">
+                  <div className="flex rounded-xl bg-[#171e2e] p-1 border border-[#242d40] text-xs">
                     <button
                       type="button"
                       onClick={() => {
@@ -1336,7 +1336,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                       <select
                         value={activeAcc?.id || ""}
                         onChange={(e) => selectTradingAccount(e.target.value)}
-                        className="bg-[#182030] border border-slate-800 rounded-lg px-2.5 py-1 text-xs font-mono num-tabular text-slate-100"
+                        className="bg-[#171e2e] border border-[#242d40] rounded-lg px-2.5 py-1 text-xs font-mono num-tabular text-slate-100"
                       >
                         {arenaAccounts.map((a) => (
                           <option key={a.id} value={a.id}>
@@ -1368,7 +1368,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                 )}
               </div>
 
-              <div className="rounded-2xl bg-[#121722] border border-slate-800 rounded-xl p-4 space-y-3">
+              <div className="rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     {MARKET_SYMBOLS.map((m) => (
@@ -1379,7 +1379,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                         className={`px-2.5 py-1 rounded-lg text-xs font-mono num-tabular transition ${
                           selectedSymbol === m.symbol
                             ? "bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold rounded-xl font-semibold"
-                            : "bg-[#182030] text-slate-100 border border-slate-800"
+                            : "bg-[#171e2e] text-slate-100 border border-[#242d40]"
                         }`}
                       >
                         {m.label}
@@ -1396,7 +1396,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                         className={`px-2 py-1 rounded-md text-xs font-mono num-tabular transition ${
                           timeframe === tf
                             ? "bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold rounded-xl font-semibold"
-                            : "bg-[#182030] text-slate-400 hover:text-slate-100"
+                            : "bg-[#171e2e] text-slate-400 hover:text-slate-100"
                         }`}
                       >
                         {tf}
@@ -1439,7 +1439,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                       step={0.01}
                       value={orderLots}
                       onChange={(e) => setOrderLots(Number(e.target.value))}
-                      className="w-full bg-[#182030] border border-slate-800 rounded-xl px-3 py-2 font-mono num-tabular text-slate-100"
+                      className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 font-mono num-tabular text-slate-100"
                     />
                   </div>
                   <div>
@@ -1450,7 +1450,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                       value={slInput}
                       onChange={(e) => setSlInput(e.target.value)}
                       placeholder="Optional"
-                      className="w-full bg-[#182030] border border-slate-800 rounded-xl px-3 py-2 font-mono num-tabular text-slate-100"
+                      className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 font-mono num-tabular text-slate-100"
                     />
                   </div>
                   <div>
@@ -1461,7 +1461,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                       value={tpInput}
                       onChange={(e) => setTpInput(e.target.value)}
                       placeholder="Optional"
-                      className="w-full bg-[#182030] border border-slate-800 rounded-xl px-3 py-2 font-mono num-tabular text-slate-100"
+                      className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 font-mono num-tabular text-slate-100"
                     />
                   </div>
                   <div className="flex items-end gap-2">
@@ -1512,10 +1512,10 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                 </div>
               </div>
 
-              <div className="rounded-2xl bg-[#121722] border border-slate-800 rounded-xl p-4 space-y-3">
+              <div className="rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-sm font-bold text-slate-100">Trade History</h3>
-                  <div className="flex rounded-lg bg-[#182030] p-0.5 border border-slate-800 text-xs">
+                  <div className="flex rounded-lg bg-[#171e2e] p-0.5 border border-[#242d40] text-xs">
                     <button
                       type="button"
                       onClick={() => setHistoryFilter("running")}
@@ -1549,7 +1549,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                         return (
                           <div
                             key={p.id}
-                            className="p-3 rounded-xl bg-[#182030]/90 border border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs"
+                            className="p-3 rounded-xl bg-[#171e2e]/90 border border-[#242d40] flex flex-wrap items-center justify-between gap-2 text-xs"
                           >
                             <div>
                               <span className={`font-mono num-tabular font-bold ${p.side === "BUY" ? "text-emerald-400" : "text-rose-400"}`}>
@@ -1569,7 +1569,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                                   const res = await closeTradePosition(p.id, curPx, "Closed by Trader");
                                   notify(res.message);
                                 }}
-                                className="px-2.5 py-1 rounded-lg bg-[#121722] border border-slate-600 text-slate-100 hover:bg-slate-700"
+                                className="px-2.5 py-1 rounded-lg bg-[#111622] border border-slate-600 text-slate-100 hover:bg-slate-700"
                               >
                                 Close
                               </button>
@@ -1586,7 +1586,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                     {closedPositions.map((p) => (
                       <div
                         key={p.id}
-                        className="p-3 rounded-xl bg-[#182030]/90 border border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs"
+                        className="p-3 rounded-xl bg-[#171e2e]/90 border border-[#242d40] flex flex-wrap items-center justify-between gap-2 text-xs"
                       >
                         <div>
                           <span className={`font-mono num-tabular font-bold ${p.side === "BUY" ? "text-emerald-400" : "text-rose-400"}`}>
@@ -1619,13 +1619,13 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                     Entry {state.competitions[0]?.entryType === "Paid" ? `${Math.max(100, state.competitions[0]?.entryBp || 100)} BP` : "100 BP"}
                   </p>
                 </div>
-                <span className="text-xs font-mono text-amber-400 bg-[#182030] border border-slate-800 px-3 py-2 rounded-lg select-none">
+                <span className="text-xs font-mono text-amber-400 bg-[#171e2e] border border-[#242d40] px-3 py-2 rounded-lg select-none">
                   {me.bpBalance.toLocaleString()} BP
                 </span>
               </div>
 
               {state.competitions.length === 0 ? (
-                <div className="rounded-xl bg-[#11161F] border border-slate-800 p-6 text-center space-y-3">
+                <div className="rounded-xl bg-[#11161F] border border-[#242d40] p-6 text-center space-y-3">
                   <p className="text-sm text-slate-100 select-none">No active competitions right now.</p>
                   <button
                     type="button"
@@ -1648,14 +1648,14 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                     return (
                       <div
                         key={comp.id}
-                        className="rounded-xl bg-[#11161F] border border-slate-800 p-4 flex flex-col justify-between gap-4"
+                        className="rounded-xl bg-[#11161F] border border-[#242d40] p-4 flex flex-col justify-between gap-4"
                       >
                         <div className="space-y-3">
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-xs font-mono text-slate-400 select-none">
                               {comp.id}
                             </span>
-                            <span className="text-xs font-medium text-amber-400 bg-[#182030] border border-slate-800 px-2.5 py-1 rounded-md select-none">
+                            <span className="text-xs font-medium text-amber-400 bg-[#171e2e] border border-[#242d40] px-2.5 py-1 rounded-md select-none">
                               {comp.status}
                             </span>
                           </div>
@@ -1665,19 +1665,19 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                           </h2>
 
                           <div className="grid grid-cols-3 gap-2 pt-1 text-xs">
-                            <div className="rounded-lg bg-[#0B0F15] border border-slate-800/80 p-2.5">
+                            <div className="rounded-lg bg-[#0B0F15] border border-[#242d40]/80 p-2.5">
                               <div className="text-slate-400 select-none">Entry</div>
                               <div className="font-mono font-semibold text-slate-100 mt-0.5 select-none">
                                 {feeDisplay} BP
                               </div>
                             </div>
-                            <div className="rounded-lg bg-[#0B0F15] border border-slate-800/80 p-2.5">
+                            <div className="rounded-lg bg-[#0B0F15] border border-[#242d40]/80 p-2.5">
                               <div className="text-slate-400 select-none">Prize</div>
                               <div className="font-mono font-semibold text-amber-400 mt-0.5 select-none">
                                 {comp.prizePoolBp.toLocaleString()} BP
                               </div>
                             </div>
-                            <div className="rounded-lg bg-[#0B0F15] border border-slate-800/80 p-2.5">
+                            <div className="rounded-lg bg-[#0B0F15] border border-[#242d40]/80 p-2.5">
                               <div className="text-slate-400 select-none">Seats</div>
                               <div className="font-mono font-semibold text-slate-100 mt-0.5 select-none">
                                 {comp.joinedIds.length}/{comp.maxEntries}
@@ -1691,7 +1691,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                           </div>
 
                           {myAcc?.status === "Breached" && (
-                            <div className="rounded-lg bg-[#182030] border border-amber-500/40 p-2.5 text-xs text-amber-300 select-none">
+                            <div className="rounded-lg bg-[#171e2e] border border-amber-500/40 p-2.5 text-xs text-amber-300 select-none">
                               {myAcc.breachReason || "Account breached"}
                             </div>
                           )}
@@ -1720,7 +1720,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                               }}
                               className={`w-full min-h-12 px-4 py-3 rounded-xl font-semibold text-sm ${
                                 waitlisted
-                                  ? "bg-[#121722] text-amber-400 border border-slate-800"
+                                  ? "bg-[#111622] text-amber-400 border border-[#242d40]"
                                   : "bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold rounded-xl hover:bg-emerald-400"
                               }`}
                             >
@@ -1739,7 +1739,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
           {tab === "battles" && (
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
               <div className="space-y-4">
-                <div className="rounded-2xl bg-[#121722] border border-slate-800 rounded-xl p-4 space-y-3">
+                <div className="rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-4 space-y-3">
                   <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
                     <Search className="w-4 h-4 text-emerald-400" /> Search Player
                   </h3>
@@ -1747,7 +1747,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                     value={playerSearchQuery}
                     onChange={(e) => setPlayerSearchQuery(e.target.value)}
                     placeholder="Search ID (#BP002) or Name"
-                    className="w-full bg-[#182030] border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-100"
+                    className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 text-xs text-slate-100"
                   />
 
                   {searchTrimmed && (
@@ -1761,7 +1761,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                           return (
                             <div
                               key={u.userId}
-                              className="p-2.5 rounded-xl bg-[#182030]/90 border border-slate-800 flex items-center justify-between gap-2 text-xs"
+                              className="p-2.5 rounded-xl bg-[#171e2e]/90 border border-[#242d40] flex items-center justify-between gap-2 text-xs"
                             >
                               <button
                                 type="button"
@@ -1801,7 +1801,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                   )}
                 </div>
 
-                <div className="rounded-2xl bg-[#121722] border border-slate-800 rounded-xl p-4 space-y-2.5">
+                <div className="rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-4 space-y-2.5">
                   <h3 className="text-sm font-bold text-slate-100 flex items-center justify-between">
                     <span className="flex items-center gap-2">
                       <UserPlus className="w-4 h-4 text-amber-400" /> Requests
@@ -1818,7 +1818,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                         return (
                           <div
                             key={reqId}
-                            className="p-2.5 rounded-xl bg-[#182030] border border-slate-800 flex items-center justify-between gap-2 text-xs"
+                            className="p-2.5 rounded-xl bg-[#171e2e] border border-[#242d40] flex items-center justify-between gap-2 text-xs"
                           >
                             <button
                               type="button"
@@ -1849,7 +1849,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                                   const res = await rejectFriendRequest(reqId);
                                   notify(res.message, res.ok ? "ok" : "err");
                                 }}
-                                className="px-2 py-1 rounded-md bg-[#121722] text-rose-300 border border-slate-800 text-[11px]"
+                                className="px-2 py-1 rounded-md bg-[#111622] text-rose-300 border border-[#242d40] text-[11px]"
                               >
                                 Reject
                               </button>
@@ -1861,7 +1861,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                   )}
                 </div>
 
-                <div className="rounded-2xl bg-[#121722] border border-slate-800 rounded-xl p-4 space-y-2.5">
+                <div className="rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-4 space-y-2.5">
                   <h3 className="text-sm font-bold text-slate-100 flex items-center justify-between">
                     <span className="flex items-center gap-2">
                       <Users className="w-4 h-4 text-emerald-400" /> Friends List
@@ -1880,7 +1880,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                             key={fid}
                             type="button"
                             onClick={() => setInspectedUserId(fid)}
-                            className="w-full flex items-center justify-between p-2.5 rounded-xl bg-[#182030] border border-slate-800 hover:border-[#00b386]/40 text-xs text-left transition"
+                            className="w-full flex items-center justify-between p-2.5 rounded-xl bg-[#171e2e] border border-[#242d40] hover:border-[#00b386]/40 text-xs text-left transition"
                           >
                             <span className="flex items-center gap-2.5 min-w-0">
                               <TraderAvatarBadge avatarId={fUser?.avatarId} size="sm" />
@@ -1899,7 +1899,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
               </div>
 
               <div className="lg:col-span-2 space-y-4">
-                <div className="rounded-2xl bg-[#121722] border border-slate-800 rounded-xl p-4 space-y-3">
+                <div className="rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-4 space-y-3">
                   <div className="flex items-center justify-between flex-wrap gap-2">
                     <h3 className="text-sm font-bold text-slate-100">Create Battle Room</h3>
                     <span className="text-xs font-mono num-tabular text-slate-400">Active: {activeBattlesCount}/2</span>
@@ -1910,7 +1910,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                       value={battleTitle}
                       onChange={(e) => setBattleTitle(e.target.value)}
                       placeholder="Battle Title"
-                      className="bg-[#182030] border border-slate-800 rounded-xl px-3 py-2"
+                      className="bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2"
                     />
                     <div>
                       <label className="text-[10px] text-slate-400 block mb-0.5">Duration (Hours)</label>
@@ -1922,7 +1922,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                         onChange={(e) =>
                           setBattleDurationHours(Math.max(1, Math.min(168, Number(e.target.value) || 1)))
                         }
-                        className="w-full bg-[#182030] border border-slate-800 rounded-xl px-3 py-2 font-mono num-tabular"
+                        className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 font-mono num-tabular"
                       />
                     </div>
                     <div>
@@ -1933,7 +1933,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                         step={100}
                         value={battleCap}
                         onChange={(e) => setBattleCap(Number(e.target.value))}
-                        className="w-full bg-[#182030] border border-slate-800 rounded-xl px-3 py-2 font-mono num-tabular"
+                        className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 font-mono num-tabular"
                       />
                     </div>
                   </div>
@@ -1960,7 +1960,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                 </div>
 
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex rounded-xl bg-[#182030] p-1 border border-slate-800 text-xs">
+                  <div className="flex rounded-xl bg-[#171e2e] p-1 border border-[#242d40] text-xs">
                     <button
                       type="button"
                       onClick={() => setBattleViewTab("active")}
@@ -1988,7 +1988,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
 
                 {battleViewTab === "active" ? (
                   state.battles.filter((r) => r.status === "Waiting" || r.status === "Live").length === 0 ? (
-                    <div className="rounded-2xl bg-[#121722] border border-slate-800 rounded-xl p-4 text-xs text-slate-400">
+                    <div className="rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-4 text-xs text-slate-400">
                       No active or waiting battle rooms.
                     </div>
                   ) : (
@@ -2007,7 +2007,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                         );
 
                         return (
-                          <div key={room.roomId} className="rounded-2xl bg-[#121722] border border-slate-800 rounded-xl p-4 space-y-3">
+                          <div key={room.roomId} className="rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-4 space-y-3">
                             <div className="flex items-start justify-between flex-wrap gap-2">
                               <div>
                                 <div className="flex items-center gap-2 flex-wrap">
@@ -2110,7 +2110,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                                       const res = await leaveBattleRoom(room.roomId);
                                       notify(res.message, res.ok ? "ok" : "err");
                                     }}
-                                    className="px-2.5 py-1.5 rounded-lg bg-[#121722] text-rose-300 border border-slate-800 font-semibold text-xs"
+                                    className="px-2.5 py-1.5 rounded-lg bg-[#111622] text-rose-300 border border-[#242d40] font-semibold text-xs"
                                   >
                                     Leave
                                   </button>
@@ -2136,7 +2136,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                                     setRoomInviteInputs((prev) => ({ ...prev, [room.roomId]: e.target.value }))
                                   }
                                   placeholder="Invite Player ID (e.g. BP002)"
-                                  className="flex-1 bg-[#182030] border border-slate-800 rounded-xl px-3 py-1.5 font-mono num-tabular text-slate-100"
+                                  className="flex-1 bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-1.5 font-mono num-tabular text-slate-100"
                                 />
                                 <button
                                   type="button"
@@ -2150,7 +2150,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                                     }
                                     notify(res.message, res.ok ? "ok" : "err");
                                   }}
-                                  className="px-3 py-1.5 rounded-xl bg-[#121722] border border-slate-600 text-emerald-400 font-semibold"
+                                  className="px-3 py-1.5 rounded-xl bg-[#111622] border border-slate-600 text-emerald-400 font-semibold"
                                 >
                                   Invite
                                 </button>
@@ -2167,7 +2167,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                               {sortedPlayers.map((p) => (
                                 <div
                                   key={p.userId}
-                                  className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#182030]/90 border border-slate-800 text-xs"
+                                  className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#171e2e]/90 border border-[#242d40] text-xs"
                                 >
                                   <button
                                     type="button"
@@ -2187,9 +2187,9 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                             </div>
 
                             {(isMember || isHost) && (
-                              <div className="pt-2 border-t border-slate-800/80 space-y-2">
+                              <div className="pt-2 border-t border-[#242d40]/80 space-y-2">
                                 <div className="text-[11px] font-semibold text-slate-100">Room Chat</div>
-                                <div className="space-y-1.5 max-h-36 overflow-y-auto p-2.5 rounded-xl bg-[#182030] border border-slate-800 text-xs">
+                                <div className="space-y-1.5 max-h-36 overflow-y-auto p-2.5 rounded-xl bg-[#171e2e] border border-[#242d40] text-xs">
                                   {roomMessages.length === 0 ? (
                                     <div className="text-slate-400">No messages in room.</div>
                                   ) : (
@@ -2210,7 +2210,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                                       setRoomChatInputs((prev) => ({ ...prev, [room.roomId]: e.target.value }))
                                     }
                                     placeholder="Room message..."
-                                    className="flex-1 bg-[#182030] border border-slate-800 rounded-xl px-3 py-1.5 text-slate-100"
+                                    className="flex-1 bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-1.5 text-slate-100"
                                   />
                                   <button
                                     type="button"
@@ -2243,17 +2243,17 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
 
                     if (myHistory.length === 0) {
                       return (
-                        <div className="rounded-2xl bg-[#121722] border border-slate-800 rounded-xl p-4 text-xs text-slate-400">
+                        <div className="rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-4 text-xs text-slate-400">
                           No battle history yet.
                         </div>
                       );
                     }
 
                     return myHistory.map((room) => (
-                      <div key={room.roomId} className="rounded-2xl bg-[#121722] border border-slate-800 rounded-xl p-4 space-y-2.5">
+                      <div key={room.roomId} className="rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-4 space-y-2.5">
                         <div className="flex items-center justify-between flex-wrap gap-2">
                           <h4 className="text-sm font-bold text-slate-100">{room.title}</h4>
-                          <span className="text-[11px] px-2 py-0.5 rounded-full bg-[#182030] border border-slate-800 text-slate-100">
+                          <span className="text-[11px] px-2 py-0.5 rounded-full bg-[#171e2e] border border-[#242d40] text-slate-100">
                             {room.status}
                           </span>
                         </div>
@@ -2261,7 +2261,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                           {room.players.map((p) => (
                             <div
                               key={p.userId}
-                              className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#182030]/90 border border-slate-800 text-xs"
+                              className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#171e2e]/90 border border-[#242d40] text-xs"
                             >
                               <button
                                 type="button"
@@ -2293,7 +2293,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
 
           {tab === "wallet" && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <form onSubmit={handleTopup} className="rounded-2xl bg-[#121722] border border-slate-800 rounded-xl p-5 space-y-3">
+              <form onSubmit={handleTopup} className="rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-5 space-y-3">
                 <h2 className="text-base font-bold text-slate-100">Wallet Topup</h2>
                 <div>
                   <label className="text-xs text-slate-100 block mb-1">Amount (INR ₹)</label>
@@ -2302,7 +2302,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                     min={50}
                     value={topupInr}
                     onChange={(e) => setTopupInr(e.target.value)}
-                    className="w-full bg-[#182030] border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-100 font-mono num-tabular"
+                    className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 text-xs text-slate-100 font-mono num-tabular"
                   />
                 </div>
                 <div>
@@ -2310,7 +2310,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                   <input
                     value={couponInput}
                     onChange={(e) => setCouponInput(e.target.value)}
-                    className="w-full bg-[#182030] border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-100 uppercase font-mono num-tabular"
+                    className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 text-xs text-slate-100 uppercase font-mono num-tabular"
                   />
                 </div>
                 <button
@@ -2321,14 +2321,14 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                 </button>
               </form>
 
-              <div className="rounded-2xl bg-[#121722] border border-slate-800 rounded-xl p-5 space-y-3">
+              <div className="rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-5 space-y-3">
                 <h3 className="text-sm font-bold text-slate-100">Ledger ({me.userId})</h3>
                 <div className="space-y-2 max-h-72 overflow-y-auto">
                   {(state.walletLedger[me.userId] || []).length === 0 ? (
                     <div className="text-xs text-slate-400">No transactions.</div>
                   ) : (
                     (state.walletLedger[me.userId] || []).map((tx) => (
-                      <div key={tx.id} className="p-3 rounded-xl bg-[#182030]/90 border border-slate-800 text-xs flex justify-between">
+                      <div key={tx.id} className="p-3 rounded-xl bg-[#171e2e]/90 border border-[#242d40] text-xs flex justify-between">
                         <div>
                           <div className="font-semibold text-slate-100">{tx.note}</div>
                           <div className="text-[11px] text-slate-400">{tx.timestamp}</div>
@@ -2345,16 +2345,16 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
           )}
 
           {tab === "rules" && (
-            <div className="rounded-2xl bg-[#121722] border border-slate-800 rounded-xl p-5 space-y-3 text-xs">
+            <div className="rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-5 space-y-3 text-xs">
               <h2 className="text-base font-bold text-slate-100">Trading & Battle Rules</h2>
               <div className="space-y-2 text-slate-100">
-                <div className="p-3 rounded-xl bg-[#182030]/80 border border-slate-800">
+                <div className="p-3 rounded-xl bg-[#171e2e]/80 border border-[#242d40]">
                   <strong>Active Battles Limit:</strong> Ek saath maximum 2 active battles join kiye ja sakte hain.
                 </div>
-                <div className="p-3 rounded-xl bg-[#182030]/80 border border-slate-800">
+                <div className="p-3 rounded-xl bg-[#171e2e]/80 border border-[#242d40]">
                   <strong>Battle Account:</strong> Start hote hi sabhi joined players ka battle account activate ho jata hai.
                 </div>
-                <div className="p-3 rounded-xl bg-[#182030]/80 border border-slate-800">
+                <div className="p-3 rounded-xl bg-[#171e2e]/80 border border-[#242d40]">
                   <strong>Drawdown & Settlement:</strong> Daily ya Total drawdown cross hone par account breach hota hai.
                 </div>
               </div>
@@ -2362,7 +2362,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
           )}
 
           {tab === "rank" && (
-            <div className="rounded-2xl bg-[#121722] border border-slate-800 rounded-xl p-5 space-y-4">
+            <div className="rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-base font-bold text-slate-100 flex items-center gap-2">
                   <Award className="w-4 h-4 text-amber-400" /> Competition Ranks
@@ -2370,7 +2370,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                 <select
                   value={selectedRankCompId}
                   onChange={(e) => setSelectedRankCompId(e.target.value)}
-                  className="bg-[#182030] border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-100"
+                  className="bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-1.5 text-xs text-slate-100"
                 >
                   {state.competitions.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -2387,7 +2387,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                   {filteredRanks.map((row) => (
                     <div
                       key={row.id}
-                      className="p-3 rounded-xl bg-[#182030]/90 border border-slate-800 flex items-center justify-between text-xs"
+                      className="p-3 rounded-xl bg-[#171e2e]/90 border border-[#242d40] flex items-center justify-between text-xs"
                     >
                       <button
                         type="button"
@@ -2414,7 +2414,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
           )}
 
           {tab === "kyc" && (
-            <form onSubmit={handleKycSubmit} className="rounded-2xl bg-[#121722] border border-slate-800 rounded-xl p-5 space-y-4">
+            <form onSubmit={handleKycSubmit} className="rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-5 space-y-4">
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <h2 className="text-base font-bold text-slate-100 flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-emerald-400" /> KYC ({me.userId})
@@ -2423,7 +2423,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                   <button
                     type="button"
                     onClick={() => setEditingKycDetails((prev) => !prev)}
-                    className="text-xs px-3 py-1 rounded-lg bg-[#121722] border border-slate-600 text-emerald-400 font-semibold hover:bg-slate-700"
+                    className="text-xs px-3 py-1 rounded-lg bg-[#111622] border border-slate-600 text-emerald-400 font-semibold hover:bg-slate-700"
                   >
                     {editingKycDetails ? "Cancel Edit" : "Edit"}
                   </button>
@@ -2437,7 +2437,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                     disabled={me.kyc.locked && !editingKycDetails}
                     value={kycForm.fullName}
                     onChange={(e) => setKycForm({ ...kycForm, fullName: e.target.value })}
-                    className="w-full bg-[#182030] border border-slate-800 rounded-xl px-3 py-2 disabled:opacity-60"
+                    className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 disabled:opacity-60"
                   />
                 </div>
                 <div>
@@ -2446,7 +2446,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                     disabled={true}
                     value={kycForm.aadhaarNumber}
                     onChange={(e) => setKycForm({ ...kycForm, aadhaarNumber: e.target.value })}
-                    className="w-full bg-[#182030] border border-slate-800 rounded-xl px-3 py-2 font-mono num-tabular opacity-60 cursor-not-allowed"
+                    className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 font-mono num-tabular opacity-60 cursor-not-allowed"
                   />
                 </div>
                 <div>
@@ -2455,7 +2455,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                     disabled={true}
                     value={kycForm.panNumber}
                     onChange={(e) => setKycForm({ ...kycForm, panNumber: e.target.value.toUpperCase() })}
-                    className="w-full bg-[#182030] border border-slate-800 rounded-xl px-3 py-2 uppercase font-mono num-tabular opacity-60 cursor-not-allowed"
+                    className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 uppercase font-mono num-tabular opacity-60 cursor-not-allowed"
                   />
                 </div>
                 <div>
@@ -2464,7 +2464,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                     disabled={true}
                     value={kycForm.email}
                     onChange={(e) => setKycForm({ ...kycForm, email: e.target.value })}
-                    className="w-full bg-[#182030] border border-slate-800 rounded-xl px-3 py-2 opacity-60 cursor-not-allowed"
+                    className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 opacity-60 cursor-not-allowed"
                   />
                 </div>
                 <div>
@@ -2473,7 +2473,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                     disabled={me.kyc.locked && !editingKycDetails}
                     value={kycForm.cityState}
                     onChange={(e) => setKycForm({ ...kycForm, cityState: e.target.value })}
-                    className="w-full bg-[#182030] border border-slate-800 rounded-xl px-3 py-2 disabled:opacity-60"
+                    className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 disabled:opacity-60"
                   />
                 </div>
                 <div>
@@ -2482,7 +2482,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                     disabled={me.kyc.locked && !editingKycDetails}
                     value={kycForm.instagramId}
                     onChange={(e) => setKycForm({ ...kycForm, instagramId: e.target.value })}
-                    className="w-full bg-[#182030] border border-slate-800 rounded-xl px-3 py-2 disabled:opacity-60"
+                    className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 disabled:opacity-60"
                   />
                 </div>
               </div>
@@ -2508,15 +2508,15 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
           )}
 
           {tab === "support" && (
-            <div className="rounded-2xl bg-[#121722] border border-slate-800 rounded-xl p-5 space-y-4">
+            <div className="rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-5 space-y-4">
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <h2 className="text-base font-bold text-slate-100">Support ({rootAdminEmail})</h2>
-                <span className="text-xs font-mono num-tabular px-3 py-1 rounded-full bg-[#182030] border border-slate-800 text-emerald-400 tabular-nums">
+                <span className="text-xs font-mono num-tabular px-3 py-1 rounded-full bg-[#171e2e] border border-[#242d40] text-emerald-400 tabular-nums">
                   {remaining4h}/10 (4h)
                 </span>
               </div>
 
-              <div className="space-y-2 max-h-72 overflow-y-auto p-3 rounded-xl bg-[#182030] border border-slate-800">
+              <div className="space-y-2 max-h-72 overflow-y-auto p-3 rounded-xl bg-[#171e2e] border border-[#242d40]">
                 {myThread.length === 0 ? (
                   <div className="text-xs text-slate-400">No messages.</div>
                 ) : (
@@ -2525,7 +2525,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                       key={m.id}
                       className={`p-2.5 rounded-xl text-xs max-w-lg ${
                         m.senderRole === "admin"
-                          ? "bg-[#182030] border border-indigo-500/30 text-indigo-100"
+                          ? "bg-[#171e2e] border border-indigo-500/30 text-indigo-100"
                           : "bg-emerald-500/15 border border-[#00b386]/30 text-emerald-100 ml-auto"
                       }`}
                     >
@@ -2543,7 +2543,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                   value={chatInput}
                   onChange={(e) => setChatInput(e.target.value)}
                   placeholder="Message..."
-                  className="flex-1 bg-[#182030] border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-100"
+                  className="flex-1 bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 text-xs text-slate-100"
                 />
                 <button
                   onClick={async () => {
@@ -2568,7 +2568,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                 <span className="text-xs text-slate-400">{rootAdminEmail}</span>
               </div>
 
-              <div className="rounded-2xl bg-[#121722] border border-slate-800 rounded-xl p-4 space-y-3">
+              <div className="rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-4 space-y-3">
                 <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
                   <Ticket className="w-4 h-4 text-emerald-400" /> Coupons
                 </h3>
@@ -2577,12 +2577,12 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                     value={newCode}
                     onChange={(e) => setNewCode(e.target.value.toUpperCase())}
                     placeholder="CODE"
-                    className="bg-[#182030] border border-slate-800 rounded-xl px-3 py-2 font-mono num-tabular"
+                    className="bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 font-mono num-tabular"
                   />
                   <select
                     value={newDiscType}
                     onChange={(e) => setNewDiscType(e.target.value as "FLAT_INR" | "PERCENT")}
-                    className="bg-[#182030] border border-slate-800 rounded-xl px-3 py-2"
+                    className="bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2"
                   >
                     <option value="PERCENT">%</option>
                     <option value="FLAT_INR">₹</option>
@@ -2592,34 +2592,34 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                     value={newDiscVal}
                     onChange={(e) => setNewDiscVal(Number(e.target.value))}
                     placeholder="Value"
-                    className="bg-[#182030] border border-slate-800 rounded-xl px-3 py-2 font-mono num-tabular"
+                    className="bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 font-mono num-tabular"
                   />
                   <input
                     type="number"
                     value={newMinInr}
                     onChange={(e) => setNewMinInr(Number(e.target.value))}
                     placeholder="Min INR"
-                    className="bg-[#182030] border border-slate-800 rounded-xl px-3 py-2 font-mono num-tabular"
+                    className="bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 font-mono num-tabular"
                   />
                   <input
                     type="date"
                     value={newValidUntil}
                     onChange={(e) => setNewValidUntil(e.target.value)}
-                    className="bg-[#182030] border border-slate-800 rounded-xl px-3 py-2 font-mono num-tabular"
+                    className="bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 font-mono num-tabular"
                   />
                   <input
                     type="number"
                     value={newMaxUses}
                     onChange={(e) => setNewMaxUses(Number(e.target.value))}
                     placeholder="Max Uses"
-                    className="bg-[#182030] border border-slate-800 rounded-xl px-3 py-2 font-mono num-tabular"
+                    className="bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 font-mono num-tabular"
                   />
                   <input
                     type="number"
                     value={newPerUser}
                     onChange={(e) => setNewPerUser(Number(e.target.value))}
                     placeholder="Per User"
-                    className="bg-[#182030] border border-slate-800 rounded-xl px-3 py-2 font-mono num-tabular"
+                    className="bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 font-mono num-tabular"
                   />
                   <button
                     onClick={async () => {
@@ -2643,7 +2643,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                 </div>
               </div>
 
-              <div className="rounded-2xl bg-[#121722] border border-slate-800 rounded-xl p-4 space-y-3">
+              <div className="rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-4 space-y-3">
                 <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
                   <Award className="w-4 h-4 text-amber-400" /> Competitions
                 </h3>
@@ -2652,12 +2652,12 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                     value={compTitle}
                     onChange={(e) => setCompTitle(e.target.value)}
                     placeholder="Title"
-                    className="bg-[#182030] border border-slate-800 rounded-xl px-3 py-2 col-span-2"
+                    className="bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 col-span-2"
                   />
                   <select
                     value={compEntryType}
                     onChange={(e) => setCompEntryType(e.target.value as "Paid" | "FreeWithPass")}
-                    className="bg-[#182030] border border-slate-800 rounded-xl px-3 py-2"
+                    className="bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2"
                   >
                     <option value="Paid">Paid (BP)</option>
                     <option value="FreeWithPass">Pass</option>
@@ -2667,48 +2667,48 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                     value={compEntryBp}
                     onChange={(e) => setCompEntryBp(Number(e.target.value))}
                     placeholder="Entry BP"
-                    className="bg-[#182030] border border-slate-800 rounded-xl px-3 py-2 font-mono num-tabular"
+                    className="bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 font-mono num-tabular"
                   />
                   <input
                     value={compPass}
                     onChange={(e) => setCompPass(e.target.value)}
                     placeholder="Pass Code"
-                    className="bg-[#182030] border border-slate-800 rounded-xl px-3 py-2 font-mono num-tabular"
+                    className="bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 font-mono num-tabular"
                   />
                   <input
                     type="number"
                     value={compPrizeBp}
                     onChange={(e) => setCompPrizeBp(Number(e.target.value))}
                     placeholder="Prize BP"
-                    className="bg-[#182030] border border-slate-800 rounded-xl px-3 py-2 font-mono num-tabular"
+                    className="bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 font-mono num-tabular"
                   />
                   <input
                     type="number"
                     value={compMaxSeats}
                     onChange={(e) => setCompMaxSeats(Number(e.target.value))}
                     placeholder="Max Seats"
-                    className="bg-[#182030] border border-slate-800 rounded-xl px-3 py-2 font-mono num-tabular"
+                    className="bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 font-mono num-tabular"
                   />
                   <input
                     type="number"
                     value={compMinSeats}
                     onChange={(e) => setCompMinSeats(Number(e.target.value))}
                     placeholder="Min Seats"
-                    className="bg-[#182030] border border-slate-800 rounded-xl px-3 py-2 font-mono num-tabular"
+                    className="bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 font-mono num-tabular"
                   />
                   <input
                     type="number"
                     value={compDailyDd}
                     onChange={(e) => setCompDailyDd(Number(e.target.value))}
                     placeholder="Daily DD %"
-                    className="bg-[#182030] border border-slate-800 rounded-xl px-3 py-2 font-mono num-tabular"
+                    className="bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 font-mono num-tabular"
                   />
                   <input
                     type="number"
                     value={compTotalDd}
                     onChange={(e) => setCompTotalDd(Number(e.target.value))}
                     placeholder="Total DD %"
-                    className="bg-[#182030] border border-slate-800 rounded-xl px-3 py-2 font-mono num-tabular"
+                    className="bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 font-mono num-tabular"
                   />
                   <button
                     onClick={async () => {
@@ -2742,7 +2742,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                 </div>
 
                 {state.competitions.map((c) => (
-                  <div key={c.id} className="p-3 rounded-xl bg-[#182030] border border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div key={c.id} className="p-3 rounded-xl bg-[#171e2e] border border-[#242d40] flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div>
                       <strong className="font-mono num-tabular">{c.id}</strong> • {c.title} • {c.joinedIds.length}/{c.maxEntries} •{" "}
                       <span className="text-amber-300">{c.status}</span>
@@ -2755,7 +2755,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                             const r = await transitionCompetitionStatus(c.id, st);
                             notify(r.message);
                           }}
-                          className="px-2.5 py-1 rounded-lg bg-[#121722] hover:bg-slate-700 text-slate-100"
+                          className="px-2.5 py-1 rounded-lg bg-[#111622] hover:bg-slate-700 text-slate-100"
                         >
                           {st}
                         </button>
@@ -2766,7 +2766,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <div className="rounded-2xl bg-[#121722] border border-slate-800 rounded-xl p-4 space-y-3">
+                <div className="rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-4 space-y-3">
                   <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
                     <UserCheck className="w-4 h-4 text-emerald-400" /> KYC Lookup
                   </h3>
@@ -2774,10 +2774,10 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                     value={kycLookupId}
                     onChange={(e) => setKycLookupId(e.target.value.toUpperCase())}
                     placeholder="BP001"
-                    className="w-full bg-[#182030] border border-slate-800 rounded-xl px-3 py-2 text-xs font-mono num-tabular"
+                    className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 text-xs font-mono num-tabular"
                   />
                   {state.users[kycLookupId] ? (
-                    <div className="p-3 rounded-xl bg-[#182030] border border-slate-800 text-xs space-y-1">
+                    <div className="p-3 rounded-xl bg-[#171e2e] border border-[#242d40] text-xs space-y-1">
                       <div><strong>ID:</strong> <span className="font-mono num-tabular">{state.users[kycLookupId].userId}</span></div>
                       <div><strong>Name:</strong> {state.users[kycLookupId].kyc.fullName || "—"}</div>
                       <div><strong>Aadhaar:</strong> <span className="font-mono num-tabular">{state.users[kycLookupId].kyc.aadhaarNumber || "—"}</span></div>
@@ -2804,13 +2804,13 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                   )}
                 </div>
 
-                <div className="rounded-2xl bg-[#121722] border border-slate-800 rounded-xl p-4 space-y-3">
+                <div className="rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-4 space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="text-sm font-bold text-slate-100">Support Thread</h3>
                     <select
                       value={adminSelectedThreadUser}
                       onChange={(e) => setAdminSelectedThreadUser(e.target.value)}
-                      className="bg-[#182030] border border-slate-800 rounded-lg px-2.5 py-1 text-xs font-mono num-tabular"
+                      className="bg-[#171e2e] border border-[#242d40] rounded-lg px-2.5 py-1 text-xs font-mono num-tabular"
                     >
                       {Object.keys(state.users).map((uid) => (
                         <option key={uid} value={uid}>
@@ -2819,12 +2819,12 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                       ))}
                     </select>
                   </div>
-                  <div className="space-y-1.5 max-h-44 overflow-y-auto p-2.5 rounded-xl bg-[#182030] border border-slate-800 text-xs">
+                  <div className="space-y-1.5 max-h-44 overflow-y-auto p-2.5 rounded-xl bg-[#171e2e] border border-[#242d40] text-xs">
                     {adminThread.length === 0 ? (
                       <div className="text-slate-400">No messages.</div>
                     ) : (
                       adminThread.map((m) => (
-                        <div key={m.id} className="p-2 rounded-lg bg-[#182030]">
+                        <div key={m.id} className="p-2 rounded-lg bg-[#171e2e]">
                           <strong>{m.senderRole === "admin" ? "Admin" : m.senderId}:</strong> {m.text}
                         </div>
                       ))
@@ -2835,7 +2835,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                       value={adminReplyInput}
                       onChange={(e) => setAdminReplyInput(e.target.value)}
                       placeholder="Reply..."
-                      className="flex-1 bg-[#182030] border border-slate-800 rounded-xl px-3 py-2"
+                      className="flex-1 bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2"
                     />
                     <button
                       onClick={async () => {
@@ -2854,7 +2854,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
         </main>
       </div>
 
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[#0D1117]/95 backdrop-blur border-t border-slate-800 flex justify-around py-2 text-[11px]">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[#0D1117]/95 backdrop-blur border-t border-[#242d40] flex justify-around py-2 text-[11px]">
         <button
           onClick={() => setTab("competitions")}
           className={`flex flex-col items-center gap-0.5 ${tab === "competitions" ? "text-emerald-400 font-semibold" : "text-slate-400"}`}
@@ -2898,6 +2898,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
     </div>
   );
 }
+
 
 
 
