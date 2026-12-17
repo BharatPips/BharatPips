@@ -344,11 +344,7 @@ export default function BharatPipsApp() {
       <div className="min-h-screen bg-[#0B0E14] text-slate-100 flex flex-col items-center justify-center p-4">
         <div className="max-w-md w-full rounded-2xl tactile-card animate-pop-in p-6 shadow-2xl space-y-5">
           <div className="flex flex-col items-center text-center space-y-2">
-            <img
-              src="/logo.png"
-              alt="BharatPips"
-              className="h-20 w-auto max-w-[260px] object-contain px-3 py-1.5 rounded-xl bg-[#0E131D] border border-slate-700/80"
-            />
+            <img src="/logo.png" alt="BharatPips" style={{ height: "38px", width: "auto", maxWidth: "150px", objectFit: "contain" }} className="rounded-lg bg-[#131926] px-2 py-1 border border-slate-700/80 shrink-0" />
             <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">
               {supabaseConnected ? "Live" : "Offline"}
             </span>
@@ -704,11 +700,7 @@ export default function BharatPipsApp() {
     <div className="min-h-screen bg-[#0B0E14] text-slate-100 flex flex-col">
       <header className="sticky top-0 z-30 border-b border-slate-800/90 bg-[#0E131D]/95 backdrop-blur px-4 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <img
-            src="/logo.png"
-            alt="BharatPips"
-            className="h-14 sm:h-16 w-auto max-w-[220px] object-contain px-2 py-1 rounded-xl bg-[#131926] border border-slate-700/80"
-          />
+          <img src="/logo.png" alt="BharatPips" style={{ height: "38px", width: "auto", maxWidth: "150px", objectFit: "contain" }} className="rounded-lg bg-[#131926] px-2 py-1 border border-slate-700/80 shrink-0" />
           <TraderAvatarBadge avatarId={me.avatarId} size="sm" />
           <div>
             <div className="flex items-center gap-2 flex-wrap">
@@ -1606,11 +1598,31 @@ export default function BharatPipsApp() {
           )}
 
           {tab === "competitions" && (
-            <div className="space-y-4">
-              <h1 className="text-base font-bold text-white">Competitions (100 BP)</h1>
+            <div className="space-y-6">
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <h1 className="text-xl font-bold text-white tracking-tight select-none">
+                    Competitions
+                  </h1>
+                  <p className="text-xs text-slate-400 mt-1 select-none">
+                    Entry {state.competitions[0]?.entryType === "Paid" ? `${Math.max(100, state.competitions[0]?.entryBp || 100)} BP` : "100 BP"}
+                  </p>
+                </div>
+                <span className="text-xs font-mono text-amber-400 bg-slate-900 border border-slate-800 px-3 py-2 rounded-lg select-none">
+                  {me.bpBalance.toLocaleString()} BP
+                </span>
+              </div>
+
               {state.competitions.length === 0 ? (
-                <div className="rounded-2xl tactile-card animate-pop-in p-5 text-xs text-slate-400">
-                  No active competitions.
+                <div className="rounded-xl bg-[#111722] border border-slate-800 p-6 text-center space-y-3">
+                  <p className="text-sm text-slate-300 select-none">No active competitions right now.</p>
+                  <button
+                    type="button"
+                    onClick={() => setTab("battles")}
+                    className="min-h-12 px-5 py-3 rounded-xl bg-emerald-500 text-slate-950 font-semibold text-sm hover:bg-emerald-400"
+                  >
+                    Go to Battles
+                  </button>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1621,50 +1633,61 @@ export default function BharatPipsApp() {
                       (a) => a.referenceId === comp.id && a.userId === me.userId
                     );
                     const feeDisplay = comp.entryType === "Paid" ? Math.max(100, comp.entryBp) : 100;
+
                     return (
-                      <div key={comp.id} className="rounded-2xl tactile-card animate-pop-in p-5 space-y-3">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-mono num-tabular font-bold text-emerald-300">{comp.id}</span>
-                          <span className="text-xs px-2.5 py-0.5 rounded-full bg-slate-900 border border-slate-700 text-amber-300">
-                            {comp.status}
-                          </span>
-                        </div>
-                        <h3 className="text-sm font-bold text-white">{comp.title}</h3>
-                        <div className="text-xs text-slate-300 space-y-1 bg-slate-900/70 p-3 rounded-xl border border-slate-800/80">
-                          <div>
-                            <strong>Entry:</strong> {feeDisplay} BP • <strong>Prize:</strong> {comp.prizePoolBp.toLocaleString()} BP
+                      <div
+                        key={comp.id}
+                        className="rounded-xl bg-[#111722] border border-slate-800 p-4 flex flex-col justify-between gap-4"
+                      >
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-mono text-slate-400 select-none">
+                              {comp.id}
+                            </span>
+                            <span className="text-xs font-medium text-amber-400 bg-slate-900 border border-slate-800 px-2.5 py-1 rounded-md select-none">
+                              {comp.status}
+                            </span>
                           </div>
-                          <div>
-                            <strong>Seats:</strong> {comp.joinedIds.length}/{comp.maxEntries} •{" "}
-                            <strong>Daily DD:</strong> {comp.rules.maxDailyDrawdownPct}% •{" "}
-                            <strong>Total DD:</strong> {comp.rules.maxTotalDrawdownPct}%
+
+                          <h2 className="text-base font-semibold text-white select-none">
+                            {comp.title}
+                          </h2>
+
+                          <div className="grid grid-cols-3 gap-2 pt-1 text-xs">
+                            <div className="rounded-lg bg-[#0d121b] border border-slate-800/80 p-2.5">
+                              <div className="text-slate-400 select-none">Entry</div>
+                              <div className="font-mono font-semibold text-white mt-0.5 select-none">
+                                {feeDisplay} BP
+                              </div>
+                            </div>
+                            <div className="rounded-lg bg-[#0d121b] border border-slate-800/80 p-2.5">
+                              <div className="text-slate-400 select-none">Prize</div>
+                              <div className="font-mono font-semibold text-amber-400 mt-0.5 select-none">
+                                {comp.prizePoolBp.toLocaleString()} BP
+                              </div>
+                            </div>
+                            <div className="rounded-lg bg-[#0d121b] border border-slate-800/80 p-2.5">
+                              <div className="text-slate-400 select-none">Seats</div>
+                              <div className="font-mono font-semibold text-white mt-0.5 select-none">
+                                {comp.joinedIds.length}/{comp.maxEntries}
+                              </div>
+                            </div>
                           </div>
+
+                          <div className="flex items-center justify-between text-xs text-slate-400 font-mono pt-1 select-none">
+                            <span>Daily DD {comp.rules.maxDailyDrawdownPct}%</span>
+                            <span>Max DD {comp.rules.maxTotalDrawdownPct}%</span>
+                          </div>
+
                           {myAcc?.status === "Breached" && (
-                            <div className="text-rose-300 font-medium">
-                              Breached: {myAcc.breachReason || "Rule violated"}
+                            <div className="rounded-lg bg-slate-900 border border-amber-500/40 p-2.5 text-xs text-amber-300 select-none">
+                              {myAcc.breachReason || "Account breached"}
                             </div>
                           )}
                         </div>
 
-                        <div className="flex gap-2">
-                          <button
-                            disabled={joined || waitlisted}
-                            onClick={async () => {
-                              const res = await joinCompetition(comp.id);
-                              notify(res.message, res.ok ? "ok" : "err");
-                            }}
-                            className={`flex-1 py-2.5 px-4 rounded-xl text-xs font-semibold transition ${
-                              joined
-                                ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
-                                : waitlisted
-                                ? "bg-amber-500/20 text-amber-300 border border-amber-500/30"
-                                : "bg-emerald-500 text-slate-950 hover:bg-emerald-400"
-                            }`}
-                          >
-                            {joined ? "Joined" : waitlisted ? "Waitlisted" : `Join (${feeDisplay} BP)`}
-                          </button>
-
-                          {joined && myAcc && (
+                        <div className="flex items-center gap-2 pt-1">
+                          {joined && myAcc ? (
                             <button
                               type="button"
                               onClick={() => {
@@ -1672,9 +1695,25 @@ export default function BharatPipsApp() {
                                 selectTradingAccount(myAcc.id);
                                 setTab("trade");
                               }}
-                              className="px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-emerald-300 text-xs font-semibold hover:bg-slate-800"
+                              className="w-full min-h-12 px-4 py-3 rounded-xl bg-emerald-500 text-slate-950 font-semibold text-sm hover:bg-emerald-400"
                             >
-                              Trade
+                              Open Chart
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={joined || waitlisted}
+                              onClick={async () => {
+                                const res = await joinCompetition(comp.id);
+                                notify(res.message, res.ok ? "ok" : "err");
+                              }}
+                              className={`w-full min-h-12 px-4 py-3 rounded-xl font-semibold text-sm ${
+                                waitlisted
+                                  ? "bg-slate-800 text-amber-400 border border-slate-700"
+                                  : "bg-emerald-500 text-slate-950 hover:bg-emerald-400"
+                              }`}
+                            >
+                              {waitlisted ? "Waitlisted" : `Join (${feeDisplay} BP)`}
                             </button>
                           )}
                         </div>
@@ -2848,6 +2887,8 @@ export default function BharatPipsApp() {
     </div>
   );
 }
+
+
 
 
 
