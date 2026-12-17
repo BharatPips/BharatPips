@@ -333,7 +333,7 @@ export default function BharatPipsApp() {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-[#0B0E14] text-slate-200 flex items-center justify-center text-sm">
+      <div className="min-h-screen bg-[#08090C] text-slate-200 flex items-center justify-center text-sm">
         Loading BharatPips...
       </div>
     );
@@ -341,11 +341,11 @@ export default function BharatPipsApp() {
 
   if (!authUser || !me) {
     return (
-      <div className="min-h-screen bg-[#0B0E14] text-slate-100 flex flex-col items-center justify-center p-4">
+      <div className="min-h-screen bg-[#08090C] text-slate-100 flex flex-col items-center justify-center p-4">
         <div className="max-w-md w-full rounded-2xl tactile-card animate-pop-in p-6 shadow-2xl space-y-5">
           <div className="flex flex-col items-center text-center space-y-2">
             <img src="/logo.png" alt="BharatPips" style={{ height: "38px", width: "auto", maxWidth: "150px", objectFit: "contain" }} className="rounded-lg bg-[#131926] px-2 py-1 border border-slate-700/80 shrink-0" />
-            <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">
+            <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-[#D4AF37]/10 text-[#E5C667] border border-[#D4AF37]/30">
               {supabaseConnected ? "Live" : "Offline"}
             </span>
           </div>
@@ -358,7 +358,7 @@ export default function BharatPipsApp() {
                 clearAuthMessages();
               }}
               className={`py-2 rounded-lg font-semibold transition ${
-                authScreen === "login" ? "bg-emerald-500 text-slate-950" : "text-slate-400 hover:text-white"
+                authScreen === "login" ? "bg-[#D4AF37] text-slate-950" : "text-slate-400 hover:text-white"
               }`}
             >
               Login
@@ -370,7 +370,7 @@ export default function BharatPipsApp() {
                 clearAuthMessages();
               }}
               className={`py-2 rounded-lg font-semibold transition ${
-                authScreen === "register" ? "bg-emerald-500 text-slate-950" : "text-slate-400 hover:text-white"
+                authScreen === "register" ? "bg-[#D4AF37] text-slate-950" : "text-slate-400 hover:text-white"
               }`}
             >
               Registration
@@ -384,7 +384,7 @@ export default function BharatPipsApp() {
           )}
 
           {authNotice && (
-            <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-xs text-emerald-200">
+            <div className="p-3 rounded-xl bg-[#D4AF37]/15 border border-[#D4AF37]/40 text-xs text-emerald-200">
               {authNotice}
             </div>
           )}
@@ -413,7 +413,7 @@ export default function BharatPipsApp() {
                       setOtpSentFor(null);
                       clearAuthMessages();
                     }}
-                    className="text-emerald-400 hover:underline font-medium"
+                    className="text-[#D4AF37] hover:underline font-medium"
                   >
                     Forgot Password?
                   </button>
@@ -431,7 +431,7 @@ export default function BharatPipsApp() {
               <button
                 disabled={submittingAuth}
                 type="submit"
-                className="w-full py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-semibold hover:bg-emerald-400 disabled:opacity-60"
+                className="w-full py-2.5 rounded-xl bg-[#D4AF37] text-slate-950 font-semibold hover:bg-[#E2C052] disabled:opacity-60"
               >
                 {submittingAuth ? "Signing in..." : "Login"}
               </button>
@@ -455,7 +455,7 @@ export default function BharatPipsApp() {
                     type="button"
                     disabled={submittingAuth}
                     onClick={handleSendRegisterOtp}
-                    className="px-3 py-2 rounded-xl bg-slate-800 border border-slate-600 text-emerald-300 font-semibold hover:bg-slate-700 shrink-0"
+                    className="px-3 py-2 rounded-xl bg-slate-800 border border-slate-600 text-[#E5C667] font-semibold hover:bg-slate-700 shrink-0"
                   >
                     {otpSentFor === "register" ? "Resend OTP" : "Send OTP"}
                   </button>
@@ -489,7 +489,7 @@ export default function BharatPipsApp() {
               <button
                 disabled={submittingAuth}
                 type="submit"
-                className="w-full py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-semibold hover:bg-emerald-400 disabled:opacity-60"
+                className="w-full py-2.5 rounded-xl bg-[#D4AF37] text-slate-950 font-semibold hover:bg-[#E2C052] disabled:opacity-60"
               >
                 {submittingAuth ? "Verifying..." : "Verify OTP & Create Account"}
               </button>
@@ -513,7 +513,7 @@ export default function BharatPipsApp() {
                     type="button"
                     disabled={submittingAuth}
                     onClick={handleSendForgotOtp}
-                    className="px-3 py-2 rounded-xl bg-slate-800 border border-slate-600 text-emerald-300 font-semibold hover:bg-slate-700 shrink-0"
+                    className="px-3 py-2 rounded-xl bg-slate-800 border border-slate-600 text-[#E5C667] font-semibold hover:bg-slate-700 shrink-0"
                   >
                     {otpSentFor === "forgot" ? "Resend OTP" : "Send OTP"}
                   </button>
@@ -547,7 +547,7 @@ export default function BharatPipsApp() {
               <button
                 disabled={submittingAuth}
                 type="submit"
-                className="w-full py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-semibold hover:bg-emerald-400 disabled:opacity-60"
+                className="w-full py-2.5 rounded-xl bg-[#D4AF37] text-slate-950 font-semibold hover:bg-[#E2C052] disabled:opacity-60"
               >
                 {submittingAuth ? "Updating..." : "Verify OTP & Reset Password"}
               </button>
@@ -697,20 +697,20 @@ export default function BharatPipsApp() {
   );
 
   return (
-    <div className="min-h-screen bg-[#0B0E14] text-slate-100 flex flex-col">
-      <header className="sticky top-0 z-30 border-b border-slate-800/90 bg-[#0E131D]/95 backdrop-blur px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+    <div className="min-h-screen bg-[#08090C] text-slate-100 flex flex-col">
+      <header className="sticky top-0 z-30 border-b border-slate-800/90 bg-[#0C0E14]/95 backdrop-blur px-4 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <img src="/logo.png" alt="BharatPips" style={{ height: "38px", width: "auto", maxWidth: "150px", objectFit: "contain" }} className="rounded-lg bg-[#131926] px-2 py-1 border border-slate-700/80 shrink-0" />
           <TraderAvatarBadge avatarId={me.avatarId} size="sm" />
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-mono num-tabular font-semibold">
+              <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-[#D4AF37]/15 text-[#E5C667] border border-[#D4AF37]/30 font-mono num-tabular font-semibold">
                 #{me.userId}
               </span>
               <span
                 className={`text-[11px] px-2 py-0.5 rounded-full border ${
                   me.kyc.status === "Verified"
-                    ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+                    ? "bg-[#D4AF37]/15 text-[#E5C667] border-[#D4AF37]/30"
                     : "bg-amber-500/15 text-amber-300 border-amber-500/30"
                 }`}
               >
@@ -742,7 +742,7 @@ export default function BharatPipsApp() {
           className={`mx-4 mt-3 px-4 py-2.5 rounded-xl border text-xs flex items-center justify-between ${
             bannerMsg.tone === "err"
               ? "bg-rose-950/60 border-rose-500/40 text-rose-200"
-              : "bg-slate-900 border-emerald-500/40 text-emerald-200"
+              : "bg-slate-900 border-[#D4AF37]/40 text-emerald-200"
           }`}
         >
           <span>{bannerMsg.text}</span>
@@ -795,8 +795,8 @@ export default function BharatPipsApp() {
                 <div>
                   <h3 className="text-base font-bold text-white">{inspectedTrader.nickname}</h3>
                   <div className="flex items-center gap-2 mt-0.5">
-                    <span className="text-xs font-mono num-tabular text-indigo-300">#{inspectedTrader.userId}</span>
-                    <span className="text-[11px] px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-emerald-300">
+                    <span className="text-xs font-mono num-tabular text-[#E5C667]">#{inspectedTrader.userId}</span>
+                    <span className="text-[11px] px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-[#E5C667]">
                       {inspectedTrader.tradingStyle}
                     </span>
                   </div>
@@ -814,13 +814,13 @@ export default function BharatPipsApp() {
             <div className="grid grid-cols-3 gap-2 text-xs">
               <div className="p-3 rounded-xl bg-slate-900/90 border border-slate-800">
                 <div className="text-[10px] text-slate-400">Record</div>
-                <div className="font-mono num-tabular font-bold text-cyan-300 mt-0.5">
+                <div className="font-mono num-tabular font-bold text-slate-100 mt-0.5">
                   {inspectedTrader.wins}W / {inspectedTrader.losses}L
                 </div>
               </div>
               <div className="p-3 rounded-xl bg-slate-900/90 border border-slate-800">
                 <div className="text-[10px] text-slate-400">Streak</div>
-                <div className="font-mono num-tabular font-bold text-emerald-400 mt-0.5">{inspectedTrader.streak}</div>
+                <div className="font-mono num-tabular font-bold text-[#D4AF37] mt-0.5">{inspectedTrader.streak}</div>
               </div>
               <div className="p-3 rounded-xl bg-slate-900/90 border border-slate-800">
                 <div className="text-[10px] text-slate-400">Likes</div>
@@ -855,7 +855,7 @@ export default function BharatPipsApp() {
                     const res = await sendFriendRequest(inspectedTrader.userId);
                     notify(res.message, res.ok ? "ok" : "err");
                   }}
-                  className="flex-1 py-2.5 px-3 rounded-xl bg-emerald-500 text-slate-950 font-semibold text-xs hover:bg-emerald-400 disabled:opacity-60"
+                  className="flex-1 py-2.5 px-3 rounded-xl bg-[#D4AF37] text-slate-950 font-semibold text-xs hover:bg-[#E2C052] disabled:opacity-60"
                 >
                   {state.outgoingRequests.includes(inspectedTrader.userId) ? "Request Sent" : "Add Friend"}
                 </button>
@@ -886,7 +886,7 @@ export default function BharatPipsApp() {
                   dismissLossPopup();
                   setTab("overview");
                 }}
-                className="flex-1 py-2.5 px-3 rounded-xl bg-emerald-500 text-slate-950 font-semibold text-xs hover:bg-emerald-400 transition"
+                className="flex-1 py-2.5 px-3 rounded-xl bg-[#D4AF37] text-slate-950 font-semibold text-xs hover:bg-[#E2C052] transition"
               >
                 Take Break
               </button>
@@ -902,14 +902,14 @@ export default function BharatPipsApp() {
       )}
 
       <div className="flex-1 flex flex-col md:flex-row">
-        <aside className="hidden md:flex md:w-56 shrink-0 flex-col border-r border-slate-800/80 bg-[#0D121B] p-3 gap-1">
+        <aside className="hidden md:flex md:w-56 shrink-0 flex-col border-r border-slate-800/80 bg-[#0B0D12] p-3 gap-1">
           {settingsMenuItems.map((item) => (
             <button
               key={item.id}
               onClick={() => setTab(item.id)}
               className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium text-left transition ${
                 tab === item.id
-                  ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
+                  ? "bg-[#D4AF37]/15 text-[#E5C667] border border-[#D4AF37]/30"
                   : "text-slate-400 hover:bg-slate-900 hover:text-slate-200"
               }`}
             >
@@ -931,7 +931,7 @@ export default function BharatPipsApp() {
             <div className="rounded-2xl tactile-card animate-pop-in p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <h1 className="text-base font-bold text-white flex items-center gap-2">
-                  <Settings className="w-4 h-4 text-emerald-400" /> Settings
+                  <Settings className="w-4 h-4 text-[#D4AF37]" /> Settings
                 </h1>
                 <span className="text-xs font-mono num-tabular text-slate-400">#{me.userId}</span>
               </div>
@@ -942,9 +942,9 @@ export default function BharatPipsApp() {
                     key={item.id}
                     type="button"
                     onClick={() => setTab(item.id)}
-                    className="flex items-center gap-2.5 p-3 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-emerald-500/40 text-xs font-medium text-slate-200 text-left transition"
+                    className="flex items-center gap-2.5 p-3 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-[#D4AF37]/40 text-xs font-medium text-slate-200 text-left transition"
                   >
-                    <span className="text-emerald-400">{item.icon}</span>
+                    <span className="text-[#D4AF37]">{item.icon}</span>
                     <span>{item.label}</span>
                   </button>
                 ))}
@@ -973,14 +973,14 @@ export default function BharatPipsApp() {
                         <button
                           type="button"
                           onClick={handleCopyAccountId}
-                          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/35 font-mono num-tabular text-xs font-semibold hover:bg-indigo-500/25 transition"
+                          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-800/80 text-[#E5C667] border border-slate-700 font-mono num-tabular text-xs font-semibold hover:bg-slate-200/25 transition"
                         >
                           <span>#{me.userId}</span>
-                          {copiedId ? <Check className="w-3 h-3 text-emerald-300" /> : <Copy className="w-3 h-3" />}
+                          {copiedId ? <Check className="w-3 h-3 text-[#E5C667]" /> : <Copy className="w-3 h-3" />}
                         </button>
                       </div>
                       <p className="text-xs text-slate-400 mt-1">
-                        {me.roleTitle} • <span className="text-emerald-300">{me.tradingStyle}</span> •{" "}
+                        {me.roleTitle} • <span className="text-[#E5C667]">{me.tradingStyle}</span> •{" "}
                         <span className="text-slate-300">{currentAvatar.label}</span> • Alert:{" "}
                         <span className="font-mono num-tabular text-amber-300">{me.drawdownAlertPct}%</span>
                       </p>
@@ -1005,7 +1005,7 @@ export default function BharatPipsApp() {
                     </button>
                     <button
                       onClick={() => setTab("wallet")}
-                      className="py-2 px-3.5 rounded-xl bg-emerald-500 text-slate-950 font-semibold text-xs hover:bg-emerald-400 transition"
+                      className="py-2 px-3.5 rounded-xl bg-[#D4AF37] text-slate-950 font-semibold text-xs hover:bg-[#E2C052] transition"
                     >
                       + Topup BP
                     </button>
@@ -1015,14 +1015,14 @@ export default function BharatPipsApp() {
                 <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800/80 space-y-1.5">
                   <div className="flex items-center justify-between text-xs gap-2">
                     <span className="inline-flex items-center gap-1.5 text-slate-200">
-                      <Target className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                      <Target className="w-3.5 h-3.5 text-[#D4AF37] shrink-0" />
                       <span>{me.goalTitle || "Trading Goal"}</span>
                     </span>
-                    <span className="font-mono num-tabular text-emerald-300 font-semibold tabular-nums">{clampedGoalPct}%</span>
+                    <span className="font-mono num-tabular text-[#E5C667] font-semibold tabular-nums">{clampedGoalPct}%</span>
                   </div>
                   <div className="h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-emerald-500 transition-all duration-300"
+                      className="h-full rounded-full bg-[#D4AF37] transition-all duration-300"
                       style={{ width: `${clampedGoalPct}%` }}
                     />
                   </div>
@@ -1038,13 +1038,13 @@ export default function BharatPipsApp() {
                 </div>
                 <div className="p-4 rounded-2xl tactile-card animate-pop-in">
                   <div className="text-[11px] text-slate-400">Win Rate</div>
-                  <div className="text-lg font-mono num-tabular font-bold text-cyan-300 tabular-nums mt-0.5">
+                  <div className="text-lg font-mono num-tabular font-bold text-slate-100 tabular-nums mt-0.5">
                     {winRatePct}% <span className="text-xs text-slate-400 font-normal">({me.wins}W/{me.losses}L)</span>
                   </div>
                 </div>
                 <div className="p-4 rounded-2xl tactile-card animate-pop-in">
                   <div className="text-[11px] text-slate-400">Streak & Events</div>
-                  <div className="text-lg font-mono num-tabular font-bold text-emerald-400 tabular-nums mt-0.5">
+                  <div className="text-lg font-mono num-tabular font-bold text-[#D4AF37] tabular-nums mt-0.5">
                     {me.streak} <span className="text-xs text-slate-400 font-normal">• {activeCompsCount + activeBattlesCount}</span>
                   </div>
                 </div>
@@ -1057,12 +1057,12 @@ export default function BharatPipsApp() {
               <div className="rounded-2xl tactile-card animate-pop-in p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <BarChart3 className="w-4 h-4 text-emerald-400" />
+                    <BarChart3 className="w-4 h-4 text-[#D4AF37]" />
                     <h2 className="text-xs sm:text-sm font-bold text-white">Performance Report</h2>
                     <span
                       className={`text-[11px] px-2 py-0.5 rounded-full border inline-flex items-center gap-1 ${
                         me.publicReports
-                          ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/30"
+                          ? "bg-[#D4AF37]/10 text-[#E5C667] border-[#D4AF37]/30"
                           : "bg-slate-800 text-slate-400 border-slate-700"
                       }`}
                     >
@@ -1076,7 +1076,7 @@ export default function BharatPipsApp() {
                       type="button"
                       onClick={() => setReportTab("weekly")}
                       className={`px-2.5 py-1 rounded-md transition ${
-                        reportTab === "weekly" ? "bg-emerald-500 text-slate-950 font-semibold" : "text-slate-400 hover:text-white"
+                        reportTab === "weekly" ? "bg-[#D4AF37] text-slate-950 font-semibold" : "text-slate-400 hover:text-white"
                       }`}
                     >
                       Weekly
@@ -1085,7 +1085,7 @@ export default function BharatPipsApp() {
                       type="button"
                       onClick={() => setReportTab("monthly")}
                       className={`px-2.5 py-1 rounded-md transition ${
-                        reportTab === "monthly" ? "bg-emerald-500 text-slate-950 font-semibold" : "text-slate-400 hover:text-white"
+                        reportTab === "monthly" ? "bg-[#D4AF37] text-slate-950 font-semibold" : "text-slate-400 hover:text-white"
                       }`}
                     >
                       Monthly
@@ -1097,7 +1097,7 @@ export default function BharatPipsApp() {
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
                     <div className="p-3 rounded-xl bg-slate-900/80 border border-slate-800">
                       <div className="text-slate-400 flex items-center gap-1">
-                        <Calendar className="w-3.5 h-3.5 text-emerald-400" /> Weekly Record
+                        <Calendar className="w-3.5 h-3.5 text-[#D4AF37]" /> Weekly Record
                       </div>
                       <div className="font-mono num-tabular font-bold text-white mt-1">{me.wins}W / {me.losses}L</div>
                     </div>
@@ -1107,22 +1107,22 @@ export default function BharatPipsApp() {
                     </div>
                     <div className="p-3 rounded-xl bg-slate-900/80 border border-slate-800">
                       <div className="text-slate-400">Style</div>
-                      <div className="font-bold text-emerald-300 mt-1">{me.tradingStyle}</div>
+                      <div className="font-bold text-[#E5C667] mt-1">{me.tradingStyle}</div>
                     </div>
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
                     <div className="p-3 rounded-xl bg-slate-900/80 border border-slate-800">
                       <div className="text-slate-400">Monthly Win Rate</div>
-                      <div className="font-mono num-tabular font-bold text-cyan-300 mt-1">{winRatePct}%</div>
+                      <div className="font-mono num-tabular font-bold text-slate-100 mt-1">{winRatePct}%</div>
                     </div>
                     <div className="p-3 rounded-xl bg-slate-900/80 border border-slate-800">
                       <div className="text-slate-400">Best Streak</div>
-                      <div className="font-mono num-tabular font-bold text-emerald-400 mt-1">{Math.max(me.streak, me.bestStreak)}</div>
+                      <div className="font-mono num-tabular font-bold text-[#D4AF37] mt-1">{Math.max(me.streak, me.bestStreak)}</div>
                     </div>
                     <div className="p-3 rounded-xl bg-slate-900/80 border border-slate-800">
                       <div className="text-slate-400">Active Events</div>
-                      <div className="font-mono num-tabular font-bold text-indigo-300 mt-1">{activeCompsCount + activeBattlesCount}</div>
+                      <div className="font-mono num-tabular font-bold text-[#E5C667] mt-1">{activeCompsCount + activeBattlesCount}</div>
                     </div>
                   </div>
                 )}
@@ -1131,12 +1131,12 @@ export default function BharatPipsApp() {
               <form onSubmit={handleProfileSave} className="rounded-2xl tactile-card animate-pop-in p-5 space-y-4">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <h2 className="text-sm font-bold text-white flex items-center gap-1.5">
-                    <Sparkles className="w-4 h-4 text-emerald-400" /> Profile Settings (#{me.userId})
+                    <Sparkles className="w-4 h-4 text-[#D4AF37]" /> Profile Settings (#{me.userId})
                   </h2>
                   <button
                     type="submit"
                     disabled={savingProfile}
-                    className="px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-semibold text-xs hover:bg-emerald-400 disabled:opacity-60 transition"
+                    className="px-4 py-2 rounded-xl bg-[#D4AF37] text-slate-950 font-semibold text-xs hover:bg-[#E2C052] disabled:opacity-60 transition"
                   >
                     {savingProfile ? "Saving..." : "Save Profile"}
                   </button>
@@ -1168,7 +1168,7 @@ export default function BharatPipsApp() {
                             onClick={() => setProfileAvatarInput(av.id)}
                             className={`flex flex-col items-center p-1.5 rounded-lg border transition ${
                               active
-                                ? "bg-emerald-500/20 border-emerald-400 text-white"
+                                ? "bg-[#D4AF37]/20 border-[#E5C667] text-white"
                                 : "bg-slate-900/70 border-slate-800/90 text-slate-400 hover:border-slate-600"
                             }`}
                           >
@@ -1247,7 +1247,7 @@ export default function BharatPipsApp() {
                     onClick={() => setProfilePublicReportsInput(!profilePublicReportsInput)}
                     className={`px-3 py-1 rounded-lg font-semibold transition ${
                       profilePublicReportsInput
-                        ? "bg-emerald-500 text-slate-950"
+                        ? "bg-[#D4AF37] text-slate-950"
                         : "bg-slate-800 text-slate-300 border border-slate-700"
                     }`}
                   >
@@ -1272,7 +1272,7 @@ export default function BharatPipsApp() {
                       }}
                       className={`px-3 py-1.5 rounded-lg font-semibold transition ${
                         chartArenaType === "competition"
-                          ? "bg-emerald-500 text-slate-950"
+                          ? "bg-[#D4AF37] text-slate-950"
                           : "text-slate-400 hover:text-white"
                       }`}
                     >
@@ -1289,7 +1289,7 @@ export default function BharatPipsApp() {
                       }}
                       className={`px-3 py-1.5 rounded-lg font-semibold transition ${
                         chartArenaType === "battle"
-                          ? "bg-emerald-500 text-slate-950"
+                          ? "bg-[#D4AF37] text-slate-950"
                           : "text-slate-400 hover:text-white"
                       }`}
                     >
@@ -1304,7 +1304,7 @@ export default function BharatPipsApp() {
                     <span className="text-slate-300">
                       Equity: <strong className="text-amber-300">{activeAcc ? computedEquity.toFixed(2) : "0.00"}</strong>
                     </span>
-                    <span className={liveFloatingPnl >= 0 ? "text-emerald-400 font-bold" : "text-rose-400 font-bold"}>
+                    <span className={liveFloatingPnl >= 0 ? "text-[#D4AF37] font-bold" : "text-rose-400 font-bold"}>
                       Live P&L: {liveFloatingPnl >= 0 ? `+${liveFloatingPnl.toFixed(2)}` : liveFloatingPnl.toFixed(2)}
                     </span>
                   </div>
@@ -1317,7 +1317,7 @@ export default function BharatPipsApp() {
                       <button
                         type="button"
                         onClick={() => setTab(chartArenaType === "battle" ? "battles" : "competitions")}
-                        className="px-3 py-1 rounded-lg bg-emerald-500 text-slate-950 font-semibold text-xs"
+                        className="px-3 py-1 rounded-lg bg-[#D4AF37] text-slate-950 font-semibold text-xs"
                       >
                         {chartArenaType === "battle" ? "Join or Start a Battle" : "Join Competition"}
                       </button>
@@ -1367,7 +1367,7 @@ export default function BharatPipsApp() {
                         onClick={() => setSelectedSymbol(m.symbol)}
                         className={`px-2.5 py-1 rounded-lg text-xs font-mono num-tabular transition ${
                           selectedSymbol === m.symbol
-                            ? "bg-emerald-500 text-slate-950 font-semibold"
+                            ? "bg-[#D4AF37] text-slate-950 font-semibold"
                             : "bg-slate-900 text-slate-300 border border-slate-800"
                         }`}
                       >
@@ -1384,7 +1384,7 @@ export default function BharatPipsApp() {
                         onClick={() => setTimeframe(tf)}
                         className={`px-2 py-1 rounded-md text-xs font-mono num-tabular transition ${
                           timeframe === tf
-                            ? "bg-indigo-500 text-white font-semibold"
+                            ? "bg-slate-200 text-slate-950 font-semibold"
                             : "bg-slate-900 text-slate-400 hover:text-white"
                         }`}
                       >
@@ -1462,7 +1462,7 @@ export default function BharatPipsApp() {
                         calcRequiredCapitalForLots(orderLots, liveMarketPrice) > (activeAcc?.balance || 0)
                       }
                       onClick={() => { triggerHaptic([12, 20, 12]); handlePlaceOrder("BUY"); }}
-                      className="flex-1 py-2 px-2 rounded-xl bg-emerald-500 text-slate-950 font-bold text-[11px] hover:bg-emerald-400 disabled:opacity-50 leading-tight"
+                      className="flex-1 py-2 px-2 rounded-xl bg-[#D4AF37] text-slate-950 font-bold text-[11px] hover:bg-[#E2C052] disabled:opacity-50 leading-tight"
                     >
                       <div>BUY (Ask)</div>
                       <div className="font-mono num-tabular text-[10px]">
@@ -1509,7 +1509,7 @@ export default function BharatPipsApp() {
                       type="button"
                       onClick={() => setHistoryFilter("running")}
                       className={`px-3 py-1 rounded-md transition ${
-                        historyFilter === "running" ? "bg-emerald-500 text-slate-950 font-semibold" : "text-slate-400"
+                        historyFilter === "running" ? "bg-[#D4AF37] text-slate-950 font-semibold" : "text-slate-400"
                       }`}
                     >
                       Running ({runningPositions.length})
@@ -1518,7 +1518,7 @@ export default function BharatPipsApp() {
                       type="button"
                       onClick={() => setHistoryFilter("closed")}
                       className={`px-3 py-1 rounded-md transition ${
-                        historyFilter === "closed" ? "bg-emerald-500 text-slate-950 font-semibold" : "text-slate-400"
+                        historyFilter === "closed" ? "bg-[#D4AF37] text-slate-950 font-semibold" : "text-slate-400"
                       }`}
                     >
                       Closed ({closedPositions.length})
@@ -1541,7 +1541,7 @@ export default function BharatPipsApp() {
                             className="p-3 rounded-xl bg-slate-900/90 border border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs"
                           >
                             <div>
-                              <span className={`font-mono num-tabular font-bold ${p.side === "BUY" ? "text-emerald-400" : "text-rose-400"}`}>
+                              <span className={`font-mono num-tabular font-bold ${p.side === "BUY" ? "text-[#D4AF37]" : "text-rose-400"}`}>
                                 {p.side}
                               </span>{" "}
                               <strong className="font-mono num-tabular">{p.lots} lot {p.symbol}</strong> @{" "}
@@ -1549,7 +1549,7 @@ export default function BharatPipsApp() {
                               <span className="font-mono num-tabular">{p.swapCost}</span>
                             </div>
                             <div className="flex items-center gap-2.5">
-                              <span className={`font-mono num-tabular font-bold tabular-nums ${pnlVal >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
+                              <span className={`font-mono num-tabular font-bold tabular-nums ${pnlVal >= 0 ? "text-[#D4AF37]" : "text-rose-400"}`}>
                                 {pnlVal >= 0 ? `+${pnlVal.toFixed(2)}` : pnlVal.toFixed(2)}
                               </span>
                               <button
@@ -1578,7 +1578,7 @@ export default function BharatPipsApp() {
                         className="p-3 rounded-xl bg-slate-900/90 border border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs"
                       >
                         <div>
-                          <span className={`font-mono num-tabular font-bold ${p.side === "BUY" ? "text-emerald-400" : "text-rose-400"}`}>
+                          <span className={`font-mono num-tabular font-bold ${p.side === "BUY" ? "text-[#D4AF37]" : "text-rose-400"}`}>
                             {p.side}
                           </span>{" "}
                           <strong className="font-mono num-tabular">{p.lots} lot {p.symbol}</strong> • Entry{" "}
@@ -1586,7 +1586,7 @@ export default function BharatPipsApp() {
                           <span className="font-mono num-tabular">{p.closePrice ?? p.entryPrice}</span>
                           {p.closeReason && <span className="text-slate-400 ml-1.5">({p.closeReason})</span>}
                         </div>
-                        <span className={`font-mono num-tabular font-bold tabular-nums ${p.pnl >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
+                        <span className={`font-mono num-tabular font-bold tabular-nums ${p.pnl >= 0 ? "text-[#D4AF37]" : "text-rose-400"}`}>
                           {p.pnl >= 0 ? `+${p.pnl.toFixed(2)}` : p.pnl.toFixed(2)}
                         </span>
                       </div>
@@ -1614,12 +1614,12 @@ export default function BharatPipsApp() {
               </div>
 
               {state.competitions.length === 0 ? (
-                <div className="rounded-xl bg-[#111722] border border-slate-800 p-6 text-center space-y-3">
+                <div className="rounded-xl bg-[#10131A] border border-slate-800 p-6 text-center space-y-3">
                   <p className="text-sm text-slate-300 select-none">No active competitions right now.</p>
                   <button
                     type="button"
                     onClick={() => setTab("battles")}
-                    className="min-h-12 px-5 py-3 rounded-xl bg-emerald-500 text-slate-950 font-semibold text-sm hover:bg-emerald-400"
+                    className="min-h-12 px-5 py-3 rounded-xl bg-[#D4AF37] text-slate-950 font-semibold text-sm hover:bg-[#E2C052]"
                   >
                     Go to Battles
                   </button>
@@ -1637,7 +1637,7 @@ export default function BharatPipsApp() {
                     return (
                       <div
                         key={comp.id}
-                        className="rounded-xl bg-[#111722] border border-slate-800 p-4 flex flex-col justify-between gap-4"
+                        className="rounded-xl bg-[#10131A] border border-slate-800 p-4 flex flex-col justify-between gap-4"
                       >
                         <div className="space-y-3">
                           <div className="flex items-center justify-between gap-2">
@@ -1654,19 +1654,19 @@ export default function BharatPipsApp() {
                           </h2>
 
                           <div className="grid grid-cols-3 gap-2 pt-1 text-xs">
-                            <div className="rounded-lg bg-[#0d121b] border border-slate-800/80 p-2.5">
+                            <div className="rounded-lg bg-[#0B0D12] border border-slate-800/80 p-2.5">
                               <div className="text-slate-400 select-none">Entry</div>
                               <div className="font-mono font-semibold text-white mt-0.5 select-none">
                                 {feeDisplay} BP
                               </div>
                             </div>
-                            <div className="rounded-lg bg-[#0d121b] border border-slate-800/80 p-2.5">
+                            <div className="rounded-lg bg-[#0B0D12] border border-slate-800/80 p-2.5">
                               <div className="text-slate-400 select-none">Prize</div>
                               <div className="font-mono font-semibold text-amber-400 mt-0.5 select-none">
                                 {comp.prizePoolBp.toLocaleString()} BP
                               </div>
                             </div>
-                            <div className="rounded-lg bg-[#0d121b] border border-slate-800/80 p-2.5">
+                            <div className="rounded-lg bg-[#0B0D12] border border-slate-800/80 p-2.5">
                               <div className="text-slate-400 select-none">Seats</div>
                               <div className="font-mono font-semibold text-white mt-0.5 select-none">
                                 {comp.joinedIds.length}/{comp.maxEntries}
@@ -1695,7 +1695,7 @@ export default function BharatPipsApp() {
                                 selectTradingAccount(myAcc.id);
                                 setTab("trade");
                               }}
-                              className="w-full min-h-12 px-4 py-3 rounded-xl bg-emerald-500 text-slate-950 font-semibold text-sm hover:bg-emerald-400"
+                              className="w-full min-h-12 px-4 py-3 rounded-xl bg-[#D4AF37] text-slate-950 font-semibold text-sm hover:bg-[#E2C052]"
                             >
                               Open Chart
                             </button>
@@ -1710,7 +1710,7 @@ export default function BharatPipsApp() {
                               className={`w-full min-h-12 px-4 py-3 rounded-xl font-semibold text-sm ${
                                 waitlisted
                                   ? "bg-slate-800 text-amber-400 border border-slate-700"
-                                  : "bg-emerald-500 text-slate-950 hover:bg-emerald-400"
+                                  : "bg-[#D4AF37] text-slate-950 hover:bg-[#E2C052]"
                               }`}
                             >
                               {waitlisted ? "Waitlisted" : `Join (${feeDisplay} BP)`}
@@ -1730,7 +1730,7 @@ export default function BharatPipsApp() {
               <div className="space-y-4">
                 <div className="rounded-2xl tactile-card animate-pop-in p-4 space-y-3">
                   <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                    <Search className="w-4 h-4 text-emerald-400" /> Search Player
+                    <Search className="w-4 h-4 text-[#D4AF37]" /> Search Player
                   </h3>
                   <input
                     value={playerSearchQuery}
@@ -1760,12 +1760,12 @@ export default function BharatPipsApp() {
                                 <TraderAvatarBadge avatarId={u.avatarId} size="sm" />
                                 <div className="truncate">
                                   <div className="font-semibold text-white truncate">{u.nickname}</div>
-                                  <div className="text-[11px] font-mono num-tabular text-indigo-300">#{u.userId}</div>
+                                  <div className="text-[11px] font-mono num-tabular text-[#E5C667]">#{u.userId}</div>
                                 </div>
                               </button>
 
                               {isFriend ? (
-                                <span className="px-2 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 text-[11px]">
+                                <span className="px-2 py-1 rounded-lg bg-[#D4AF37]/15 text-[#E5C667] text-[11px]">
                                   Friend
                                 </span>
                               ) : (
@@ -1776,7 +1776,7 @@ export default function BharatPipsApp() {
                                     const res = await sendFriendRequest(u.userId);
                                     notify(res.message, res.ok ? "ok" : "err");
                                   }}
-                                  className="px-2.5 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-semibold text-[11px] inline-flex items-center gap-1 disabled:opacity-60 shrink-0"
+                                  className="px-2.5 py-1.5 rounded-lg bg-[#D4AF37] text-slate-950 font-semibold text-[11px] inline-flex items-center gap-1 disabled:opacity-60 shrink-0"
                                 >
                                   <UserPlus className="w-3 h-3" />
                                   <span>{isSent ? "Sent" : "Request"}</span>
@@ -1828,7 +1828,7 @@ export default function BharatPipsApp() {
                                   const res = await acceptFriendRequest(reqId);
                                   notify(res.message, res.ok ? "ok" : "err");
                                 }}
-                                className="px-2 py-1 rounded-md bg-emerald-500 text-slate-950 font-semibold text-[11px]"
+                                className="px-2 py-1 rounded-md bg-[#D4AF37] text-slate-950 font-semibold text-[11px]"
                               >
                                 Accept
                               </button>
@@ -1853,9 +1853,9 @@ export default function BharatPipsApp() {
                 <div className="rounded-2xl tactile-card animate-pop-in p-4 space-y-2.5">
                   <h3 className="text-sm font-bold text-white flex items-center justify-between">
                     <span className="flex items-center gap-2">
-                      <Users className="w-4 h-4 text-emerald-400" /> Friends List
+                      <Users className="w-4 h-4 text-[#D4AF37]" /> Friends List
                     </span>
-                    <span className="text-xs font-mono num-tabular text-emerald-300">{state.friends.length}</span>
+                    <span className="text-xs font-mono num-tabular text-[#E5C667]">{state.friends.length}</span>
                   </h3>
 
                   {state.friends.length === 0 ? (
@@ -1869,7 +1869,7 @@ export default function BharatPipsApp() {
                             key={fid}
                             type="button"
                             onClick={() => setInspectedUserId(fid)}
-                            className="w-full flex items-center justify-between p-2.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-emerald-500/40 text-xs text-left transition"
+                            className="w-full flex items-center justify-between p-2.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-[#D4AF37]/40 text-xs text-left transition"
                           >
                             <span className="flex items-center gap-2.5 min-w-0">
                               <TraderAvatarBadge avatarId={fUser?.avatarId} size="sm" />
@@ -1878,7 +1878,7 @@ export default function BharatPipsApp() {
                                 <span className="text-[11px] font-mono num-tabular text-slate-400">#{fid}</span>
                               </span>
                             </span>
-                            <span className="text-[11px] text-emerald-300 shrink-0">Inspect</span>
+                            <span className="text-[11px] text-[#E5C667] shrink-0">Inspect</span>
                           </button>
                         );
                       })}
@@ -1942,7 +1942,7 @@ export default function BharatPipsApp() {
                       setCreatingRoom(false);
                       notify(res.message, res.ok ? "ok" : "err");
                     }}
-                    className="px-4 py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-semibold text-xs hover:bg-emerald-400 disabled:opacity-60"
+                    className="px-4 py-2.5 rounded-xl bg-[#D4AF37] text-slate-950 font-semibold text-xs hover:bg-[#E2C052] disabled:opacity-60"
                   >
                     {creatingRoom ? "Creating..." : "Create Room (100 BP)"}
                   </button>
@@ -1955,7 +1955,7 @@ export default function BharatPipsApp() {
                       onClick={() => setBattleViewTab("active")}
                       className={`px-3 py-1.5 rounded-lg font-semibold transition ${
                         battleViewTab === "active"
-                          ? "bg-emerald-500 text-slate-950"
+                          ? "bg-[#D4AF37] text-slate-950"
                           : "text-slate-400 hover:text-white"
                       }`}
                     >
@@ -1966,7 +1966,7 @@ export default function BharatPipsApp() {
                       onClick={() => setBattleViewTab("history")}
                       className={`px-3 py-1.5 rounded-lg font-semibold transition ${
                         battleViewTab === "history"
-                          ? "bg-emerald-500 text-slate-950"
+                          ? "bg-[#D4AF37] text-slate-950"
                           : "text-slate-400 hover:text-white"
                       }`}
                     >
@@ -2000,11 +2000,11 @@ export default function BharatPipsApp() {
                             <div className="flex items-start justify-between flex-wrap gap-2">
                               <div>
                                 <div className="flex items-center gap-2 flex-wrap">
-                                  <span className="text-xs font-mono num-tabular font-bold text-indigo-300">{room.roomId}</span>
+                                  <span className="text-xs font-mono num-tabular font-bold text-[#E5C667]">{room.roomId}</span>
                                   <span
                                     className={`text-[11px] px-2 py-0.5 rounded-full border ${
                                       room.status === "Live"
-                                        ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+                                        ? "bg-[#D4AF37]/15 text-[#E5C667] border-[#D4AF37]/30"
                                         : "bg-amber-500/15 text-amber-300 border-amber-500/30"
                                     }`}
                                   >
@@ -2028,7 +2028,7 @@ export default function BharatPipsApp() {
                                       setBusyRoomId(null);
                                       notify(res.message, res.ok ? "ok" : "err");
                                     }}
-                                    className="px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-semibold text-xs"
+                                    className="px-3 py-1.5 rounded-lg bg-[#D4AF37] text-slate-950 font-semibold text-xs"
                                   >
                                     Accept Invite
                                   </button>
@@ -2058,7 +2058,7 @@ export default function BharatPipsApp() {
                                         setBusyRoomId(null);
                                         notify(res.message, res.ok ? "ok" : "err");
                                       }}
-                                      className="px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-semibold text-xs"
+                                      className="px-3 py-1.5 rounded-lg bg-[#D4AF37] text-slate-950 font-semibold text-xs"
                                     >
                                       Start
                                     </button>
@@ -2086,7 +2086,7 @@ export default function BharatPipsApp() {
                                       if (myBattleAcc) selectTradingAccount(myBattleAcc.id);
                                       setTab("trade");
                                     }}
-                                    className="px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-semibold text-xs"
+                                    className="px-3 py-1.5 rounded-lg bg-[#D4AF37] text-slate-950 font-semibold text-xs"
                                   >
                                     Trade
                                   </button>
@@ -2139,7 +2139,7 @@ export default function BharatPipsApp() {
                                     }
                                     notify(res.message, res.ok ? "ok" : "err");
                                   }}
-                                  className="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-600 text-emerald-300 font-semibold"
+                                  className="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-600 text-[#E5C667] font-semibold"
                                 >
                                   Invite
                                 </button>
@@ -2168,7 +2168,7 @@ export default function BharatPipsApp() {
                                       <strong className="font-mono num-tabular">{p.userId}</strong> ({p.nickname})
                                     </span>
                                   </button>
-                                  <span className={`font-mono num-tabular font-bold tabular-nums ${p.pnlPct >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
+                                  <span className={`font-mono num-tabular font-bold tabular-nums ${p.pnlPct >= 0 ? "text-[#D4AF37]" : "text-rose-400"}`}>
                                     {p.pnlPct >= 0 ? `+${p.pnlPct}%` : `${p.pnlPct}%`}
                                   </span>
                                 </div>
@@ -2184,7 +2184,7 @@ export default function BharatPipsApp() {
                                   ) : (
                                     roomMessages.map((cm) => (
                                       <div key={cm.id} className="text-xs">
-                                        <span className="font-mono num-tabular text-emerald-300">{cm.senderNick}:</span>{" "}
+                                        <span className="font-mono num-tabular text-[#E5C667]">{cm.senderNick}:</span>{" "}
                                         <span className="text-slate-200">{cm.text}</span>{" "}
                                         <span className="text-[10px] text-slate-500">{cm.timestamp}</span>
                                       </div>
@@ -2208,7 +2208,7 @@ export default function BharatPipsApp() {
                                       if (!res.ok && res.error) notify(res.error, "err");
                                       else setRoomChatInputs((prev) => ({ ...prev, [room.roomId]: "" }));
                                     }}
-                                    className="px-3 py-1.5 rounded-xl bg-emerald-500 text-slate-950 font-semibold inline-flex items-center gap-1"
+                                    className="px-3 py-1.5 rounded-xl bg-[#D4AF37] text-slate-950 font-semibold inline-flex items-center gap-1"
                                   >
                                     <Send className="w-3.5 h-3.5" />
                                     <span>Send</span>
@@ -2264,7 +2264,7 @@ export default function BharatPipsApp() {
                               </button>
                               <span
                                 className={`font-mono num-tabular font-bold tabular-nums ${
-                                  p.pnlPct >= 0 ? "text-emerald-400" : "text-rose-400"
+                                  p.pnlPct >= 0 ? "text-[#D4AF37]" : "text-rose-400"
                                 }`}
                               >
                                 {p.pnlPct >= 0 ? `+${p.pnlPct}%` : `${p.pnlPct}%`}
@@ -2304,7 +2304,7 @@ export default function BharatPipsApp() {
                 </div>
                 <button
                   type="submit"
-                  className="w-full py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-semibold text-xs hover:bg-emerald-400"
+                  className="w-full py-2.5 rounded-xl bg-[#D4AF37] text-slate-950 font-semibold text-xs hover:bg-[#E2C052]"
                 >
                   Topup BP
                 </button>
@@ -2322,7 +2322,7 @@ export default function BharatPipsApp() {
                           <div className="font-semibold text-white">{tx.note}</div>
                           <div className="text-[11px] text-slate-400">{tx.timestamp}</div>
                         </div>
-                        <div className={`font-mono num-tabular font-bold tabular-nums ${tx.amountBp >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
+                        <div className={`font-mono num-tabular font-bold tabular-nums ${tx.amountBp >= 0 ? "text-[#D4AF37]" : "text-rose-400"}`}>
                           {tx.amountBp >= 0 ? `+${tx.amountBp} BP` : `${tx.amountBp} BP`}
                         </div>
                       </div>
@@ -2392,7 +2392,7 @@ export default function BharatPipsApp() {
                           </div>
                         </div>
                       </button>
-                      <span className={`font-mono num-tabular font-bold tabular-nums ${row.pnlPct >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
+                      <span className={`font-mono num-tabular font-bold tabular-nums ${row.pnlPct >= 0 ? "text-[#D4AF37]" : "text-rose-400"}`}>
                         {row.pnlPct >= 0 ? `+${row.pnlPct}%` : `${row.pnlPct}%`}
                       </span>
                     </div>
@@ -2406,13 +2406,13 @@ export default function BharatPipsApp() {
             <form onSubmit={handleKycSubmit} className="rounded-2xl tactile-card animate-pop-in p-5 space-y-4">
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <h2 className="text-base font-bold text-white flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-emerald-400" /> KYC ({me.userId})
+                  <ShieldCheck className="w-4 h-4 text-[#D4AF37]" /> KYC ({me.userId})
                 </h2>
                 {me.kyc.locked && (
                   <button
                     type="button"
                     onClick={() => setEditingKycDetails((prev) => !prev)}
-                    className="text-xs px-3 py-1 rounded-lg bg-slate-800 border border-slate-600 text-emerald-300 font-semibold hover:bg-slate-700"
+                    className="text-xs px-3 py-1 rounded-lg bg-slate-800 border border-slate-600 text-[#E5C667] font-semibold hover:bg-slate-700"
                   >
                     {editingKycDetails ? "Cancel Edit" : "Edit"}
                   </button>
@@ -2479,7 +2479,7 @@ export default function BharatPipsApp() {
               {!me.kyc.locked && (
                 <button
                   type="submit"
-                  className="px-5 py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-semibold text-xs hover:bg-emerald-400"
+                  className="px-5 py-2.5 rounded-xl bg-[#D4AF37] text-slate-950 font-semibold text-xs hover:bg-[#E2C052]"
                 >
                   Verify & Lock KYC
                 </button>
@@ -2488,7 +2488,7 @@ export default function BharatPipsApp() {
               {me.kyc.locked && editingKycDetails && (
                 <button
                   type="submit"
-                  className="px-5 py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-semibold text-xs hover:bg-emerald-400"
+                  className="px-5 py-2.5 rounded-xl bg-[#D4AF37] text-slate-950 font-semibold text-xs hover:bg-[#E2C052]"
                 >
                   Save Changes
                 </button>
@@ -2500,7 +2500,7 @@ export default function BharatPipsApp() {
             <div className="rounded-2xl tactile-card animate-pop-in p-5 space-y-4">
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <h2 className="text-base font-bold text-white">Support ({rootAdminEmail})</h2>
-                <span className="text-xs font-mono num-tabular px-3 py-1 rounded-full bg-slate-900 border border-slate-700 text-emerald-300 tabular-nums">
+                <span className="text-xs font-mono num-tabular px-3 py-1 rounded-full bg-slate-900 border border-slate-700 text-[#E5C667] tabular-nums">
                   {remaining4h}/10 (4h)
                 </span>
               </div>
@@ -2514,8 +2514,8 @@ export default function BharatPipsApp() {
                       key={m.id}
                       className={`p-2.5 rounded-xl text-xs max-w-lg ${
                         m.senderRole === "admin"
-                          ? "bg-indigo-500/15 border border-indigo-500/30 text-indigo-100"
-                          : "bg-emerald-500/15 border border-emerald-500/30 text-emerald-100 ml-auto"
+                          ? "bg-slate-800/80 border border-indigo-500/30 text-indigo-100"
+                          : "bg-[#D4AF37]/15 border border-[#D4AF37]/30 text-emerald-100 ml-auto"
                       }`}
                     >
                       <div className="text-[10px] opacity-75 mb-0.5">
@@ -2540,7 +2540,7 @@ export default function BharatPipsApp() {
                     if (!res.ok) notify(res.error || "Limit reached", "err");
                     else setChatInput("");
                   }}
-                  className="px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-semibold text-xs"
+                  className="px-4 py-2 rounded-xl bg-[#D4AF37] text-slate-950 font-semibold text-xs"
                 >
                   Send
                 </button>
@@ -2550,7 +2550,7 @@ export default function BharatPipsApp() {
 
           {tab === "admin" && isRootAdmin && (
             <div className="space-y-4">
-              <div className="rounded-2xl bg-[#131822] border border-amber-500/30 p-4 flex items-center justify-between flex-wrap gap-2">
+              <div className="rounded-2xl bg-[#10131A] border border-amber-500/30 p-4 flex items-center justify-between flex-wrap gap-2">
                 <h2 className="text-base font-bold text-white flex items-center gap-2">
                   <Crown className="w-4 h-4 text-amber-400" /> Admin
                 </h2>
@@ -2559,7 +2559,7 @@ export default function BharatPipsApp() {
 
               <div className="rounded-2xl tactile-card animate-pop-in p-4 space-y-3">
                 <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                  <Ticket className="w-4 h-4 text-emerald-400" /> Coupons
+                  <Ticket className="w-4 h-4 text-[#D4AF37]" /> Coupons
                 </h3>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
                   <input
@@ -2625,7 +2625,7 @@ export default function BharatPipsApp() {
                       });
                       notify(`Saved ${newCode}`);
                     }}
-                    className="rounded-xl bg-emerald-500 text-slate-950 font-semibold px-3 py-2"
+                    className="rounded-xl bg-[#D4AF37] text-slate-950 font-semibold px-3 py-2"
                   >
                     Save
                   </button>
@@ -2724,7 +2724,7 @@ export default function BharatPipsApp() {
                       });
                       notify("Published.");
                     }}
-                    className="col-span-2 rounded-xl bg-emerald-500 text-slate-950 font-semibold px-3 py-2"
+                    className="col-span-2 rounded-xl bg-[#D4AF37] text-slate-950 font-semibold px-3 py-2"
                   >
                     Publish
                   </button>
@@ -2757,7 +2757,7 @@ export default function BharatPipsApp() {
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 <div className="rounded-2xl tactile-card animate-pop-in p-4 space-y-3">
                   <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                    <UserCheck className="w-4 h-4 text-emerald-400" /> KYC Lookup
+                    <UserCheck className="w-4 h-4 text-[#D4AF37]" /> KYC Lookup
                   </h3>
                   <input
                     value={kycLookupId}
@@ -2776,7 +2776,7 @@ export default function BharatPipsApp() {
                       <div className="flex gap-2 pt-2">
                         <button
                           onClick={() => adminSetKycStatus(kycLookupId, "Verified")}
-                          className="px-3 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                          className="px-3 py-1 rounded-lg bg-[#D4AF37]/20 text-[#E5C667] border border-[#D4AF37]/30"
                         >
                           Verify
                         </button>
@@ -2843,31 +2843,31 @@ export default function BharatPipsApp() {
         </main>
       </div>
 
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[#0E131D]/95 backdrop-blur border-t border-slate-800 flex justify-around py-2 text-[11px]">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[#0C0E14]/95 backdrop-blur border-t border-slate-800 flex justify-around py-2 text-[11px]">
         <button
           onClick={() => setTab("competitions")}
-          className={`flex flex-col items-center gap-0.5 ${tab === "competitions" ? "text-emerald-400 font-semibold" : "text-slate-400"}`}
+          className={`flex flex-col items-center gap-0.5 ${tab === "competitions" ? "text-[#D4AF37] font-semibold" : "text-slate-400"}`}
         >
           <Trophy className="w-4 h-4" />
           <span>Competitions</span>
         </button>
         <button
           onClick={() => setTab("trade")}
-          className={`flex flex-col items-center gap-0.5 ${tab === "trade" ? "text-emerald-400 font-semibold" : "text-slate-400"}`}
+          className={`flex flex-col items-center gap-0.5 ${tab === "trade" ? "text-[#D4AF37] font-semibold" : "text-slate-400"}`}
         >
           <LineChart className="w-4 h-4" />
           <span>Charts</span>
         </button>
         <button
           onClick={() => setTab("battles")}
-          className={`flex flex-col items-center gap-0.5 ${tab === "battles" ? "text-emerald-400 font-semibold" : "text-slate-400"}`}
+          className={`flex flex-col items-center gap-0.5 ${tab === "battles" ? "text-[#D4AF37] font-semibold" : "text-slate-400"}`}
         >
           <Swords className="w-4 h-4" />
           <span>Battles</span>
         </button>
         <button
           onClick={() => setTab("wallet")}
-          className={`flex flex-col items-center gap-0.5 ${tab === "wallet" ? "text-emerald-400 font-semibold" : "text-slate-400"}`}
+          className={`flex flex-col items-center gap-0.5 ${tab === "wallet" ? "text-[#D4AF37] font-semibold" : "text-slate-400"}`}
         >
           <Wallet className="w-4 h-4" />
           <span>Wallet</span>
@@ -2876,7 +2876,7 @@ export default function BharatPipsApp() {
           onClick={() => setTab("settings")}
           className={`flex flex-col items-center gap-0.5 ${
             ["settings", "profile", "rules", "overview", "kyc", "rank", "support", "admin"].includes(tab)
-              ? "text-emerald-400 font-semibold"
+              ? "text-[#D4AF37] font-semibold"
               : "text-slate-400"
           }`}
         >
@@ -2887,6 +2887,7 @@ export default function BharatPipsApp() {
     </div>
   );
 }
+
 
 
 

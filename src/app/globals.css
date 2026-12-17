@@ -1,8 +1,8 @@
 ﻿@import "tailwindcss";
 
 body {
-  background-color: #090d14;
-  color: #f1f5f9;
+  background-color: #08090c;
+  color: #f4f4f6;
   font-family: var(--font-jakarta), system-ui, -apple-system, sans-serif;
   overflow-x: hidden;
 }
@@ -17,13 +17,12 @@ h1, h2, h3, h4, h5, h6, label, span, p {
 }
 
 input, textarea, select, [contenteditable="true"] {
-  caret-color: #10b981;
+  caret-color: #d4af37;
 }
 
 button:not(:disabled),
 [role="button"]:not([aria-disabled="true"]) {
   cursor: pointer;
-  min-height: 48px;
 }
 
 button:not(:disabled):active,
