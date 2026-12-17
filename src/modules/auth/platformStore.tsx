@@ -320,6 +320,7 @@ interface PlatformContextValue {
   expandBattleSlots: (roomId: string) => Promise<{ ok: boolean; message: string }>;
   inviteToBattleRoom: (roomId: string, targetUserId: string) => Promise<{ ok: boolean; message: string }>;
   acceptBattleInvite: (roomId: string) => Promise<{ ok: boolean; message: string }>;
+  leaveBattleRoom: (roomId: string) => Promise<{ ok: boolean; message: string }>;
   startBattleRoom: (roomId: string) => Promise<{ ok: boolean; message: string }>;
   closeBattleRoom: (roomId: string) => Promise<{ ok: boolean; message: string }>;
   endBattleRoom: (roomId: string) => Promise<{ ok: boolean; message: string }>;
@@ -393,6 +394,38 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
 
     if (insErr) return { error: `Profile save error: ${insErr.message}` };
     return { userId: nextId };
+  };
+
+  const upsertBattleTradingAccount = async (
+    sb: SupabaseClient,
+    roomId: string,
+    title: string,
+    startingCapitalBp: number,
+    playerUserId: string
+  ) => {
+    const accId = `ACC-${roomId}-${playerUserId}`;
+    await sb.from("trading_accounts").upsert({
+      id: accId,
+      account_id: accId,
+      user_id: playerUserId,
+      account_type: "battle",
+      reference_id: roomId,
+      source_type: "battle",
+      source_id: roomId,
+      title,
+      starting_balance: startingCapitalBp,
+      balance: startingCapitalBp,
+      equity: startingCapitalBp,
+      daily_start_equity: startingCapitalBp,
+      max_daily_drawdown_pct: 8,
+      max_total_drawdown_pct: 15,
+      max_daily_dd_pct: 8,
+      max_total_dd_pct: 15,
+      profit_target_pct: 15,
+      status: "Active",
+      breach_reason: null,
+    });
+    return accId;
   };
 
   const refreshAllFromSupabase = async (activeEmail?: string) => {
@@ -566,7 +599,6 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     for (const b of batRes.data || []) {
       const st = (b.status as BattleRoomStatus) || "Waiting";
       const endedMs = b.ended_at ? new Date(b.ended_at).getTime() : null;
-      // Next-day cleanup: once ended/closed, remove on the next calendar day
       if ((st === "Ended" || st === "Closed") && endedMs) {
         const endDateStr = new Date(endedMs).toDateString();
         const todayStr = new Date(nowTime).toDateString();
@@ -608,13 +640,21 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
       const extraBlocks = Number(b.extra_blocks || 0);
       const maxPlayers = 5 + extraBlocks * 5;
       const durHours = Number(b.duration_hours || 24);
+      const players = (b.players || []) as BattlePlayer[];
+
+      if (effectiveStatus === "Live" && matchedCurrentId && players.some((p) => p.userId === matchedCurrentId)) {
+        await upsertBattleTradingAccount(
+          sb,
+          b.room_id,
+          b.title || "Private Battle",
+          Number(b.starting_capital_bp || 1000),
+          matchedCurrentId
+        );
+      }
 
       battlesList.push({
         roomId: b.room_id,
-        hostUserId:
-          b.host_user_id ||
-          ((b.players || [])[0]?.userId ?? "") ||
-          matchedCurrentId,
+        hostUserId: b.host_user_id || players[0]?.userId || matchedCurrentId,
         title: b.title,
         status: effectiveStatus,
         maxPlayers,
@@ -627,7 +667,7 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
         endedAt: effectiveEndedAt,
         hostLastSeen: b.host_last_seen || new Date(nowTime).toISOString(),
         invitedIds: b.invited_ids || [],
-        players: (b.players || []) as BattlePlayer[],
+        players,
         closedReason: effectiveClosedReason,
       });
     }
@@ -648,17 +688,17 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     }
 
     const accountsList: TradingAccountRecord[] = (accRes.data || []).map((a) => ({
-      id: a.id,
+      id: a.id || a.account_id,
       userId: a.user_id,
-      accountType: a.account_type as "competition" | "battle",
-      referenceId: a.reference_id,
-      title: a.title,
+      accountType: (a.account_type || a.source_type || "competition") as "competition" | "battle",
+      referenceId: a.reference_id || a.source_id || "",
+      title: a.title || "Trading Account",
       startingBalance: Number(a.starting_balance || 10000),
       balance: Number(a.balance || 10000),
       equity: Number(a.equity || 10000),
       dailyStartEquity: Number(a.daily_start_equity || a.starting_balance || 10000),
-      maxDailyDrawdownPct: Number(a.max_daily_drawdown_pct || 5),
-      maxTotalDrawdownPct: Number(a.max_total_drawdown_pct || 10),
+      maxDailyDrawdownPct: Number(a.max_daily_drawdown_pct ?? a.max_daily_dd_pct ?? 5),
+      maxTotalDrawdownPct: Number(a.max_total_drawdown_pct ?? a.max_total_dd_pct ?? 10),
       profitTargetPct: Number(a.profit_target_pct || 10),
       status: (a.status as TradingAccountRecord["status"]) || "Active",
       breachReason: a.breach_reason ?? undefined,
@@ -747,7 +787,6 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
-  // Heartbeat for host_last_seen while Waiting
   useEffect(() => {
     const sb = getSupabaseClient();
     const uid = state.currentUserId;
@@ -780,7 +819,7 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
         const pnlPct = startEq > 0 ? Number((((eq - startEq) / startEq) * 100).toFixed(2)) : 0;
         const ddPct = startEq > 0 ? Number(Math.max(0, ((startEq - eq) / startEq) * 100).toFixed(2)) : 0;
         return {
-          accountId: a.id as string,
+          accountId: (a.id || a.account_id) as string,
           userId: a.user_id as string,
           pnlPct,
           maxDdPct: ddPct,
@@ -1056,10 +1095,10 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
       return { ok: false, error: "Full Name, Aadhaar, PAN aur Email zaroori hain." };
     }
     if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(panClean)) {
-      return { ok: false, error: "Invalid PAN format (e.g. ABCDE1234F)." };
+      return { ok: false, error: "Invalid PAN format." };
     }
     if (!/^[2-9][0-9]{11}$/.test(aadhaarClean)) {
-      return { ok: false, error: "Invalid Aadhaar format (12 digits, 2-9 se start)." };
+      return { ok: false, error: "Invalid Aadhaar number." };
     }
 
     const kycJson = {
@@ -1254,9 +1293,12 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     const accId = `ACC-${compId}-${uid}`;
     await sb.from("trading_accounts").upsert({
       id: accId,
+      account_id: accId,
       user_id: uid,
       account_type: "competition",
       reference_id: compId,
+      source_type: "competition",
+      source_id: compId,
       title: comp.title,
       starting_balance: startCap,
       balance: startCap,
@@ -1264,6 +1306,8 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
       daily_start_equity: startCap,
       max_daily_drawdown_pct: comp.rules.maxDailyDrawdownPct,
       max_total_drawdown_pct: comp.rules.maxTotalDrawdownPct,
+      max_daily_dd_pct: comp.rules.maxDailyDrawdownPct,
+      max_total_dd_pct: comp.rules.maxTotalDrawdownPct,
       profit_target_pct: comp.rules.profitTargetPct,
       status: "Active",
       breach_reason: null,
@@ -1408,10 +1452,22 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
           status: nextStatus,
           breach_reason: breachReason,
         })
-        .eq("id", acc.id);
+        .eq("account_id", acc.id);
 
       if (acc.accountType === "competition") {
         await recalculateCompetitionRanks(sb, acc.referenceId);
+      } else if (acc.accountType === "battle") {
+        const room = state.battles.find((b) => b.roomId === acc.referenceId);
+        if (room) {
+          const pnlPct =
+            acc.startingBalance > 0 ? Number((((nextBal - acc.startingBalance) / acc.startingBalance) * 100).toFixed(2)) : 0;
+          const updatedPlayers = room.players.map((pl) =>
+            pl.userId === pos.userId
+              ? { ...pl, pnlPct, status: nextStatus === "Breached" ? ("Breached" as const) : ("Active" as const) }
+              : pl
+          );
+          await sb.from("private_battles").update({ players: updatedPlayers }).eq("room_id", room.roomId);
+        }
       }
     }
 
@@ -1485,9 +1541,23 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
         await sb
           .from("trading_accounts")
           .update({ equity: liveEq, status: nextStatus, breach_reason: breachReason })
-          .eq("id", acc.id);
+          .eq("account_id", acc.id);
         if (acc.accountType === "competition") {
           await recalculateCompetitionRanks(sb, acc.referenceId);
+        } else if (acc.accountType === "battle") {
+          const room = state.battles.find((b) => b.roomId === acc.referenceId);
+          if (room) {
+            const pnlPct =
+              acc.startingBalance > 0
+                ? Number((((liveEq - acc.startingBalance) / acc.startingBalance) * 100).toFixed(2))
+                : 0;
+            const updatedPlayers = room.players.map((pl) =>
+              pl.userId === acc.userId
+                ? { ...pl, pnlPct, status: nextStatus === "Breached" ? ("Breached" as const) : ("Active" as const) }
+                : pl
+            );
+            await sb.from("private_battles").update({ players: updatedPlayers }).eq("room_id", room.roomId);
+          }
         }
       }
     }
@@ -1577,6 +1647,11 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     return { ok: true, message: `Request from #${fromUserId} declined.` };
   };
 
+  const countActiveBattlesForUser = (userId: string) =>
+    state.battles.filter(
+      (b) => (b.status === "Waiting" || b.status === "Live") && b.players.some((p) => p.userId === userId)
+    ).length;
+
   const createPrivateBattle: PlatformContextValue["createPrivateBattle"] = async (
     title,
     startingCapitalBp,
@@ -1587,6 +1662,10 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     const uid = state.currentUserId;
     const me = state.users[uid];
     if (!me || !sb) return { ok: false, message: "User not found." };
+
+    if (countActiveBattlesForUser(uid) >= 2) {
+      return { ok: false, message: "Ek saath 2 se zyada battle join nahi kar sakte. Pehle ek complete ya leave karein." };
+    }
 
     const clampedHours = Math.max(1, Math.min(168, Math.round(Number(durationHours) || 24)));
     const roomFeeBp = 100;
@@ -1600,7 +1679,7 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
       user_id: uid,
       tx_type: "Entry",
       amount_bp: -roomFeeBp,
-      note: `Battle Room Create (5 slots, no refund)`,
+      note: `Battle Room Create (5 slots)`,
     });
 
     const roomId = `BAT-${Date.now().toString().slice(-5)}`;
@@ -1608,7 +1687,6 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     const cap = Math.max(100, Number(startingCapitalBp) || 1000);
     const validInvites = Array.from(new Set(invitedIds)).filter((id) => id && id !== uid).slice(0, 4);
 
-    // Do not auto-add anyone except host; invited users join only when they accept
     const hostPlayer: BattlePlayer[] = [
       {
         userId: uid,
@@ -1634,27 +1712,10 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
       players: hostPlayer,
     });
 
-    const accId = `ACC-${roomId}-${uid}`;
-    await sb.from("trading_accounts").upsert({
-      id: accId,
-      user_id: uid,
-      account_type: "battle",
-      reference_id: roomId,
-      title: battleTitle,
-      starting_balance: cap,
-      balance: cap,
-      equity: cap,
-      daily_start_equity: cap,
-      max_daily_drawdown_pct: 8,
-      max_total_drawdown_pct: 15,
-      profit_target_pct: 15,
-      status: "Active",
-      breach_reason: null,
-    });
-
+    const accId = await upsertBattleTradingAccount(sb, roomId, battleTitle, cap, uid);
     await refreshAllFromSupabase(authUser?.email);
     setState((prev) => ({ ...prev, selectedTradingAccountId: accId }));
-    return { ok: true, message: `Room ${roomId} created (-100 BP, up to 5 players).` };
+    return { ok: true, message: `Room ${roomId} created.` };
   };
 
   const expandBattleSlots: PlatformContextValue["expandBattleSlots"] = async (roomId) => {
@@ -1699,7 +1760,7 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     if (room.players.some((p) => p.userId === cleanTarget)) return { ok: false, message: "Player already in room." };
     if (room.invitedIds.includes(cleanTarget)) return { ok: false, message: "Already invited." };
     if (room.players.length >= room.maxPlayers) {
-      return { ok: false, message: `Room full (${room.maxPlayers} max). +5 slots ke liye 100 BP lagayein.` };
+      return { ok: false, message: `Room full (${room.maxPlayers} max).` };
     }
 
     const nextInvites = [...room.invitedIds, cleanTarget];
@@ -1715,7 +1776,10 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     const room = state.battles.find((b) => b.roomId === roomId);
     if (!sb || !uid || !me || !room) return { ok: false, message: "Room not found." };
     if (room.status !== "Waiting") return { ok: false, message: "Battle already started or closed." };
-    if (!room.invitedIds.includes(uid)) return { ok: false, message: "Aapke paas is room ka active invite nahi hai." };
+    if (countActiveBattlesForUser(uid) >= 2) {
+      return { ok: false, message: "Ek saath 2 se zyada battle join nahi kar sakte. Pehle ek complete ya leave karein." };
+    }
+    if (!room.invitedIds.includes(uid)) return { ok: false, message: "Active invite nahi mila." };
     if (room.players.length >= room.maxPlayers) return { ok: false, message: "Room seats full hain." };
 
     const nextPlayers: BattlePlayer[] = [
@@ -1729,27 +1793,38 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
       .update({ players: nextPlayers, invited_ids: nextInvites })
       .eq("room_id", roomId);
 
-    const accId = `ACC-${roomId}-${uid}`;
-    await sb.from("trading_accounts").upsert({
-      id: accId,
-      user_id: uid,
-      account_type: "battle",
-      reference_id: roomId,
-      title: room.title,
-      starting_balance: room.startingCapitalBp,
-      balance: room.startingCapitalBp,
-      equity: room.startingCapitalBp,
-      daily_start_equity: room.startingCapitalBp,
-      max_daily_drawdown_pct: 8,
-      max_total_drawdown_pct: 15,
-      profit_target_pct: 15,
-      status: "Active",
-      breach_reason: null,
-    });
-
+    const accId = await upsertBattleTradingAccount(sb, roomId, room.title, room.startingCapitalBp, uid);
     await refreshAllFromSupabase(authUser?.email);
     setState((prev) => ({ ...prev, selectedTradingAccountId: accId }));
     return { ok: true, message: `Joined ${room.title}.` };
+  };
+
+  const leaveBattleRoom: PlatformContextValue["leaveBattleRoom"] = async (roomId) => {
+    const sb = getSupabaseClient();
+    const uid = state.currentUserId;
+    const room = state.battles.find((b) => b.roomId === roomId);
+    if (!sb || !uid || !room) return { ok: false, message: "Room not found." };
+    if (room.status !== "Waiting" && room.status !== "Live") {
+      return { ok: false, message: "Battle already ended." };
+    }
+
+    if (room.hostUserId === uid) {
+      await sb
+        .from("private_battles")
+        .update({
+          status: room.status === "Live" ? "Ended" : "Closed",
+          ended_at: new Date().toISOString(),
+          closed_reason: "Host left room",
+        })
+        .eq("room_id", roomId);
+      await refreshAllFromSupabase(authUser?.email);
+      return { ok: true, message: "Host left; room closed." };
+    }
+
+    const nextPlayers = room.players.filter((p) => p.userId !== uid);
+    await sb.from("private_battles").update({ players: nextPlayers }).eq("room_id", roomId);
+    await refreshAllFromSupabase(authUser?.email);
+    return { ok: true, message: `Left ${room.title}.` };
   };
 
   const startBattleRoom: PlatformContextValue["startBattleRoom"] = async (roomId) => {
@@ -1763,6 +1838,21 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     const startNow = new Date();
     const endFuture = new Date(startNow.getTime() + room.durationHours * 60 * 60 * 1000);
 
+    // Issue battle trading account for every player currently in the battle room
+    let myIssuedAccountId = "";
+    for (const pl of room.players) {
+      const issuedId = await upsertBattleTradingAccount(
+        sb,
+        room.roomId,
+        room.title,
+        room.startingCapitalBp,
+        pl.userId
+      );
+      if (pl.userId === uid) {
+        myIssuedAccountId = issuedId;
+      }
+    }
+
     await sb
       .from("private_battles")
       .update({
@@ -1774,6 +1864,9 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
       .eq("room_id", roomId);
 
     await refreshAllFromSupabase(authUser?.email);
+    if (myIssuedAccountId) {
+      setState((prev) => ({ ...prev, selectedTradingAccountId: myIssuedAccountId }));
+    }
     return { ok: true, message: `Battle started simultaneously for ${room.durationLabel}.` };
   };
 
@@ -1796,7 +1889,7 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
       .eq("room_id", roomId);
 
     if (error) {
-      return { ok: false, message: `Close failed: ${error.message}. SQL run karein.` };
+      return { ok: false, message: `Close failed: ${error.message}` };
     }
 
     await refreshAllFromSupabase(authUser?.email);
@@ -1922,6 +2015,7 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
         expandBattleSlots,
         inviteToBattleRoom,
         acceptBattleInvite,
+        leaveBattleRoom,
         startBattleRoom,
         closeBattleRoom,
         endBattleRoom,
@@ -1940,6 +2034,3 @@ export function usePlatform() {
   if (!ctx) throw new Error("usePlatform must be used inside PlatformProvider");
   return ctx;
 }
-
-
-

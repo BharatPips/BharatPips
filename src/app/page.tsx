@@ -95,6 +95,7 @@ export default function BharatPipsApp() {
     expandBattleSlots,
     inviteToBattleRoom,
     acceptBattleInvite,
+    leaveBattleRoom,
     startBattleRoom,
     closeBattleRoom,
     endBattleRoom,
@@ -130,6 +131,7 @@ export default function BharatPipsApp() {
   const [playerSearchQuery, setPlayerSearchQuery] = useState("");
   const [inspectedUserId, setInspectedUserId] = useState<string | null>(null);
 
+  const [chartArenaType, setChartArenaType] = useState<"competition" | "battle">("competition");
   const [selectedSymbol, setSelectedSymbol] = useState<string>("BTCUSDT");
   const [timeframe, setTimeframe] = useState<TimeframeKey>("15m");
   const [candles, setCandles] = useState<CandleBar[]>([]);
@@ -562,12 +564,25 @@ export default function BharatPipsApp() {
   const myThread = state.supportThreads[me.userId] || [];
   const adminThread = state.supportThreads[adminSelectedThreadUser] || [];
   const myAccounts = state.tradingAccounts.filter((a) => a.userId === me.userId);
-  const activeAcc = myAccounts.find((a) => a.id === state.selectedTradingAccountId) || null;
+  const myBattleRooms = state.battles.filter(
+    (b) => (b.status === "Waiting" || b.status === "Live") && b.players.some((p) => p.userId === me.userId)
+  );
+  const activeBattleRoomIds = new Set(myBattleRooms.map((b) => b.roomId));
+
+  const arenaAccounts = myAccounts.filter((a) =>
+    chartArenaType === "battle"
+      ? a.accountType === "battle" && activeBattleRoomIds.has(a.referenceId)
+      : a.accountType === "competition"
+  );
+
+  const activeAcc =
+    arenaAccounts.find((a) => a.id === state.selectedTradingAccountId) || arenaAccounts[0] || null;
+
   const activeSymbolSpec = MARKET_SYMBOLS.find((m) => m.symbol === selectedSymbol) || MARKET_SYMBOLS[0];
   const liveMarketPrice = candles[candles.length - 1]?.close || 100;
 
   const myPositions = state.positions.filter((p) => p.userId === me.userId);
-  const accPositions = activeAcc ? myPositions.filter((p) => p.accountId === activeAcc.id) : myPositions;
+  const accPositions = activeAcc ? myPositions.filter((p) => p.accountId === activeAcc.id) : [];
   const runningPositions = accPositions.filter((p) => p.status === "OPEN");
   const closedPositions = accPositions.filter((p) => p.status === "CLOSED");
 
@@ -649,7 +664,7 @@ export default function BharatPipsApp() {
   const totalMatches = me.wins + me.losses;
   const winRatePct = totalMatches > 0 ? Math.round((me.wins / totalMatches) * 100) : 0;
   const activeCompsCount = state.competitions.filter((c) => c.joinedIds.includes(me.userId)).length;
-  const activeBattlesCount = state.battles.filter((b) => b.players.some((p) => p.userId === me.userId)).length;
+  const activeBattlesCount = myBattleRooms.length;
   const clampedGoalPct = Math.max(0, Math.min(100, me.goalProgressPct || 0));
   const currentAvatar = getTraderAvatar(me.avatarId);
   const pickedAvatar = getTraderAvatar(profileAvatarInput);
@@ -737,7 +752,7 @@ export default function BharatPipsApp() {
           <div className="max-w-sm w-full rounded-2xl bg-[#131824] border border-rose-500/40 p-5 shadow-2xl space-y-4 text-xs">
             <h3 className="text-sm font-bold text-white">End Battle Confirmation</h3>
             <p className="text-slate-300 leading-relaxed">
-              Kya aap sure hain ki room <span className="font-mono text-amber-300">{confirmEndRoomId}</span> end karna hai? Result publish hoga aur next day room + chat remove ho jayenge.
+              Room <span className="font-mono text-amber-300">{confirmEndRoomId}</span> end karne ke baad final result publish hoga.
             </p>
             <div className="flex gap-2">
               <button
@@ -1242,29 +1257,39 @@ export default function BharatPipsApp() {
             <div className="space-y-4">
               <div className="rounded-2xl bg-[#131822] border border-slate-800 p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-xs font-semibold text-slate-300">Account:</span>
-                    {myAccounts.length === 0 ? (
-                      <button
-                        type="button"
-                        onClick={() => setTab("competitions")}
-                        className="px-3 py-1 rounded-lg bg-emerald-500 text-slate-950 font-semibold text-xs"
-                      >
-                        Join Competition / Battle First
-                      </button>
-                    ) : (
-                      <select
-                        value={activeAcc?.id || ""}
-                        onChange={(e) => selectTradingAccount(e.target.value)}
-                        className="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs font-mono text-white"
-                      >
-                        {myAccounts.map((a) => (
-                          <option key={a.id} value={a.id}>
-                            {a.id} • {a.title} ({a.status})
-                          </option>
-                        ))}
-                      </select>
-                    )}
+                  <div className="flex rounded-xl bg-slate-900 p-1 border border-slate-800 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setChartArenaType("competition");
+                        const firstComp = myAccounts.find((a) => a.accountType === "competition");
+                        if (firstComp) selectTradingAccount(firstComp.id);
+                      }}
+                      className={`px-3 py-1.5 rounded-lg font-semibold transition ${
+                        chartArenaType === "competition"
+                          ? "bg-emerald-500 text-slate-950"
+                          : "text-slate-400 hover:text-white"
+                      }`}
+                    >
+                      Competition
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setChartArenaType("battle");
+                        const firstBat = myAccounts.find(
+                          (a) => a.accountType === "battle" && activeBattleRoomIds.has(a.referenceId)
+                        );
+                        if (firstBat) selectTradingAccount(firstBat.id);
+                      }}
+                      className={`px-3 py-1.5 rounded-lg font-semibold transition ${
+                        chartArenaType === "battle"
+                          ? "bg-emerald-500 text-slate-950"
+                          : "text-slate-400 hover:text-white"
+                      }`}
+                    >
+                      Battle ({activeBattlesCount}/2)
+                    </button>
                   </div>
 
                   <div className="flex items-center gap-3 text-xs font-mono tabular-nums">
@@ -1278,6 +1303,46 @@ export default function BharatPipsApp() {
                       Live P&L: {liveFloatingPnl >= 0 ? `+${liveFloatingPnl.toFixed(2)}` : liveFloatingPnl.toFixed(2)}
                     </span>
                   </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xs font-semibold text-slate-300">Account:</span>
+                    {arenaAccounts.length === 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => setTab(chartArenaType === "battle" ? "battles" : "competitions")}
+                        className="px-3 py-1 rounded-lg bg-emerald-500 text-slate-950 font-semibold text-xs"
+                      >
+                        {chartArenaType === "battle" ? "Join or Start a Battle" : "Join Competition"}
+                      </button>
+                    ) : (
+                      <select
+                        value={activeAcc?.id || ""}
+                        onChange={(e) => selectTradingAccount(e.target.value)}
+                        className="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs font-mono text-white"
+                      >
+                        {arenaAccounts.map((a) => (
+                          <option key={a.id} value={a.id}>
+                            {a.id} • {a.title} ({a.status})
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+
+                  {chartArenaType === "battle" && activeAcc?.referenceId && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const res = await leaveBattleRoom(activeAcc.referenceId);
+                        notify(res.message, res.ok ? "ok" : "err");
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-300 border border-rose-500/35 text-xs font-semibold hover:bg-rose-500/25"
+                    >
+                      Leave Battle
+                    </button>
+                  )}
                 </div>
 
                 {activeAcc?.status === "Breached" && (
@@ -1502,7 +1567,7 @@ export default function BharatPipsApp() {
 
           {tab === "competitions" && (
             <div className="space-y-4">
-              <h1 className="text-base font-bold text-white">Competitions (100 BP Entry)</h1>
+              <h1 className="text-base font-bold text-white">Competitions (100 BP)</h1>
               {state.competitions.length === 0 ? (
                 <div className="rounded-2xl bg-[#131822] border border-slate-800 p-5 text-xs text-slate-400">
                   No active competitions.
@@ -1563,6 +1628,7 @@ export default function BharatPipsApp() {
                             <button
                               type="button"
                               onClick={() => {
+                                setChartArenaType("competition");
                                 selectTradingAccount(myAcc.id);
                                 setTab("trade");
                               }}
@@ -1746,6 +1812,7 @@ export default function BharatPipsApp() {
                 <div className="rounded-2xl bg-[#131822] border border-slate-800 p-4 space-y-3">
                   <div className="flex items-center justify-between flex-wrap gap-2">
                     <h3 className="text-sm font-bold text-white">Create Battle Room</h3>
+                    <span className="text-xs font-mono text-slate-400">Active: {activeBattlesCount}/2</span>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
@@ -1845,6 +1912,9 @@ export default function BharatPipsApp() {
                         const inviteVal = roomInviteInputs[room.roomId] || "";
                         const chatVal = roomChatInputs[room.roomId] || "";
                         const sortedPlayers = [...room.players].sort((a, b) => b.pnlPct - a.pnlPct);
+                        const myBattleAcc = myAccounts.find(
+                          (a) => a.accountType === "battle" && a.referenceId === room.roomId
+                        );
 
                         return (
                           <div key={room.roomId} className="rounded-2xl bg-[#131822] border border-slate-800 p-4 space-y-3">
@@ -1927,6 +1997,33 @@ export default function BharatPipsApp() {
                                       Close
                                     </button>
                                   </>
+                                )}
+
+                                {isMember && room.status === "Live" && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setChartArenaType("battle");
+                                      if (myBattleAcc) selectTradingAccount(myBattleAcc.id);
+                                      setTab("trade");
+                                    }}
+                                    className="px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-semibold text-xs"
+                                  >
+                                    Trade
+                                  </button>
+                                )}
+
+                                {isMember && !isHost && (
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      const res = await leaveBattleRoom(room.roomId);
+                                      notify(res.message, res.ok ? "ok" : "err");
+                                    }}
+                                    className="px-2.5 py-1.5 rounded-lg bg-slate-800 text-rose-300 border border-slate-700 font-semibold text-xs"
+                                  >
+                                    Leave
+                                  </button>
                                 )}
 
                                 {isHost && room.status === "Live" && (
@@ -2159,19 +2256,16 @@ export default function BharatPipsApp() {
 
           {tab === "rules" && (
             <div className="rounded-2xl bg-[#131822] border border-slate-800 p-5 space-y-3 text-xs">
-              <h2 className="text-base font-bold text-white">Competition & Battle Rules</h2>
+              <h2 className="text-base font-bold text-white">Trading & Battle Rules</h2>
               <div className="space-y-2 text-slate-300">
                 <div className="p-3 rounded-xl bg-slate-900/80 border border-slate-800">
-                  <strong>100 BP Slab & No Refund:</strong> Room create = 100 BP (up to 5 players). Har +5 slots = +100 BP. Refund nahi hoga.
+                  <strong>Active Battles Limit:</strong> Ek saath maximum 2 active battles join kiye ja sakte hain.
                 </div>
                 <div className="p-3 rounded-xl bg-slate-900/80 border border-slate-800">
-                  <strong>Invite + Start Lock:</strong> Invite accept karne par hi entry; start hone ke baad koi add nahi hoga.
+                  <strong>Battle Account:</strong> Start hote hi sabhi joined players ka battle account activate ho jata hai.
                 </div>
                 <div className="p-3 rounded-xl bg-slate-900/80 border border-slate-800">
-                  <strong>Pre-Start vs Live Offline:</strong> Start se pehle host 30+ min offline gaya toh room close; start ke baad host offline ho toh battle chalti rahegi.
-                </div>
-                <div className="p-3 rounded-xl bg-slate-900/80 border border-slate-800">
-                  <strong>Duration & Next-Day Cleanup:</strong> Duration 1h se 168h (1 week). End hote hi result; next day battle + chat gayab.
+                  <strong>Drawdown & Settlement:</strong> Daily ya Total drawdown cross hone par account breach hota hai.
                 </div>
               </div>
             </div>
@@ -2235,17 +2329,15 @@ export default function BharatPipsApp() {
                 <h2 className="text-base font-bold text-white flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-emerald-400" /> KYC ({me.userId})
                 </h2>
-                <div className="flex items-center gap-2">
-                  {me.kyc.locked && (
-                    <button
-                      type="button"
-                      onClick={() => setEditingKycDetails((prev) => !prev)}
-                      className="text-xs px-3 py-1 rounded-lg bg-slate-800 border border-slate-600 text-emerald-300 font-semibold hover:bg-slate-700"
-                    >
-                      {editingKycDetails ? "Cancel Edit" : "Edit"}
-                    </button>
-                  )}
-                </div>
+                {me.kyc.locked && (
+                  <button
+                    type="button"
+                    onClick={() => setEditingKycDetails((prev) => !prev)}
+                    className="text-xs px-3 py-1 rounded-lg bg-slate-800 border border-slate-600 text-emerald-300 font-semibold hover:bg-slate-700"
+                  >
+                    {editingKycDetails ? "Cancel Edit" : "Edit"}
+                  </button>
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
@@ -2716,6 +2808,3 @@ export default function BharatPipsApp() {
     </div>
   );
 }
-
-
-
