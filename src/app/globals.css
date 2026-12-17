@@ -1,42 +1,15 @@
 ﻿@import "tailwindcss";
 
-:root,
-html[data-theme="light"] {
-  --bg-page: #ffffff;
-  --bg-surface: #ffffff;
-  --bg-subtle: #f6f7f9;
-  --border-color: #e5e7eb;
-  --text-main: #44475b;
-  --text-strong: #1e2029;
-  --text-muted: #7c7e8c;
-  --brand: #00b386;
-  --brand-hover: #009973;
-  --loss: #eb5b3c;
-}
-
-html[data-theme="dark"] {
-  --bg-page: #0c0e12;
-  --bg-surface: #131720;
-  --bg-subtle: #191e2a;
-  --border-color: #252b3a;
-  --text-main: #e5e7eb;
-  --text-strong: #ffffff;
-  --text-muted: #9ca3af;
-  --brand: #00c08b;
-  --brand-hover: #00d49a;
-  --loss: #f06548;
-}
-
-html,
 body {
-  background-color: var(--bg-page) !important;
-  color: var(--text-main) !important;
-  font-family: var(--font-inter), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+  background-color: #0b0e14;
+  color: #f3f4f6;
+  font-family: var(--font-inter), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  overflow-x: hidden;
 }
 
 .font-mono,
 [class*="font-mono"] {
-  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-variant-numeric: tabular-nums;
 }
 
@@ -45,10 +18,7 @@ h1, h2, h3, h4, h5, h6, label, span, p {
 }
 
 input, textarea, select, [contenteditable="true"] {
-  caret-color: var(--brand);
-  background-color: var(--bg-subtle) !important;
-  color: var(--text-strong) !important;
-  border-color: var(--border-color) !important;
+  caret-color: #10b981;
 }
 
 button:not(:disabled),
