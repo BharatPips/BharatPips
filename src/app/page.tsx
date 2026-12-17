@@ -119,18 +119,16 @@ export default function BharatPipsApp() {
   const [avatarPickerOpen, setAvatarPickerOpen] = useState(true);
   const [savingProfile, setSavingProfile] = useState(false);
 
-  // Action lock states to prevent duplicate clicks on slow net
   const [creatingRoom, setCreatingRoom] = useState(false);
   const [busyRoomId, setBusyRoomId] = useState<string | null>(null);
   const [confirmEndRoomId, setConfirmEndRoomId] = useState<string | null>(null);
   const [roomInviteInputs, setRoomInviteInputs] = useState<Record<string, string>>({});
   const [roomChatInputs, setRoomChatInputs] = useState<Record<string, string>>({});
+  const [battleViewTab, setBattleViewTab] = useState<"active" | "history">("active");
 
-  // Player Search & Profile Inspect Modal
   const [playerSearchQuery, setPlayerSearchQuery] = useState("");
   const [inspectedUserId, setInspectedUserId] = useState<string | null>(null);
 
-  // Chart & Trading states
   const [selectedSymbol, setSelectedSymbol] = useState<string>("BTCUSDT");
   const [timeframe, setTimeframe] = useState<TimeframeKey>("15m");
   const [candles, setCandles] = useState<CandleBar[]>([]);
@@ -722,7 +720,6 @@ export default function BharatPipsApp() {
         </div>
       )}
 
-      {/* END BATTLE CONFIRMATION MODAL */}
       {confirmEndRoomId && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="max-w-sm w-full rounded-2xl bg-[#131824] border border-rose-500/40 p-5 shadow-2xl space-y-4 text-xs">
@@ -757,7 +754,6 @@ export default function BharatPipsApp() {
         </div>
       )}
 
-      {/* PLAYER PROFILE INSPECT MODAL */}
       {inspectedTrader && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="max-w-md w-full rounded-2xl bg-[#131824] border border-slate-700 p-5 shadow-2xl space-y-4">
@@ -1572,7 +1568,6 @@ export default function BharatPipsApp() {
             </div>
           )}
 
-          {/* BATTLES + SEARCH + INSPECT + INVITES + 100BP/5-SLOTS + 1H-1W + ROOM CHAT + RESULT */}
           {tab === "battles" && (
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
               <div className="space-y-4">
@@ -1736,7 +1731,6 @@ export default function BharatPipsApp() {
               </div>
 
               <div className="lg:col-span-2 space-y-4">
-                {/* Create Battle Room (100 BP = Room + 5 Slots, 1h to 168h / 1 week, No Refund) */}
                 <div className="rounded-2xl bg-[#131822] border border-slate-800 p-4 space-y-3">
                   <div className="flex items-center justify-between flex-wrap gap-2">
                     <h3 className="text-sm font-bold text-white">Create Battle Room (100 BP • Max 5 Slots)</h3>
@@ -1797,226 +1791,304 @@ export default function BharatPipsApp() {
                   </button>
                 </div>
 
-                {/* Active / Ended / Closed Battle Rooms */}
-                {state.battles.map((room) => {
-                  const isHost = room.hostUserId === me.userId;
-                  const isMember = room.players.some((p) => p.userId === me.userId);
-                  const isInvited = room.invitedIds.includes(me.userId);
-                  const roomMessages = state.battleChats[room.roomId] || [];
-                  const inviteVal = roomInviteInputs[room.roomId] || "";
-                  const chatVal = roomChatInputs[room.roomId] || "";
-                  const sortedPlayers = [...room.players].sort((a, b) => b.pnlPct - a.pnlPct);
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex rounded-xl bg-slate-900 p-1 border border-slate-800 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setBattleViewTab("active")}
+                      className={`px-3 py-1.5 rounded-lg font-semibold transition ${
+                        battleViewTab === "active"
+                          ? "bg-emerald-500 text-slate-950"
+                          : "text-slate-400 hover:text-white"
+                      }`}
+                    >
+                      Active ({state.battles.filter((r) => r.status === "Waiting" || r.status === "Live").length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setBattleViewTab("history")}
+                      className={`px-3 py-1.5 rounded-lg font-semibold transition ${
+                        battleViewTab === "history"
+                          ? "bg-emerald-500 text-slate-950"
+                          : "text-slate-400 hover:text-white"
+                      }`}
+                    >
+                      History
+                    </button>
+                  </div>
+                </div>
 
-                  return (
-                    <div key={room.roomId} className="rounded-2xl bg-[#131822] border border-slate-800 p-4 space-y-3">
-                      <div className="flex items-start justify-between flex-wrap gap-2">
-                        <div>
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-xs font-mono font-bold text-indigo-300">{room.roomId}</span>
-                            <span
-                              className={`text-[11px] px-2 py-0.5 rounded-full border ${
-                                room.status === "Live"
-                                  ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
-                                  : room.status === "Waiting"
-                                  ? "bg-amber-500/15 text-amber-300 border-amber-500/30"
-                                  : "bg-rose-500/15 text-rose-300 border-rose-500/30"
-                              }`}
-                            >
-                              {room.status}
-                            </span>
-                            <span className="text-[11px] font-mono text-slate-400">
-                              {room.players.length}/{room.maxPlayers} Slots • {room.durationLabel}
-                            </span>
-                          </div>
-                          <h4 className="text-sm font-bold text-white mt-0.5">{room.title}</h4>
-                        </div>
+                {battleViewTab === "active" ? (
+                  state.battles.filter((r) => r.status === "Waiting" || r.status === "Live").length === 0 ? (
+                    <div className="rounded-2xl bg-[#131822] border border-slate-800 p-4 text-xs text-slate-400">
+                      No active or waiting battle rooms.
+                    </div>
+                  ) : (
+                    state.battles
+                      .filter((r) => r.status === "Waiting" || r.status === "Live")
+                      .map((room) => {
+                        const isHost = room.hostUserId === me.userId;
+                        const isMember = room.players.some((p) => p.userId === me.userId);
+                        const isInvited = room.invitedIds.includes(me.userId);
+                        const roomMessages = state.battleChats[room.roomId] || [];
+                        const inviteVal = roomInviteInputs[room.roomId] || "";
+                        const chatVal = roomChatInputs[room.roomId] || "";
+                        const sortedPlayers = [...room.players].sort((a, b) => b.pnlPct - a.pnlPct);
 
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          {isInvited && room.status === "Waiting" && (
-                            <button
-                              type="button"
-                              disabled={busyRoomId === room.roomId}
-                              onClick={async () => {
-                                setBusyRoomId(room.roomId);
-                                const res = await acceptBattleInvite(room.roomId);
-                                setBusyRoomId(null);
-                                notify(res.message, res.ok ? "ok" : "err");
-                              }}
-                              className="px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-semibold text-xs"
-                            >
-                              Accept Invite
-                            </button>
-                          )}
-
-                          {isHost && room.status === "Waiting" && (
-                            <>
-                              <button
-                                type="button"
-                                disabled={busyRoomId === room.roomId}
-                                onClick={async () => {
-                                  setBusyRoomId(room.roomId);
-                                  const res = await expandBattleSlots(room.roomId);
-                                  setBusyRoomId(null);
-                                  notify(res.message, res.ok ? "ok" : "err");
-                                }}
-                                className="px-2.5 py-1.5 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/35 font-semibold text-xs"
-                              >
-                                +5 Slots (100 BP)
-                              </button>
-                              <button
-                                type="button"
-                                disabled={busyRoomId === room.roomId}
-                                onClick={async () => {
-                                  setBusyRoomId(room.roomId);
-                                  const res = await startBattleRoom(room.roomId);
-                                  setBusyRoomId(null);
-                                  notify(res.message, res.ok ? "ok" : "err");
-                                }}
-                                className="px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-semibold text-xs"
-                              >
-                                Start
-                              </button>
-                              <button
-                                type="button"
-                                disabled={busyRoomId === room.roomId}
-                                onClick={async () => {
-                                  setBusyRoomId(room.roomId);
-                                  const res = await closeBattleRoom(room.roomId);
-                                  setBusyRoomId(null);
-                                  notify(res.message, res.ok ? "ok" : "err");
-                                }}
-                                className="px-3 py-1.5 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/40 font-semibold text-xs hover:bg-rose-500/30"
-                              >
-                                Close
-                              </button>
-                            </>
-                          )}
-
-                          {isHost && room.status === "Live" && (
-                            <button
-                              type="button"
-                              onClick={() => setConfirmEndRoomId(room.roomId)}
-                              className="px-3 py-1.5 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/40 font-semibold text-xs"
-                            >
-                              End
-                            </button>
-                          )}
-                        </div>
-                      </div>
-
-                      {room.closedReason && (
-                        <div className="p-2.5 rounded-xl bg-rose-950/50 border border-rose-500/30 text-xs text-rose-200">
-                          {room.closedReason}
-                        </div>
-                      )}
-
-                      {/* Invite Player Before Start Only */}
-                      {isHost && room.status === "Waiting" && (
-                        <div className="flex gap-2 text-xs">
-                          <input
-                            value={inviteVal}
-                            onChange={(e) =>
-                              setRoomInviteInputs((prev) => ({ ...prev, [room.roomId]: e.target.value }))
-                            }
-                            placeholder="Invite Player ID (e.g. BP002)"
-                            className="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 font-mono text-white"
-                          />
-                          <button
-                            type="button"
-                            disabled={busyRoomId === room.roomId}
-                            onClick={async () => {
-                              setBusyRoomId(room.roomId);
-                              const res = await inviteToBattleRoom(room.roomId, inviteVal);
-                              setBusyRoomId(null);
-                              if (res.ok) {
-                                setRoomInviteInputs((prev) => ({ ...prev, [room.roomId]: "" }));
-                              }
-                              notify(res.message, res.ok ? "ok" : "err");
-                            }}
-                            className="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-600 text-emerald-300 font-semibold"
-                          >
-                            Invite
-                          </button>
-                        </div>
-                      )}
-
-                      {room.invitedIds.length > 0 && room.status === "Waiting" && (
-                        <div className="text-[11px] text-slate-400 font-mono">
-                          Pending Invites: {room.invitedIds.map((id) => `#${id}`).join(", ")}
-                        </div>
-                      )}
-
-                      {/* Standings / Result */}
-                      <div className="space-y-1.5">
-                        {sortedPlayers.map((p, idx) => (
-                          <div
-                            key={p.userId}
-                            className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-800 text-xs"
-                          >
-                            <button
-                              type="button"
-                              onClick={() => setInspectedUserId(p.userId)}
-                              className="flex items-center gap-2 text-left"
-                            >
-                              <TraderAvatarBadge avatarId={state.users[p.userId]?.avatarId} size="sm" />
-                              <span>
-                                #{idx + 1} <strong className="font-mono">{p.userId}</strong> ({p.nickname})
-                              </span>
-                            </button>
-                            <span className="font-mono font-bold tabular-nums text-emerald-400">
-                              {p.pnlPct >= 0 ? `+${p.pnlPct}%` : `${p.pnlPct}%`}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-
-                      {/* Separate Room Chat (Active until battle ends; cleared next day) */}
-                      {(isMember || isHost) && room.status !== "Closed" && (
-                        <div className="pt-2 border-t border-slate-800/80 space-y-2">
-                          <div className="text-[11px] font-semibold text-slate-300">Room Chat</div>
-                          <div className="space-y-1.5 max-h-36 overflow-y-auto p-2.5 rounded-xl bg-slate-950/70 border border-slate-800 text-xs">
-                            {roomMessages.length === 0 ? (
-                              <div className="text-slate-500">No messages in room.</div>
-                            ) : (
-                              roomMessages.map((cm) => (
-                                <div key={cm.id} className="text-xs">
-                                  <span className="font-mono text-emerald-300">{cm.senderNick}:</span>{" "}
-                                  <span className="text-slate-200">{cm.text}</span>{" "}
-                                  <span className="text-[10px] text-slate-500">{cm.timestamp}</span>
+                        return (
+                          <div key={room.roomId} className="rounded-2xl bg-[#131822] border border-slate-800 p-4 space-y-3">
+                            <div className="flex items-start justify-between flex-wrap gap-2">
+                              <div>
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className="text-xs font-mono font-bold text-indigo-300">{room.roomId}</span>
+                                  <span
+                                    className={`text-[11px] px-2 py-0.5 rounded-full border ${
+                                      room.status === "Live"
+                                        ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+                                        : "bg-amber-500/15 text-amber-300 border-amber-500/30"
+                                    }`}
+                                  >
+                                    {room.status}
+                                  </span>
+                                  <span className="text-[11px] font-mono text-slate-400">
+                                    {room.players.length}/{room.maxPlayers} Slots • {room.durationLabel}
+                                  </span>
                                 </div>
-                              ))
+                                <h4 className="text-sm font-bold text-white mt-0.5">{room.title}</h4>
+                              </div>
+
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                {isInvited && room.status === "Waiting" && (
+                                  <button
+                                    type="button"
+                                    disabled={busyRoomId === room.roomId}
+                                    onClick={async () => {
+                                      setBusyRoomId(room.roomId);
+                                      const res = await acceptBattleInvite(room.roomId);
+                                      setBusyRoomId(null);
+                                      notify(res.message, res.ok ? "ok" : "err");
+                                    }}
+                                    className="px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-semibold text-xs"
+                                  >
+                                    Accept Invite
+                                  </button>
+                                )}
+
+                                {isHost && room.status === "Waiting" && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      disabled={busyRoomId === room.roomId}
+                                      onClick={async () => {
+                                        setBusyRoomId(room.roomId);
+                                        const res = await expandBattleSlots(room.roomId);
+                                        setBusyRoomId(null);
+                                        notify(res.message, res.ok ? "ok" : "err");
+                                      }}
+                                      className="px-2.5 py-1.5 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/35 font-semibold text-xs"
+                                    >
+                                      +5 Slots (100 BP)
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={busyRoomId === room.roomId}
+                                      onClick={async () => {
+                                        setBusyRoomId(room.roomId);
+                                        const res = await startBattleRoom(room.roomId);
+                                        setBusyRoomId(null);
+                                        notify(res.message, res.ok ? "ok" : "err");
+                                      }}
+                                      className="px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-semibold text-xs"
+                                    >
+                                      Start
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={busyRoomId === room.roomId}
+                                      onClick={async () => {
+                                        setBusyRoomId(room.roomId);
+                                        const res = await closeBattleRoom(room.roomId);
+                                        setBusyRoomId(null);
+                                        notify(res.message, res.ok ? "ok" : "err");
+                                      }}
+                                      className="px-3 py-1.5 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/40 font-semibold text-xs hover:bg-rose-500/30"
+                                    >
+                                      Close
+                                    </button>
+                                  </>
+                                )}
+
+                                {isHost && room.status === "Live" && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmEndRoomId(room.roomId)}
+                                    className="px-3 py-1.5 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/40 font-semibold text-xs"
+                                  >
+                                    End
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+
+                            {isHost && room.status === "Waiting" && (
+                              <div className="flex gap-2 text-xs">
+                                <input
+                                  value={inviteVal}
+                                  onChange={(e) =>
+                                    setRoomInviteInputs((prev) => ({ ...prev, [room.roomId]: e.target.value }))
+                                  }
+                                  placeholder="Invite Player ID (e.g. BP002)"
+                                  className="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 font-mono text-white"
+                                />
+                                <button
+                                  type="button"
+                                  disabled={busyRoomId === room.roomId}
+                                  onClick={async () => {
+                                    setBusyRoomId(room.roomId);
+                                    const res = await inviteToBattleRoom(room.roomId, inviteVal);
+                                    setBusyRoomId(null);
+                                    if (res.ok) {
+                                      setRoomInviteInputs((prev) => ({ ...prev, [room.roomId]: "" }));
+                                    }
+                                    notify(res.message, res.ok ? "ok" : "err");
+                                  }}
+                                  className="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-600 text-emerald-300 font-semibold"
+                                >
+                                  Invite
+                                </button>
+                              </div>
+                            )}
+
+                            {room.invitedIds.length > 0 && room.status === "Waiting" && (
+                              <div className="text-[11px] text-slate-400 font-mono">
+                                Pending Invites: {room.invitedIds.map((id) => `#${id}`).join(", ")}
+                              </div>
+                            )}
+
+                            <div className="space-y-1.5">
+                              {sortedPlayers.map((p) => (
+                                <div
+                                  key={p.userId}
+                                  className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-800 text-xs"
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() => setInspectedUserId(p.userId)}
+                                    className="flex items-center gap-2 text-left"
+                                  >
+                                    <TraderAvatarBadge avatarId={state.users[p.userId]?.avatarId} size="sm" />
+                                    <span>
+                                      <strong className="font-mono">{p.userId}</strong> ({p.nickname})
+                                    </span>
+                                  </button>
+                                  <span className={`font-mono font-bold tabular-nums ${p.pnlPct >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
+                                    {p.pnlPct >= 0 ? `+${p.pnlPct}%` : `${p.pnlPct}%`}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+
+                            {(isMember || isHost) && (
+                              <div className="pt-2 border-t border-slate-800/80 space-y-2">
+                                <div className="text-[11px] font-semibold text-slate-300">Room Chat</div>
+                                <div className="space-y-1.5 max-h-36 overflow-y-auto p-2.5 rounded-xl bg-slate-950/70 border border-slate-800 text-xs">
+                                  {roomMessages.length === 0 ? (
+                                    <div className="text-slate-500">No messages in room.</div>
+                                  ) : (
+                                    roomMessages.map((cm) => (
+                                      <div key={cm.id} className="text-xs">
+                                        <span className="font-mono text-emerald-300">{cm.senderNick}:</span>{" "}
+                                        <span className="text-slate-200">{cm.text}</span>{" "}
+                                        <span className="text-[10px] text-slate-500">{cm.timestamp}</span>
+                                      </div>
+                                    ))
+                                  )}
+                                </div>
+
+                                <div className="flex gap-2 text-xs">
+                                  <input
+                                    value={chatVal}
+                                    onChange={(e) =>
+                                      setRoomChatInputs((prev) => ({ ...prev, [room.roomId]: e.target.value }))
+                                    }
+                                    placeholder="Room message..."
+                                    className="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-white"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      const res = await sendBattleChatMessage(room.roomId, chatVal);
+                                      if (!res.ok && res.error) notify(res.error, "err");
+                                      else setRoomChatInputs((prev) => ({ ...prev, [room.roomId]: "" }));
+                                    }}
+                                    className="px-3 py-1.5 rounded-xl bg-emerald-500 text-slate-950 font-semibold inline-flex items-center gap-1"
+                                  >
+                                    <Send className="w-3.5 h-3.5" />
+                                    <span>Send</span>
+                                  </button>
+                                </div>
+                              </div>
                             )}
                           </div>
+                        );
+                      })
+                  )
+                ) : (
+                  (() => {
+                    const myHistory = state.battles
+                      .filter(
+                        (r) =>
+                          (r.status === "Ended" || r.status === "Closed") &&
+                          (r.hostUserId === me.userId || r.players.some((p) => p.userId === me.userId))
+                      )
+                      .slice(0, 10);
 
-                          {room.status !== "Ended" && (
-                            <div className="flex gap-2 text-xs">
-                              <input
-                                value={chatVal}
-                                onChange={(e) =>
-                                  setRoomChatInputs((prev) => ({ ...prev, [room.roomId]: e.target.value }))
-                                }
-                                placeholder="Room message..."
-                                className="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-white"
-                              />
+                    if (myHistory.length === 0) {
+                      return (
+                        <div className="rounded-2xl bg-[#131822] border border-slate-800 p-4 text-xs text-slate-400">
+                          No battle history yet.
+                        </div>
+                      );
+                    }
+
+                    return myHistory.map((room) => (
+                      <div key={room.roomId} className="rounded-2xl bg-[#131822] border border-slate-800 p-4 space-y-2.5">
+                        <div className="flex items-center justify-between flex-wrap gap-2">
+                          <h4 className="text-sm font-bold text-white">{room.title}</h4>
+                          <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-900 border border-slate-700 text-slate-300">
+                            {room.status}
+                          </span>
+                        </div>
+                        <div className="space-y-1.5">
+                          {room.players.map((p) => (
+                            <div
+                              key={p.userId}
+                              className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-800 text-xs"
+                            >
                               <button
                                 type="button"
-                                onClick={async () => {
-                                  const res = await sendBattleChatMessage(room.roomId, chatVal);
-                                  if (!res.ok && res.error) notify(res.error, "err");
-                                  else setRoomChatInputs((prev) => ({ ...prev, [room.roomId]: "" }));
-                                }}
-                                className="px-3 py-1.5 rounded-xl bg-emerald-500 text-slate-950 font-semibold inline-flex items-center gap-1"
+                                onClick={() => setInspectedUserId(p.userId)}
+                                className="flex items-center gap-2 text-left"
                               >
-                                <Send className="w-3.5 h-3.5" />
-                                <span>Send</span>
+                                <TraderAvatarBadge avatarId={state.users[p.userId]?.avatarId} size="sm" />
+                                <span>
+                                  <strong className="font-mono">{p.userId}</strong> ({p.nickname})
+                                </span>
                               </button>
+                              <span
+                                className={`font-mono font-bold tabular-nums ${
+                                  p.pnlPct >= 0 ? "text-emerald-400" : "text-rose-400"
+                                }`}
+                              >
+                                {p.pnlPct >= 0 ? `+${p.pnlPct}%` : `${p.pnlPct}%`}
+                              </span>
                             </div>
-                          )}
+                          ))}
                         </div>
-                      )}
-                    </div>
-                  );
-                })}
+                      </div>
+                    ));
+                  })()
+                )}
               </div>
             </div>
           )}
@@ -2618,4 +2690,3 @@ export default function BharatPipsApp() {
     </div>
   );
 }
-
