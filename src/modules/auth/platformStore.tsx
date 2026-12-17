@@ -1411,7 +1411,9 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     const pos = state.positions.find((p) => p.id === positionId);
     if (!sb || !pos || pos.status === "CLOSED") return { ok: false, message: "Position not open." };
 
-    const acc = state.tradingAccounts.find((a) => a.id === pos.accountId);
+    const acc = state.tradingAccounts.find(
+      (a) => a.id === pos.accountId || (a as { account_id?: string }).account_id === pos.accountId
+    );
     const spec = MARKET_SYMBOLS.find((m) => m.symbol === pos.symbol) || MARKET_SYMBOLS[0];
     const finalPnl = calcPositionPnl(pos.side, pos.lots, pos.entryPrice, closePrice, spec.contractSize, pos.swapCost);
 
@@ -1453,6 +1455,31 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
           breach_reason: breachReason,
         })
         .eq("account_id", acc.id);
+
+      await sb
+        .from("trading_accounts")
+        .update({
+          balance: nextBal,
+          equity: nextBal,
+          status: nextStatus,
+          breach_reason: breachReason,
+        })
+        .eq("id", acc.id);
+
+      setState((prev) => ({
+        ...prev,
+        tradingAccounts: prev.tradingAccounts.map((item) =>
+          item.id === acc.id
+            ? {
+                ...item,
+                balance: nextBal,
+                equity: nextBal,
+                status: nextStatus,
+                breachReason: breachReason ?? undefined,
+              }
+            : item
+        ),
+      }));
 
       if (acc.accountType === "competition") {
         await recalculateCompetitionRanks(sb, acc.referenceId);
@@ -2034,3 +2061,4 @@ export function usePlatform() {
   if (!ctx) throw new Error("usePlatform must be used inside PlatformProvider");
   return ctx;
 }
+
