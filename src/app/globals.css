@@ -1,23 +1,54 @@
 ﻿@import "tailwindcss";
 
-@theme inline {
-  --font-sans: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+@layer base {
+  body {
+    background-color: #090c12;
+    color: #f1f5f9;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+    transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 160ms ease,
+      border-color 160ms ease,
+      box-shadow 180ms ease,
+      opacity 150ms ease;
+  }
+
+  button:not(:disabled):active,
+  [role="button"]:not([aria-disabled="true"]):active {
+    transform: scale(0.97);
+  }
 }
 
-.tabular-nums {
+.num-tabular {
   font-variant-numeric: tabular-nums;
 }
 
-body {
-  -webkit-user-select: none;
-  user-select: none;
+.tactile-card {
+  background: linear-gradient(180deg, rgba(20, 26, 38, 0.94) 0%, rgba(13, 17, 26, 0.96) 100%);
+  border: 1px solid rgba(148, 163, 184, 0.12);
+  box-shadow: 0 12px 32px -18px rgba(0, 0, 0, 0.85), inset 0 1px 0 0 rgba(255, 255, 255, 0.04);
 }
 
-input,
-textarea,
-select,
-[contenteditable="true"] {
-  -webkit-user-select: text;
-  user-select: text;
+.tactile-card:hover {
+  border-color: rgba(148, 163, 184, 0.22);
+}
+
+@keyframes softPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-pop-in {
+  animation: softPopIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
