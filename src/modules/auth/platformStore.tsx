@@ -207,6 +207,13 @@ export interface PlatformState {
 
 const ROOT_ADMIN_EMAIL = "bharatpipsofficial@gmail.com";
 
+export function calcRequiredCapitalForLots(lots: number, price: number): number {
+  const safeLots = Math.max(0.01, Number(lots) || 0.01);
+  const safePrice = Math.max(1, Number(price) || 1);
+  const unitFactor = Math.min(0.1, Math.max(0.002, safePrice / 500000));
+  return Number((safeLots * 100 * (safePrice * unitFactor)).toFixed(2));
+}
+
 let cachedSupabaseClient: SupabaseClient | null | undefined;
 
 export function getSupabaseClient(): SupabaseClient | null {
@@ -2061,4 +2068,5 @@ export function usePlatform() {
   if (!ctx) throw new Error("usePlatform must be used inside PlatformProvider");
   return ctx;
 }
+
 
