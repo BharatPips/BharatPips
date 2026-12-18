@@ -2577,55 +2577,97 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
             </div>
           )}
 
-          {tab === "rank" && (
-            <div className="rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-5 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-base font-bold text-slate-100 flex items-center gap-2">
-                  <Award className="w-4 h-4 text-amber-400" /> Competition Ranks
-                </h2>
-                <select
-                  value={selectedRankCompId}
-                  onChange={(e) => setSelectedRankCompId(e.target.value)}
-                  className="bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-1.5 text-xs text-slate-100"
-                >
-                  {state.competitions.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.id} • {c.title}
-                    </option>
-                  ))}
-                </select>
-              </div>
+          {tab === "rank" && (() => {
+            const rankSource = Array.isArray((state as unknown as { competitionRanks?: Array<{ user_id: string; competition_id?: string; pnl_pct: number; max_dd_pct?: number }> }).competitionRanks)
+              ? (state as unknown as { competitionRanks: Array<{ user_id: string; competition_id?: string; pnl_pct: number; max_dd_pct?: number }> }).competitionRanks
+              : [];
+            const sortedRanks = [...rankSource].sort(
+              (a, b) => (b.pnl_pct ?? 0) - (a.pnl_pct ?? 0) || (a.max_dd_pct ?? 0) - (b.max_dd_pct ?? 0)
+            );
+            const top100 = sortedRanks.slice(0, 100);
+            const myIndex = sortedRanks.findIndex((r) => r.user_id === me.userId);
+            const myRank = myIndex >= 0 ? myIndex + 1 : null;
+            const cutoff100Pnl = sortedRanks[99]?.pnl_pct ?? null;
+            const myPnl = myIndex >= 0 ? sortedRanks[myIndex].pnl_pct : 0;
+            const gapToTop100 =
+              myRank && myRank > 100 && cutoff100Pnl !== null
+                ? (cutoff100Pnl - myPnl).toFixed(2)
+                : null;
 
-              {filteredRanks.length === 0 ? (
-                <div className="text-xs text-slate-400">No rank entries for this competition yet.</div>
-              ) : (
-                <div className="space-y-2">
-                  {filteredRanks.map((row) => (
-                    <div
-                      key={row.id}
-                      className="p-3 rounded-xl bg-[#171e2e]/90 border border-[#242d40] flex items-center justify-between text-xs"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => setInspectedUserId(row.userId)}
-                        className="flex items-center gap-2.5 text-left"
-                      >
-                        <span className="font-mono num-tabular font-bold text-amber-300">#{row.rankPos}</span>
-                        <TraderAvatarBadge avatarId={state.users[row.userId]?.avatarId} size="sm" />
-                        <div>
-                          <div className="font-semibold text-slate-100">{row.nickname}</div>
-                          <div className="text-[11px] font-mono num-tabular text-slate-400">
-                            #{row.userId} • {row.status}
+            return (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h1 className="text-xl font-bold text-white tracking-tight select-none">
+                      Leaderboard — Top 100
+                    </h1>
+                    <p className="text-xs text-slate-400 mt-0.5 select-none">
+                      Ranked by % P&L. Your live position stays pinned below if outside Top 100.
+                    </p>
+                  </div>
+                  <span className="text-xs font-mono text-amber-400 bg-[#171e2e] border border-[#242d40] px-3 py-1.5 rounded-lg select-none">
+                    {myRank ? `Your Rank #${myRank}` : "Unranked"}
+                  </span>
+                </div>
+
+                <div className="rounded-xl bg-[#111622] border border-[#242d40] overflow-hidden">
+                  {top100.length === 0 ? (
+                    <div className="p-6 text-center text-xs text-slate-400">
+                      No rankings available yet.
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-[#242d40]">
+                      {top100.map((row, idx) => {
+                        const isMe = row.user_id === me.userId;
+                        return (
+                          <div
+                            key={`${row.user_id}-${idx}`}
+                            className={`px-4 py-3 flex items-center justify-between text-xs ${
+                              isMe ? "bg-emerald-500/10" : ""
+                            }`}
+                          >
+                            <div className="flex items-center gap-3">
+                              <span className="font-mono text-amber-400 w-9">#{idx + 1}</span>
+                              <span className="font-mono text-white">{row.user_id}</span>
+                              {isMe && (
+                                <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">
+                                  You
+                                </span>
+                              )}
+                            </div>
+                            <span
+                              className={`font-mono font-semibold ${
+                                row.pnl_pct >= 0 ? "text-emerald-400" : "text-rose-400"
+                              }`}
+                            >
+                              {row.pnl_pct >= 0 ? `+${row.pnl_pct}%` : `${row.pnl_pct}%`}
+                            </span>
                           </div>
-                        </div>
-                      </button>
-                      <span className={`font-mono num-tabular font-bold tabular-nums ${row.pnlPct >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
-                        {row.pnlPct >= 0 ? `+${row.pnlPct}%` : `${row.pnlPct}%`}
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {myRank && myRank > 100 && (
+                  <div className="rounded-xl bg-[#171e2e] border border-amber-500/40 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-3">
+                      <span className="font-mono font-bold text-amber-400">#{myRank}</span>
+                      <span className="text-white font-medium">Your Live Rank</span>
+                      <span className="font-mono text-slate-300">
+                        {myPnl >= 0 ? `+${myPnl}%` : `${myPnl}%`}
                       </span>
                     </div>
-                  ))}
-                </div>
-              )}
+                    {gapToTop100 !== null && (
+                      <span className="font-mono text-emerald-400">
+                        Need +{gapToTop100}% for Top 100
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
             </div>
           )}
 
@@ -3114,6 +3156,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
     </div>
   );
 }
+
 
 
 
