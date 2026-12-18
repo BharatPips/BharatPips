@@ -3243,7 +3243,7 @@ return (
                               <button
                                 type="button"
                                 onClick={async () => {
-                                  await adminSetKycStatus(targetU.userId, "Rejected", kycAdminNote || "Rejected by admin");
+                                  await adminSetKycStatus(targetU.userId, "Needs Fix", kycAdminNote || "Rejected by admin");
                                   const token = await getBearer();
                                   if (token) {
                                     await fetch("/api/admin/kyc", {
