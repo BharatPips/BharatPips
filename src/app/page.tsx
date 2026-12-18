@@ -288,6 +288,7 @@ const bpLoadBioLocal = (id: string) => {
     email: "",
     mobile: "",
     cityState: "",
+    phoneNumber: "",
     instagramId: "",
   });
 
@@ -3471,7 +3472,37 @@ return (
                           </div>
 
                           <div className="rounded-xl bg-[#0d1118] border border-[#242d40] p-3 space-y-2">
-                            <div className="text-xs font-semibold text-white">Profile Details</div>
+                            <div className="rounded-xl bg-[#0d1118] border border-[#242d40] p-4 space-y-3">
+  <div className="text-xs font-semibold text-white">Profile Details</div>
+  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+    <div className="rounded-lg bg-[#111622] border border-[#242d40] px-3 py-2">
+      <div className="text-[11px] text-slate-400">Email</div>
+      <div className="font-mono text-slate-100 break-all mt-0.5">{String((targetU as any)?.email || (targetU as any)?.kyc?.email || "—")}</div>
+    </div>
+    <div className="rounded-lg bg-[#111622] border border-[#242d40] px-3 py-2">
+      <div className="text-[11px] text-slate-400">Phone</div>
+      <div className="font-mono text-slate-100 mt-0.5">{(() => { const resolvedPhone = String(
+  (targetU as any)?.phone ||
+  (targetU as any)?.phoneNumber ||
+  (targetU as any)?.kyc?.phone ||
+  (targetU as any)?.kyc?.phoneNumber ||
+  (/^[0-9]{10}$/.test(String((targetU as any)?.kyc?.cityState || "").trim())
+    ? String((targetU as any)?.kyc?.cityState || "").trim()
+    : "")
+).trim(); return resolvedPhone || "—"; })()}</div>
+    </div>
+    <div className="rounded-lg bg-[#111622] border border-[#242d40] px-3 py-2">
+      <div className="text-[11px] text-slate-400">Likes</div>
+      <div className="font-mono text-slate-100 mt-0.5">{String((targetU as any)?.likesCount ?? (targetU as any)?.likes ?? 0)}</div>
+    </div>
+  </div>
+  <div className="rounded-lg bg-[#111622] border border-[#242d40] px-3 py-2.5">
+    <div className="text-[11px] text-slate-400 mb-1">Bio</div>
+    <div className="text-xs text-slate-200 whitespace-pre-line break-words leading-relaxed">
+      {String((targetU as any)?.bio || "").trim() || "No bio set"}
+    </div>
+  </div>
+</div>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                               {profileExtras.map(([label, val]) => (
                                 <div key={String(label)} className="flex items-center justify-between gap-2 border-b border-[#242d40]/50 pb-1">
