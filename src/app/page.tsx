@@ -128,6 +128,39 @@ export default function BharatPipsApp() {
   const [pauseTrades, setPauseTrades] = useState(false);
   const [auditLogs, setAuditLogs] = useState<Array<{ id: string; action: string; target: string; reason: string; at: string }>>([]);
   const [adminSearch, setAdminSearch] = useState("");
+  const [adminSearchedUser, setAdminSearchedUser] = useState("");
+  const [cashTargetId, setCashTargetId] = useState("");
+  const [cashAmountInput, setCashAmountInput] = useState("500");
+  const [cashReasonInput, setCashReasonInput] = useState("Admin adjustment");
+  const [kycAdminNote, setKycAdminNote] = useState("");
+  const [couponCodeDraft, setCouponCodeDraft] = useState("");
+  const [couponBonusType, setCouponBonusType] = useState("PERCENT");
+  const [couponBonusValue, setCouponBonusValue] = useState("");
+  const [couponMinTopup, setCouponMinTopup] = useState("0");
+  const [couponMaxUses, setCouponMaxUses] = useState("100");
+  const [couponStartsAt, setCouponStartsAt] = useState("");
+  const [couponExpiresAt, setCouponExpiresAt] = useState("");
+  const [adminCouponRows, setAdminCouponRows] = useState([]);
+  const [compNameDraft, setCompNameDraft] = useState("");
+  const [compEntryDraft, setCompEntryDraft] = useState("15");
+  const [compCapitalDraft, setCompCapitalDraft] = useState("5000");
+  const [compPublishMode, setCompPublishMode] = useState("LIVE");
+  const [compRulesDraft, setCompRulesDraft] = useState({
+    dailyDdOn: true, dailyDdPct: "5", dailyDdUsd: "250",
+    maxDdOn: true, maxDdPct: "10", maxDdUsd: "500",
+    profitOn: true, profitPct: "10", profitUsd: "500",
+    trailingOn: false, trailingPct: "6", trailingUsd: "300",
+    minDaysOn: false, minDays: "3",
+    durationOn: false, durationDays: "30",
+    maxLevOn: false, maxLev: "25",
+    maxPosOn: false, maxPosUsd: "25000",
+    maxOpenOn: false, maxOpen: "5",
+    consistencyOn: false, consistencyPct: "40",
+    minHoldOn: false, minHoldSec: "30",
+    profitSplitOn: false, profitSplitPct: "80",
+    noNews: false, noWeekend: false,
+  });
+  const [compRows, setCompRows] = useState([]);
   const [adminCoupons, setAdminCoupons] = useState<Array<{ code: string; bp: number; usesLeft: number; active: boolean }>>([
     { code: "WELCOME500", bp: 500, usesLeft: 100, active: true },
   ]);
@@ -2844,469 +2877,316 @@ return (
 
           {tab === "admin" && effectiveRootAdmin && (() => {
             const allUsers = Object.values(state.users || {});
-            const q = (adminSearch || "").trim().toLowerCase();
-            const foundUser = q
-              ? allUsers.find(
-                  (u) =>
-                    String(u.userId || "").toLowerCase() === q ||
-                    String((u as any).kyc?.email || "" || "").toLowerCase() === q
-                ) ||
-                allUsers.find((u) =>
-                  [u.userId, u.nickname, (u as any).kyc?.email || ""]
+            const nowMs = Date.now();
+            const dayMs = 24 * 60 * 60 * 1000;
+            const totalUsers = allUsers.length;
+            const newUsers24h = allUsers.filter((u) => {
+              const t = Date.parse(u.createdAt || u.created_at || "");
+              return Number.isFinite(t) && nowMs - t <= dayMs;
+            }).length;
+            const activeUsers = allUsers.filter((u) => {
+              const t = Date.parse(u.lastActiveAt || u.last_active_at || u.updatedAt || "");
+              return Number.isFinite(t) && nowMs - t <= dayMs;
+            }).length;
+
+            const q = (adminSearchedUser || "").trim().toLowerCase();
+            const matchedUser = q
+              ? allUsers.find((u) =>
+                  [u.userId, u.nickname, u.kyc && u.kyc.email, u.email]
                     .filter(Boolean)
                     .some((v) => String(v).toLowerCase().includes(q))
-                ) ||
-                null
+                ) || null
               : null;
 
-            const pendingKycUsers = allUsers.filter(
-              (u) => u.kyc?.status === "Pending" || u.kyc?.status === "Needs Fix"
-            );
+            const getBearer = async () => {
+              if (typeof window === "undefined") return "";
+              const keys = Object.keys(localStorage).filter((k) => k.includes("auth-token"));
+              for (const k of keys) {
+                try {
+                  const raw = JSON.parse(localStorage.getItem(k) || "{}");
+                  if (raw && raw.access_token) return String(raw.access_token);
+                } catch {}
+              }
+              return "";
+            };
 
-            const applyCash = async () => {
-              if (!foundUser) {
-                notify("Pehle exact User ID / Email search karo", "err");
+            const runCash = async (dir) => {
+              const targetId = (cashTargetId || (matchedUser && matchedUser.userId) || "").trim().toUpperCase();
+              const rawAmt = Math.abs(Number(cashAmountInput) || 0);
+              if (!targetId || rawAmt <= 0) {
+                notify("Target BP ID aur valid BP amount daalo", "err");
                 return;
               }
-              const amt = Number(adjustBpAmount);
-              if (!Number.isFinite(amt) || amt === 0) {
-                notify("Valid non-zero BP amount daalo", "err");
-                return;
-              }
-              const reason = (adjustBpReason || "Admin cash adjustment").trim();
-              const token = (typeof window !== "undefined" ? (Object.keys(localStorage).find((k) => k.includes("auth-token")) ? JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.includes("auth-token"))!) || "{}")?.access_token : "") : "");
+              const deltaBp = dir === "IN" ? rawAmt : -rawAmt;
+              const reason = (cashReasonInput || (dir === "IN" ? "Admin Cash In" : "Admin Cash Out")).trim();
+              const token = await getBearer();
               if (token) {
                 const res = await fetch("/api/admin/cash-adjust", {
                   method: "POST",
-                  headers: {
-                    "Content-Type": "application/json",
-                    Authorization: `Bearer ${token}`,
-                  },
+                  headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
                   body: JSON.stringify({
-                    targetUserId: foundUser.userId,
-                    deltaBp: Math.trunc(amt),
+                    targetUserId: targetId,
+                    deltaBp,
                     reason,
                     idempotencyKey: crypto.randomUUID(),
                   }),
                 });
                 const json = await res.json();
-                if (!res.ok || !json?.ok) {
-                  notify(json?.error || "Server cash adjustment failed", "err");
+                if (!res.ok || !json || !json.ok) {
+                  notify((json && json.error) || "Cash adjust failed", "err");
                   return;
                 }
               }
-              if (true) {
-                // Direct fallback mutation if store helper isn't wired yet
-                foundUser.bpBalance = Math.max(0, Number(foundUser.bpBalance || 0) + amt);
-              }
+              const u = state.users && state.users[targetId];
+              if (u) u.bpBalance = Math.max(0, Number(u.bpBalance || 0) + deltaBp);
               setAuditLogs((prev) => [
-                {
-                  id: `AUD-${Date.now()}`,
-                  action: `CASH_${amt >= 0 ? "IN" : "OUT"} (${amt} BP)`,
-                  target: foundUser.userId,
-                  reason,
-                  at: new Date().toISOString(),
-                },
+                { id: `AUD-${Date.now()}`, action: dir === "IN" ? `CASH_IN (+${rawAmt} BP)` : `CASH_OUT (-${rawAmt} BP)`, target: targetId, reason, at: new Date().toISOString() },
                 ...prev,
               ]);
-              notify(`${foundUser.userId} balance updated by ${amt} BP`, "ok");
+              notify(`${targetId} ${dir === "IN" ? "+" : "-"}${rawAmt} BP updated`, "ok");
+            };
+
+            const activeRulesCount = [
+              compRulesDraft.dailyDdOn, compRulesDraft.maxDdOn, compRulesDraft.profitOn, compRulesDraft.trailingOn,
+              compRulesDraft.minDaysOn, compRulesDraft.durationOn, compRulesDraft.maxLevOn, compRulesDraft.maxPosOn,
+              compRulesDraft.maxOpenOn, compRulesDraft.consistencyOn, compRulesDraft.minHoldOn, compRulesDraft.profitSplitOn,
+              compRulesDraft.noNews, compRulesDraft.noWeekend,
+            ].filter(Boolean).length;
+
+            const applyPreset = (preset) => {
+              if (preset === "none") {
+                setCompRulesDraft((r) => ({
+                  ...r,
+                  dailyDdOn: false, maxDdOn: false, profitOn: false, trailingOn: false,
+                  minDaysOn: false, durationOn: false, maxLevOn: false, maxPosOn: false,
+                  maxOpenOn: false, consistencyOn: false, minHoldOn: false, profitSplitOn: false,
+                  noNews: false, noWeekend: false,
+                }));
+              } else if (preset === "strict") {
+                setCompRulesDraft((r) => ({
+                  ...r,
+                  dailyDdOn: true, maxDdOn: true, profitOn: true, trailingOn: true,
+                  minDaysOn: true, durationOn: true, maxLevOn: true, maxPosOn: true,
+                  maxOpenOn: true, consistencyOn: true, minHoldOn: true, profitSplitOn: true,
+                  noNews: true, noWeekend: true,
+                }));
+              } else {
+                setCompRulesDraft((r) => ({
+                  ...r,
+                  dailyDdOn: true, maxDdOn: true, profitOn: true, trailingOn: false,
+                  minDaysOn: false, durationOn: false, maxLevOn: false, maxPosOn: false,
+                  maxOpenOn: false, consistencyOn: false, minHoldOn: false, profitSplitOn: false,
+                  noNews: false, noWeekend: false,
+                }));
+              }
             };
 
             return (
               <div className="space-y-5">
-                <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4 flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h1 className="text-lg font-bold text-white select-none">Admin Control Center</h1>
-                    <p className="text-xs text-slate-400 select-none">
-                      Root: bharatpipsofficial@gmail.com / BP001 • Pending KYC: {pendingKycUsers.length} • Coupons: {adminCoupons.length}
-                    </p>
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4">
+                    <div className="text-xs text-slate-400">Total Registrations</div>
+                    <div className="text-2xl font-bold text-white mt-1">{totalUsers}</div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const rows = [
-                        "id,action,target,reason,at",
-                        ...auditLogs.map((a) => `${a.id},"${a.action}","${a.target}","${a.reason}",${a.at}`),
-                      ];
-                      const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8;" });
-                      const url = URL.createObjectURL(blob);
-                      const link = document.createElement("a");
-                      link.href = url;
-                      link.download = "bharatpips-audit-log.csv";
-                      link.click();
-                      URL.revokeObjectURL(url);
-                    }}
-                    className="px-3.5 py-2 rounded-lg bg-[#171e2e] border border-[#242d40] text-xs font-semibold text-white hover:border-emerald-500/40"
-                  >
-                    Export Audit CSV
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  {/* Search-Only Player Lookup + Profile + Real Cash In/Out */}
-                  <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4 space-y-3">
-                    <h2 className="text-sm font-semibold text-amber-400">Direct Player Lookup & Balance Control</h2>
-                    <input
-                      value={adminSearch}
-                      onChange={(e) => setAdminSearch(e.target.value)}
-                      placeholder="User ID (e.g. BP002) ya Email daalo — sirf wahi dikhega"
-                      className="w-full px-3 py-2.5 rounded-lg text-xs"
-                    />
-
-                    {!q ? (
-                      <div className="rounded-lg bg-[#0d1118] border border-dashed border-[#242d40] p-4 text-xs text-slate-400">
-                        Kisi user ki ID ya email type karo — profile, KYC aur Cash In/Out yahin khulega.
-                      </div>
-                    ) : !foundUser ? (
-                      <div className="rounded-lg bg-rose-500/10 border border-rose-500/30 p-3 text-xs text-rose-300">
-                        "{adminSearch}" ke liye koi player nahi mila.
-                      </div>
-                    ) : (
-                      <div className="rounded-lg bg-[#0d1118] border border-[#242d40] p-3 space-y-2 text-xs">
-                        <div className="flex items-center justify-between gap-2">
-                          <div>
-                            <span className="font-mono text-emerald-400 font-semibold">{foundUser.userId}</span>
-                            <span className="text-white font-semibold ml-2">{foundUser.nickname || "Unnamed"}</span>
-                          </div>
-                          <span className="px-2 py-0.5 rounded bg-[#171e2e] border border-[#242d40] text-[11px] font-mono text-amber-300">
-                            {(foundUser as any).accountStatus || "Normal" || "Normal"}
-                          </span>
-                        </div>
-                        <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-300">
-                          <div>Email: <span className="text-white font-mono">{(foundUser as any).kyc?.email || "" || "—"}</span></div>
-                          <div>BP Balance: <span className="text-emerald-400 font-mono font-semibold">{Number(foundUser.bpBalance ?? 0).toLocaleString("en-IN")}</span></div>
-                          <div>KYC: <span className="text-sky-300 font-mono">{foundUser.kyc?.status || "Unverified"}</span></div>
-                          <div>Style: <span className="text-white">{foundUser.tradingStyle || "—"}</span></div>
-                        </div>
-                        <div className="flex gap-2 pt-1">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              adminSetKycStatus(foundUser.userId, "Verified");
-                              setAuditLogs((prev) => [
-                                { id: `AUD-${Date.now()}`, action: "KYC_VERIFIED", target: foundUser.userId, reason: "Approved via lookup", at: new Date().toISOString() },
-                                ...prev,
-                              ]);
-                              notify(`${foundUser.userId} KYC Verified`, "ok");
-                            }}
-                            className="px-2.5 py-1 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[11px]"
-                          >
-                            Approve KYC
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              adminSetKycStatus(foundUser.userId, "Needs Fix");
-                              setAuditLogs((prev) => [
-                                { id: `AUD-${Date.now()}`, action: "KYC_NEEDS_FIX", target: foundUser.userId, reason: "Rejected via lookup", at: new Date().toISOString() },
-                                ...prev,
-                              ]);
-                              notify(`${foundUser.userId} KYC Needs Fix`, "ok");
-                            }}
-                            className="px-2.5 py-1 rounded bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[11px]"
-                          >
-                            Reject KYC
-                          </button>
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="grid grid-cols-2 gap-2">
-                      <input
-                        value={adjustBpAmount}
-                        onChange={(e) => setAdjustBpAmount(e.target.value)}
-                        placeholder="BP delta (e.g. 500 or -500)"
-                        className="px-3 py-2 rounded-lg text-xs font-mono"
-                      />
-                      <input
-                        value={adjustBpReason}
-                        onChange={(e) => setAdjustBpReason(e.target.value)}
-                        placeholder="Reason"
-                        className="px-3 py-2 rounded-lg text-xs"
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      onClick={applyCash}
-                      className="px-4 py-2 rounded-lg bg-emerald-500 text-slate-950 text-xs font-semibold hover:bg-emerald-400"
-                    >
-                      Apply Cash In / Out (Instant Sync)
-                    </button>
-
-                    <div className="pt-2 border-t border-[#242d40] flex flex-wrap gap-2">
-                      <select
-                        value={modStatus}
-                        onChange={(e) => setModStatus(e.target.value as "Normal" | "Under Review" | "Suspended" | "Blocked")}
-                        className="px-3 py-2 rounded-lg text-xs"
-                      >
-                        <option value="Normal">Normal</option>
-                        <option value="Under Review">Under Review</option>
-                        <option value="Suspended">Suspended</option>
-                        <option value="Blocked">Blocked</option>
-                      </select>
-                      <input
-                        value={modReason}
-                        onChange={(e) => setModReason(e.target.value)}
-                        placeholder="Moderation reason"
-                        className="flex-1 min-w-40 px-3 py-2 rounded-lg text-xs"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (!foundUser) {
-                            notify("Pehle User ID search karo", "err");
-                            return;
-                          }
-                          (foundUser as any).accountStatus = modStatus;
-                          setAuditLogs((prev) => [
-                            { id: `AUD-${Date.now()}`, action: `STATUS_${modStatus.toUpperCase()}`, target: foundUser.userId, reason: modReason || "Root moderation", at: new Date().toISOString() },
-                            ...prev,
-                          ]);
-                          notify(`${foundUser.userId} set to ${modStatus}`, "ok");
-                        }}
-                        className="px-3.5 py-2 rounded-lg bg-amber-500 text-slate-950 text-xs font-semibold"
-                      >
-                        Update
-                      </button>
-                    </div>
+                  <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4">
+                    <div className="text-xs text-slate-400">New Users (24h)</div>
+                    <div className="text-2xl font-bold text-sky-400 mt-1">{newUsers24h}</div>
                   </div>
-
-                  {/* Kill-Switch + Coupon Codes */}
-                  <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4 space-y-4">
-                    <div className="space-y-2.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <h2 className="text-sm font-semibold text-amber-400">Kill-Switch & Freeze</h2>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const next = !maintEnabled;
-                            setMaintEnabled(next);
-                            setAuditLogs((prev) => [
-                              { id: `AUD-${Date.now()}`, action: next ? "MAINTENANCE_ON" : "MAINTENANCE_OFF", target: "GLOBAL", reason: maintMsg, at: new Date().toISOString() },
-                              ...prev,
-                            ]);
-                            notify(next ? "Maintenance ON" : "App LIVE", "ok");
-                          }}
-                          className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold ${
-                            maintEnabled ? "bg-rose-500 text-white" : "bg-emerald-500 text-slate-950"
-                          }`}
-                        >
-                          {maintEnabled ? "Maintenance ON" : "App LIVE"}
-                        </button>
-                      </div>
-                      <div className="grid grid-cols-3 gap-2 text-xs">
-                        {[
-                          ["Signups", pauseSignups, () => setPauseSignups((v) => !v)],
-                          ["Topups", pauseTopups, () => setPauseTopups((v) => !v)],
-                          ["Trades", pauseTrades, () => setPauseTrades((v) => !v)],
-                        ].map(([label, active, fn]) => (
-                          <button
-                            key={label as string}
-                            type="button"
-                            onClick={fn as () => void}
-                            className={`py-2 rounded-lg border font-medium ${
-                              active ? "bg-amber-500/20 border-amber-500/50 text-amber-300" : "bg-[#171e2e] border-[#242d40] text-slate-300"
-                            }`}
-                          >
-                            {active ? `${label}: Paused` : `${label}: Active`}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="pt-3 border-t border-[#242d40] space-y-2.5">
-                      <h2 className="text-sm font-semibold text-emerald-400">Coupon Codes</h2>
-                      <div className="grid grid-cols-3 gap-2 text-xs">
-                        <input
-                          value={couponCodeInput}
-                          onChange={(e) => setCouponCodeInput(e.target.value.toUpperCase())}
-                          placeholder="CODE (e.g. VIP1000)"
-                          className="px-2.5 py-2 rounded-lg font-mono"
-                        />
-                        <input
-                          value={couponBpInput}
-                          onChange={(e) => setCouponBpInput(e.target.value)}
-                          placeholder="BP Reward"
-                          className="px-2.5 py-2 rounded-lg font-mono"
-                        />
-                        <input
-                          value={couponUsesInput}
-                          onChange={(e) => setCouponUsesInput(e.target.value)}
-                          placeholder="Max Uses"
-                          className="px-2.5 py-2 rounded-lg font-mono"
-                        />
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const code = couponCodeInput.trim().toUpperCase();
-                          const bp = Number(couponBpInput) || 0;
-                          const usesLeft = Math.max(1, Number(couponUsesInput) || 1);
-                          if (!code || bp <= 0) {
-                            notify("Valid coupon code aur BP daalo", "err");
-                            return;
-                          }
-                          setAdminCoupons((prev) => [{ code, bp, usesLeft, active: true }, ...prev.filter((c) => c.code !== code)]);
-                          setCouponCodeInput("");
-                          setAuditLogs((prev) => [
-                            { id: `AUD-${Date.now()}`, action: "COUPON_CREATE", target: code, reason: `+${bp} BP (${usesLeft} uses)`, at: new Date().toISOString() },
-                            ...prev,
-                          ]);
-                          notify(`Coupon ${code} created`, "ok");
-                        }}
-                        className="px-3.5 py-1.5 rounded-lg bg-emerald-500 text-slate-950 text-xs font-semibold"
-                      >
-                        Create Coupon
-                      </button>
-                      <div className="space-y-1.5 max-h-28 overflow-y-auto text-xs font-mono">
-                        {adminCoupons.map((cp) => (
-                          <div key={cp.code} className="flex items-center justify-between rounded-lg bg-[#0d1118] border border-[#242d40] px-2.5 py-1.5">
-                            <span className="text-emerald-300">{cp.code} • +{cp.bp} BP • {cp.usesLeft} left</span>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setAdminCoupons((prev) =>
-                                  prev.map((x) => (x.code === cp.code ? { ...x, active: !x.active } : x))
-                                )
-                              }
-                              className="text-[11px] text-amber-300"
-                            >
-                              {cp.active ? "Active" : "Paused"}
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
+                  <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4">
+                    <div className="text-xs text-slate-400">Total Users</div>
+                    <div className="text-2xl font-bold text-white mt-1">{totalUsers}</div>
+                  </div>
+                  <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4">
+                    <div className="text-xs text-slate-400">Active Users</div>
+                    <div className="text-2xl font-bold text-emerald-400 mt-1">{activeUsers}</div>
                   </div>
                 </div>
 
-                {/* Competitions Builder + Controls */}
                 <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4 space-y-3">
-                  <h2 className="text-sm font-semibold text-white">Competitions Manager</h2>
-                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
-                    <input
-                      value={compTitleInput}
-                      onChange={(e) => setCompTitleInput(e.target.value)}
-                      placeholder="New Competition Title"
-                      className="sm:col-span-2 w-full min-w-0 box-border px-3 py-2 rounded-lg"
-                    />
-                    <input
-                      value={compEntryInput}
-                      onChange={(e) => setCompEntryInput(e.target.value)}
-                      placeholder="Entry BP"
-                      className="w-full min-w-0 box-border px-3 py-2 rounded-lg font-mono"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const title = compTitleInput.trim();
-                        if (!title) {
-                          notify("Competition title daalo", "err");
-                          return;
-                        }
-                        
-                        setCompTitleInput("");
-                        setAuditLogs((prev) => [
-                          { id: `AUD-${Date.now()}`, action: "COMP_CREATE", target: title, reason: `Entry ${compEntryInput} BP`, at: new Date().toISOString() },
-                          ...prev,
-                        ]);
-                        notify(`Competition "${title}" logged`, "ok");
-                      }}
-                      className="px-3 py-2 rounded-lg bg-amber-500 text-slate-950 font-semibold"
-                    >
-                      + Add Competition
-                    </button>
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-sm font-semibold text-white">User Directory (BP001+) & Per-User BP Cash-In / Cash-Out</h2>
+                    <span className="px-2.5 py-0.5 rounded bg-[#171e2e] border border-[#242d40] text-[11px] font-mono text-slate-300">BP SEARCH</span>
                   </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
-                    {(state.competitions || []).slice(0, 6).map((c) => (
-                      <div key={c.id} className="rounded-lg bg-[#0d1118] border border-[#242d40] p-3 flex items-center justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="font-semibold text-white truncate">{c.title || c.id}</div>
-                          <div className="text-[11px] font-mono text-slate-400">Status: {c.status}</div>
-                        </div>
-                        <div className="flex gap-1 shrink-0">
-                          {(["Upcoming", "Live", "Completed"] as CompetitionStatus[]).map((st) => (
-                            <button
-                              key={st}
-                              type="button"
-                              onClick={() => {
-                                transitionCompetitionStatus(c.id, st);
-                                setAuditLogs((prev) => [
-                                  { id: `AUD-${Date.now()}`, action: `COMP_${st.toUpperCase()}`, target: c.id, reason: "Admin status toggle", at: new Date().toISOString() },
-                                  ...prev,
-                                ]);
-                              }}
-                              className={`px-2 py-1 rounded text-[11px] border ${
-                                c.status === st
-                                  ? "bg-amber-500/20 border-amber-500/50 text-amber-300"
-                                  : "bg-[#171e2e] border-[#242d40] text-slate-300"
-                              }`}
-                            >
-                              {st}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    ))}
+                  <div className="flex gap-2">
+                    <input value={adminSearch} onChange={(e) => setAdminSearch(e.target.value)} placeholder="Search by BP ID (e.g. BP001), Name, or Email" className="flex-1 min-w-0 px-3 py-2 rounded-lg text-xs" />
+                    <button type="button" onClick={() => { setAdminSearchedUser(adminSearch.trim()); if (adminSearch.trim().toUpperCase().startsWith("BP")) setCashTargetId(adminSearch.trim().toUpperCase()); }} className="px-4 py-2 rounded-lg bg-emerald-500 text-slate-950 text-xs font-semibold hover:bg-emerald-400">Search User</button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
+                    <input value={cashTargetId} onChange={(e) => setCashTargetId(e.target.value.toUpperCase())} placeholder="Target BP ID (e.g. BP002)" className="w-full min-w-0 px-3 py-2 rounded-lg font-mono" />
+                    <input value={cashAmountInput} onChange={(e) => setCashAmountInput(e.target.value)} placeholder="BP Amount" className="w-full min-w-0 px-3 py-2 rounded-lg font-mono" />
+                    <input value={cashReasonInput} onChange={(e) => setCashReasonInput(e.target.value)} placeholder="Reason / Note" className="sm:col-span-2 w-full min-w-0 px-3 py-2 rounded-lg" />
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" onClick={() => runCash("IN")} className="px-4 py-2 rounded-lg bg-emerald-500 text-slate-950 text-xs font-semibold hover:bg-emerald-400">Cash In BP</button>
+                    <button type="button" onClick={() => runCash("OUT")} className="px-4 py-2 rounded-lg bg-rose-500 text-white text-xs font-semibold hover:bg-rose-400">Cash Out BP</button>
+                  </div>
+                  {matchedUser && (
+                    <div className="overflow-x-auto pt-2 space-y-2">
+                      <table className="w-full text-left text-xs border-collapse">
+                        <thead>
+                          <tr className="border-b border-[#242d40] text-[11px] text-slate-400 font-mono">
+                            <th className="py-2 pr-3">BP ID</th>
+                            <th className="py-2 pr-3">NAME</th>
+                            <th className="py-2 pr-3">EMAIL</th>
+                            <th className="py-2 pr-3">BP COINS</th>
+                            <th className="py-2 pr-3">KYC</th>
+                            <th className="py-2 pr-3">STATUS</th>
+                            <th className="py-2">ACTIONS</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr className="border-b border-[#242d40]/60">
+                            <td className="py-2.5 pr-3 font-mono text-emerald-400">{matchedUser.userId}</td>
+                            <td className="py-2.5 pr-3 text-white">{matchedUser.nickname || "—"}</td>
+                            <td className="py-2.5 pr-3 text-slate-300">{(matchedUser.kyc && matchedUser.kyc.email) || "—"}</td>
+                            <td className="py-2.5 pr-3 font-mono text-white">{Number(matchedUser.bpBalance || 0)} BP</td>
+                            <td className="py-2.5 pr-3 font-mono text-sky-300">{(matchedUser.kyc && matchedUser.kyc.status) || "Unverified"}</td>
+                            <td className="py-2.5 pr-3 font-mono text-amber-300">{matchedUser.accountStatus || "ACTIVE"}</td>
+                            <td className="py-2.5 flex flex-wrap gap-1.5">
+                              <button type="button" onClick={() => setCashTargetId(matchedUser.userId)} className="px-2.5 py-1 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[11px]">Inspect</button>
+                              <button type="button" onClick={async () => { await adminSetKycStatus(matchedUser.userId, "Verified", kycAdminNote || "Approved by admin"); const token = await getBearer(); if (token) await fetch("/api/admin/kyc", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ targetUserId: matchedUser.userId, status: "Verified", adminNote: kycAdminNote || "Approved by admin" }) }); notify(`${matchedUser.userId} KYC Verified`, "ok"); }} className="px-2.5 py-1 rounded bg-sky-500/20 border border-sky-500/40 text-sky-300 text-[11px]">Verify KYC</button>
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                      <input value={kycAdminNote} onChange={(e) => setKycAdminNote(e.target.value)} placeholder="KYC review note / reason" className="w-full px-3 py-1.5 rounded-lg text-xs" />
+                    </div>
+                  )}
+                </div>
+
+                <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-sm font-semibold text-white">Coupon Code Manager (Detailed Rules • Admin-Created Only)</h2>
+                      <p className="text-[11px] text-slate-400">Optional in user topups; only active admin-created coupons within usage limit & expiry date are accepted.</p>
+                    </div>
+                    <span className="px-2.5 py-0.5 rounded bg-[#171e2e] border border-[#242d40] text-[11px] font-mono text-slate-300">COUPONS</span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                    <input value={couponCodeDraft} onChange={(e) => setCouponCodeDraft(e.target.value.toUpperCase())} placeholder="Code (e.g. BHARAT20)" className="px-3 py-2 rounded-lg font-mono" />
+                    <select value={couponBonusType} onChange={(e) => setCouponBonusType(e.target.value)} className="px-3 py-2 rounded-lg">
+                      <option value="PERCENT">Bonus %</option>
+                      <option value="BP">Flat BP</option>
+                    </select>
+                    <input value={couponBonusValue} onChange={(e) => setCouponBonusValue(e.target.value)} placeholder="Bonus Value (% or BP)" className="px-3 py-2 rounded-lg font-mono" />
+                    <input value={couponMinTopup} onChange={(e) => setCouponMinTopup(e.target.value)} placeholder="Min Topup BP (0 = Any)" className="px-3 py-2 rounded-lg font-mono" />
+                    <input value={couponMaxUses} onChange={(e) => setCouponMaxUses(e.target.value)} placeholder="Max Total Users Limit" className="px-3 py-2 rounded-lg font-mono" />
+                    <input type="datetime-local" value={couponExpiresAt} onChange={(e) => setCouponExpiresAt(e.target.value)} className="px-3 py-2 rounded-lg font-mono" />
+                  </div>
+                  <button type="button" onClick={async () => {
+                    const code = couponCodeDraft.trim().toUpperCase();
+                    const val = Number(couponBonusValue) || 0;
+                    if (!code || val <= 0) { notify("Valid code aur bonus value daalo", "err"); return; }
+                    const row = { code, discountType: couponBonusType, discountValue: val, minTopupBp: Math.max(0, Number(couponMinTopup) || 0), usedCount: 0, maxUses: Math.max(1, Number(couponMaxUses) || 100), startsAt: couponStartsAt || undefined, expiresAt: couponExpiresAt || undefined, active: true };
+                    const token = await getBearer();
+                    if (token) {
+                      const res = await fetch("/api/admin/ops", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ kind: "coupon_upsert", coupon: row }) });
+                      const json = await res.json();
+                      if (!res.ok || !json || !json.ok) { notify((json && json.error) || "Coupon save failed", "err"); return; }
+                    }
+                    setAdminCouponRows((prev) => [row, ...prev.filter((x) => x.code !== code)]);
+                    setCouponCodeDraft("");
+                    setCouponBonusValue("");
+                    notify(`Coupon ${code} saved`, "ok");
+                  }} className="px-4 py-2 rounded-lg bg-emerald-500 text-slate-950 text-xs font-semibold hover:bg-emerald-400">Create Coupon</button>
+                  <div className="overflow-x-auto pt-1">
+                    <table className="w-full text-left text-xs border-collapse font-mono">
+                      <thead>
+                        <tr className="border-b border-[#242d40] text-[11px] text-slate-400">
+                          <th className="py-2 pr-3">CODE</th>
+                          <th className="py-2 pr-3">BONUS</th>
+                          <th className="py-2 pr-3">MIN TOPUP</th>
+                          <th className="py-2 pr-3">USED / MAX</th>
+                          <th className="py-2 pr-3">VALID UNTIL</th>
+                          <th className="py-2 pr-3">STATUS</th>
+                          <th className="py-2">ACTIONS</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {adminCouponRows.length === 0 ? (
+                          <tr><td colSpan={7} className="py-3 text-slate-400 font-sans">No coupons created yet</td></tr>
+                        ) : adminCouponRows.map((cp) => (
+                          <tr key={cp.code} className="border-b border-[#242d40]/60">
+                            <td className="py-2 pr-3 text-emerald-300">{cp.code}</td>
+                            <td className="py-2 pr-3">{cp.discountType === "PERCENT" ? `${cp.discountValue}%` : `${cp.discountValue} BP`}</td>
+                            <td className="py-2 pr-3">{cp.minTopupBp} BP</td>
+                            <td className="py-2 pr-3">{cp.usedCount} / {cp.maxUses}</td>
+                            <td className="py-2 pr-3">{cp.expiresAt ? cp.expiresAt.replace("T", " ") : "No expiry"}</td>
+                            <td className="py-2 pr-3">{cp.active ? "ACTIVE" : "PAUSED"}</td>
+                            <td className="py-2 flex gap-1.5">
+                              <button type="button" onClick={async () => { const nextActive = !cp.active; setAdminCouponRows((prev) => prev.map((x) => (x.code === cp.code ? { ...x, active: nextActive } : x))); const token = await getBearer(); if (token) await fetch("/api/admin/ops", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ kind: "coupon_upsert", coupon: { ...cp, active: nextActive } }) }); }} className="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[11px]">{cp.active ? "Pause" : "Activate"}</button>
+                              <button type="button" onClick={async () => { setAdminCouponRows((prev) => prev.filter((x) => x.code !== cp.code)); const token = await getBearer(); if (token) await fetch("/api/admin/ops", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ kind: "coupon_delete", code: cp.code }) }); }} className="px-2 py-0.5 rounded bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[11px]">Delete</button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
                 </div>
 
-                {/* KYC Queue */}
-                {pendingKycUsers.length > 0 && (
-                  <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4 space-y-2">
-                    <h2 className="text-sm font-semibold text-sky-300">Pending KYC Approvals ({pendingKycUsers.length})</h2>
-                    <div className="space-y-1.5 text-xs">
-                      {pendingKycUsers.map((u) => (
-                        <div key={u.userId} className="flex items-center justify-between gap-2 rounded-lg bg-[#0d1118] border border-[#242d40] px-3 py-2">
-                          <span className="font-mono text-slate-200">{u.userId} • {u.kyc?.fullName || u.nickname}</span>
-                          <div className="flex gap-2">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                adminSetKycStatus(u.userId, "Verified");
-                                setAuditLogs((prev) => [
-                                  { id: `AUD-${Date.now()}`, action: "KYC_VERIFIED", target: u.userId, reason: "Approved in queue", at: new Date().toISOString() },
-                                  ...prev,
-                                ]);
-                              }}
-                              className="px-2.5 py-1 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[11px]"
-                            >
-                              Approve
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                adminSetKycStatus(u.userId, "Needs Fix");
-                                setAuditLogs((prev) => [
-                                  { id: `AUD-${Date.now()}`, action: "KYC_NEEDS_FIX", target: u.userId, reason: "Rejected in queue", at: new Date().toISOString() },
-                                  ...prev,
-                                ]);
-                              }}
-                              className="px-2.5 py-1 rounded bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[11px]"
-                            >
-                              Reject
-                            </button>
-                          </div>
-                        </div>
-                      ))}
+                <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="text-sm font-semibold text-white">Competition & Rules Builder</h2>
+                    <div className="flex flex-wrap gap-1.5 text-[11px]">
+                      <button type="button" onClick={() => applyPreset("standard")} className="px-2.5 py-1 rounded bg-[#171e2e] border border-[#242d40] text-slate-200">Standard Preset</button>
+                      <button type="button" onClick={() => applyPreset("strict")} className="px-2.5 py-1 rounded bg-[#171e2e] border border-[#242d40] text-amber-300">Strict Prop Preset</button>
+                      <button type="button" onClick={() => applyPreset("none")} className="px-2.5 py-1 rounded bg-[#171e2e] border border-[#242d40] text-slate-400">Untick All</button>
                     </div>
                   </div>
-                )}
-
-                {/* Audit Log */}
-                <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4 space-y-2">
-                  <h2 className="text-sm font-semibold text-white">Recent Admin Audit Log</h2>
-                  {auditLogs.length === 0 ? (
-                    <p className="text-xs text-slate-400">No actions logged in this session yet.</p>
-                  ) : (
-                    <div className="divide-y divide-[#242d40] text-xs font-mono">
-                      {auditLogs.slice(0, 15).map((log) => (
-                        <div key={log.id} className="py-2 flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-emerald-400">{log.action}</span>
-                          <span className="text-white">{log.target}</span>
-                          <span className="text-slate-400 truncate max-w-md">{log.reason}</span>
-                        </div>
-                      ))}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                    <input value={compNameDraft} onChange={(e) => setCompNameDraft(e.target.value)} placeholder="Competition Name" className="px-3 py-2 rounded-lg" />
+                    <input value={compEntryDraft} onChange={(e) => setCompEntryDraft(e.target.value)} placeholder="Entry BP (e.g. 15)" className="px-3 py-2 rounded-lg font-mono" />
+                    <input value={compCapitalDraft} onChange={(e) => setCompCapitalDraft(e.target.value)} placeholder="Capital ($)" className="px-3 py-2 rounded-lg font-mono" />
+                  </div>
+                  <select value={compPublishMode} onChange={(e) => setCompPublishMode(e.target.value)} className="w-full px-3 py-2 rounded-lg text-xs">
+                    <option value="LIVE">Publish Live on Website</option>
+                    <option value="HIDDEN">Save Hidden</option>
+                  </select>
+                  <button type="button" onClick={async () => {
+                    const title = compNameDraft.trim();
+                    if (!title) { notify("Competition Name daalo", "err"); return; }
+                    const id = `COMP-${Date.now()}`;
+                    const entryBp = Number(compEntryDraft) || 0;
+                    const capitalUsd = Number(compCapitalDraft) || 5000;
+                    const token = await getBearer();
+                    if (token) {
+                      const res = await fetch("/api/admin/ops", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ kind: "competition_upsert", competition: { id, title, entryBp, prizePoolBp: entryBp * 10, capitalUsd, status: "Live", visibility: compPublishMode, rules: compRulesDraft } }) });
+                      const json = await res.json();
+                      if (!res.ok || !json || !json.ok) { notify((json && json.error) || "Competition save failed", "err"); return; }
+                    }
+                    setCompRows((prev) => [{ id, title, entryBp, capitalUsd, activeRulesCount, visibility: compPublishMode }, ...prev]);
+                    setCompNameDraft("");
+                    notify(`Competition "${title}" published!`, "ok");
+                  }} className="px-4 py-2 rounded-lg bg-emerald-500 text-slate-950 text-xs font-semibold hover:bg-emerald-400">Save & Publish Competition</button>
+                  {compRows.length > 0 && (
+                    <div className="overflow-x-auto pt-2">
+                      <table className="w-full text-left text-xs border-collapse font-mono">
+                        <thead>
+                          <tr className="border-b border-[#242d40] text-[11px] text-slate-400">
+                            <th className="py-2 pr-3">COMPETITION</th>
+                            <th className="py-2 pr-3">ENTRY BP</th>
+                            <th className="py-2 pr-3">CAPITAL</th>
+                            <th className="py-2 pr-3">ACTIVE RULES</th>
+                            <th className="py-2 pr-3">VISIBILITY</th>
+                            <th className="py-2">ACTIONS</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {compRows.map((c) => (
+                            <tr key={c.id} className="border-b border-[#242d40]/60">
+                              <td className="py-2 pr-3 text-white">{c.title}</td>
+                              <td className="py-2 pr-3">{c.entryBp} BP</td>
+                              <td className="py-2 pr-3">${c.capitalUsd.toLocaleString("en-US")}</td>
+                              <td className="py-2 pr-3">{c.activeRulesCount} rules</td>
+                              <td className="py-2 pr-3 text-emerald-400">{c.visibility}</td>
+                              <td className="py-2 flex gap-1.5">
+                                <button type="button" onClick={async () => { const nextVis = c.visibility === "LIVE" ? "HIDDEN" : "LIVE"; setCompRows((prev) => prev.map((x) => (x.id === c.id ? { ...x, visibility: nextVis } : x))); const token = await getBearer(); if (token) await fetch("/api/admin/ops", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ kind: "competition_upsert", competition: { id: c.id, title: c.title, entryBp: c.entryBp, capitalUsd: c.capitalUsd, visibility: nextVis } }) }); }} className="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[11px]">{c.visibility === "LIVE" ? "Hide" : "Show"}</button>
+                                <button type="button" onClick={async () => { setCompRows((prev) => prev.filter((x) => x.id !== c.id)); const token = await getBearer(); if (token) await fetch("/api/admin/ops", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ kind: "competition_delete", id: c.id }) }); }} className="px-2 py-0.5 rounded bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[11px]">Delete</button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
                     </div>
                   )}
                 </div>
