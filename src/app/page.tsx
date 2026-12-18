@@ -121,9 +121,7 @@ export default function BharatPipsApp() {
   const [modReason, setModReason] = useState("");
   const [maintEnabled, setMaintEnabled] = useState(false);
   const [maintTitle, setMaintTitle] = useState("System Upgrade in Progress");
-  const [maintMsg, setMaintMsg] = useState(
-    "Aapka account aur BP 100% safe hai. Hum jald wapas aayenge—future traders milte hain, aapka account aapka wait kar raha hai."
-  );
+  const [maintMsg, setMaintMsg] = useState("Aapka account aur BP 100% safe hai. Hum jald wapas aayenge - future traders milte hain, aapka account aapka wait kar raha hai.");
   const [maintEta, setMaintEta] = useState("Jald hi live");
   const [pauseSignups, setPauseSignups] = useState(false);
   const [pauseTopups, setPauseTopups] = useState(false);
@@ -376,7 +374,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
         </div>
       </div>
     );
-    "Aapka account aur BP 100% safe hai. Hum jald wapas aayenge—future traders milte hain, aapka account aapka wait kar raha hai."
+          "Aapka account aur BP 100% safe hai. Hum jald wapas aayenge - future traders milte hain, aapka account aapka wait kar raha hai."
   );
   }
   return (
@@ -3133,6 +3131,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
     </div>
   );
 }
+
 
 
 
