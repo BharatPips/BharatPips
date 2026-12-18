@@ -3551,7 +3551,7 @@ return (
                       ["Last Active", targetU.lastActiveAt || targetU.last_active_at || targetU.updatedAt],
                     ].filter(([, v]) => v !== undefined && v !== null && String(v).trim() !== "");
 
-                    const initials = String(targetU.nickname || targetU.userId || "BP")
+                    const initials = String(targetU.nickname || targetU.userId || "BP") {(() => { const g = (targetU as any)?.gender || (typeof bpLoadGenderLocal === "function" ? bpLoadGenderLocal((targetU as any)?.userId || "") : ""); const sym = bpGenderSymbol(g); return sym ? <span data-bp-inspect-gender className={`ml-1.5 inline-flex items-center justify-center h-5 w-5 rounded border text-[11px] font-bold ${g === "male" ? "bg-sky-500/15 border-sky-400/40 text-sky-300" : "bg-pink-500/15 border-pink-400/40 text-pink-300"}`}>{sym}</span> : null; })()}
                       .trim()
                       .slice(0, 2)
                       .toUpperCase();
@@ -3563,7 +3563,7 @@ return (
                             <div className="flex items-center gap-3 min-w-0">
                               {avatarSrc && (String(avatarSrc).startsWith("http") || String(avatarSrc).startsWith("data:image")) ? (
                                 <img
-                                  src={String(avatarSrc)}{(() => { const g = (targetU as any)?.gender || (typeof bpLoadGenderLocal === "function" ? bpLoadGenderLocal((targetU as any)?.userId || "") : ""); const sym = bpGenderSymbol(g); return sym ? <span data-bp-inspect-gender className={`ml-1.5 inline-flex items-center justify-center h-5 w-5 rounded border text-[11px] font-bold ${g === "male" ? "bg-sky-500/15 border-sky-400/40 text-sky-300" : "bg-pink-500/15 border-pink-400/40 text-pink-300"}`}>{sym}</span> : null; })()}
+                                  src={String(avatarSrc)}
                                   alt={targetU.nickname || targetU.userId}
                                   className="w-12 h-12 rounded-xl object-cover border border-[#242d40] shrink-0"
                                 />
