@@ -3188,13 +3188,13 @@ return (
                       value={compTitleInput}
                       onChange={(e) => setCompTitleInput(e.target.value)}
                       placeholder="New Competition Title"
-                      className="sm:col-span-2 px-3 py-2 rounded-lg"
+                      className="sm:col-span-2 w-full min-w-0 box-border px-3 py-2 rounded-lg"
                     />
                     <input
                       value={compEntryInput}
                       onChange={(e) => setCompEntryInput(e.target.value)}
                       placeholder="Entry BP"
-                      className="px-3 py-2 rounded-lg font-mono"
+                      className="w-full min-w-0 box-border px-3 py-2 rounded-lg font-mono"
                     />
                     <button
                       type="button"
