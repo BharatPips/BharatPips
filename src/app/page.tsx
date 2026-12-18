@@ -115,6 +115,8 @@ export default function BharatPipsApp() {
   const [submittingAuth, setSubmittingAuth] = useState(false);
 
   const [tab, setTab] = useState<NavTab>("competitions");
+  const [rulesLang, setRulesLang] = useState<"en" | "hi">("en");
+  const [openRuleSec, setOpenRuleSec] = useState<string>("01");
   const [uiTheme, setUiTheme] = useState<"light" | "dark">("dark");
 const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } | null>(null);
   const [copiedId, setCopiedId] = useState(false);
@@ -2346,220 +2348,231 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
 
           {tab === "rules" && (
             <div className="max-w-4xl space-y-5">
-              <div className="rounded-2xl bg-[#0e131d] border border-[#242d40] border-l-4 border-l-amber-400 overflow-hidden">
-                <div className="px-6 py-5 border-b border-[#242d40] flex flex-wrap items-start justify-between gap-4">
-                  <div className="space-y-1">
-                    <h1 className="text-xl font-bold text-white tracking-tight select-none">
-                      Trading & Account Rules
-                    </h1>
-                    <p className="text-xs text-slate-400 select-none">
-                      Official rules, KYC, BP wallet, competitions, battles, execution & disputes
-                    </p>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h1 className="text-xl font-bold text-white tracking-tight select-none">
+                    Rules & Policy
+                  </h1>
+                  <p className="text-xs text-slate-400 mt-0.5 select-none">
+                    {rulesLang === "en"
+                      ? "Key limits at a glance. Expand any section to read full terms."
+                      : "Zaroori limits ek nazar mein. Poori detail ke liye kisi bhi rule par tap karein."}
+                  </p>
+                </div>
+
+                <div className="inline-flex rounded-lg bg-[#111622] border border-[#242d40] p-1">
+                  <button
+                    type="button"
+                    onClick={() => setRulesLang("en")}
+                    className={`px-3 py-1.5 rounded-md text-xs font-medium ${
+                      rulesLang === "en"
+                        ? "bg-emerald-500 text-slate-950 font-semibold"
+                        : "text-slate-300 hover:text-white"
+                    }`}
+                  >
+                    EN
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRulesLang("hi")}
+                    className={`px-3 py-1.5 rounded-md text-xs font-medium ${
+                      rulesLang === "hi"
+                        ? "bg-emerald-500 text-slate-950 font-semibold"
+                        : "text-slate-300 hover:text-white"
+                    }`}
+                  >
+                    Hinglish
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="rounded-xl bg-[#111622] border border-[#242d40] px-4 py-3">
+                  <div className="text-[11px] text-slate-400 select-none">Max Active Battles</div>
+                  <div className="text-sm font-mono font-semibold text-white mt-1 select-none">2</div>
+                </div>
+                <div className="rounded-xl bg-[#111622] border border-[#242d40] px-4 py-3">
+                  <div className="text-[11px] text-slate-400 select-none">Room Size</div>
+                  <div className="text-sm font-mono font-semibold text-white mt-1 select-none">2–10</div>
+                </div>
+                <div className="rounded-xl bg-[#111622] border border-[#242d40] px-4 py-3">
+                  <div className="text-[11px] text-slate-400 select-none">Support Cap</div>
+                  <div className="text-sm font-mono font-semibold text-amber-400 mt-1 select-none">10 / 4h</div>
+                </div>
+                <div className="rounded-xl bg-[#111622] border border-[#242d40] px-4 py-3">
+                  <div className="text-[11px] text-slate-400 select-none">Refunds</div>
+                  <div className="text-sm font-semibold text-emerald-400 mt-1 select-none">
+                    {rulesLang === "en" ? "Auto on Cancel" : "Cancel par Auto"}
                   </div>
-                  <span className="text-[11px] font-mono uppercase tracking-wider text-slate-300 bg-[#151c2b] border border-[#2b364d] px-3 py-1.5 rounded-full select-none">
-                    RULES
-                  </span>
                 </div>
+              </div>
 
-                <div className="px-6 py-3 border-b border-[#242d40] bg-[#111724] flex items-center gap-1.5 overflow-x-auto">
-                  {[
-                    ["01", "Risk"],
-                    ["02", "KYC"],
-                    ["03", "BP & Refund"],
-                    ["04", "Competitions"],
-                    ["05", "Battles"],
-                    ["06", "Execution"],
-                    ["07", "Fair Play"],
-                    ["08", "Disputes"],
-                  ].map(([num, label]) => (
-                    <a
-                      key={num}
-                      href={`#bp-rule-${num}`}
-                      className="shrink-0 px-2.5 py-1.5 rounded-md text-[11px] font-mono text-slate-300 hover:text-white hover:bg-[#1a2234] border border-transparent hover:border-[#2b364d]"
-                    >
-                      <span className="text-amber-400 mr-1">{num}</span>
-                      {label}
-                    </a>
-                  ))}
-                </div>
-
-                <div className="p-5 space-y-4">
-                  <section id="bp-rule-01" className="scroll-mt-20 rounded-xl bg-[#111827] border border-[#222c3f] p-4 space-y-3">
-                    <h2 className="text-sm font-bold text-amber-400">
-                      01 • Platform Nature & Risk Disclosure
-                    </h2>
-                    <div className="space-y-2.5 text-xs">
-                      <div className="space-y-1.5">
-                        <p className="text-slate-200 leading-relaxed">
-                          1.1 Skill & Simulation Platform: BharatPips is a skill-based trading competition and private battle platform using virtual trading accounts and BP.
-                        </p>
-                        <div className="rounded-lg bg-[#0d2424] border border-emerald-900/60 px-3.5 py-2.5 text-emerald-100/90 leading-relaxed">
-                          BharatPips ek skill-based competition aur battle platform hai jisme virtual accounts aur BP use hote hain.
+              <div className="rounded-xl bg-[#111622] border border-[#242d40] divide-y divide-[#242d40]">
+                {[
+                  {
+                    id: "01",
+                    titleEn: "Platform Nature & Risk Disclosure",
+                    titleHi: "Platform & Risk Disclosure",
+                    itemsEn: [
+                      "1.1 Skill & Simulation Platform: BharatPips uses virtual trading accounts and BP for competitions and private battles.",
+                      "1.2 No Brokerage or Advice: BharatPips is not a broker, exchange, or investment advisor and guarantees no profit.",
+                      "1.3 Market Risk: Virtual trades follow live or simulated prices; participation does not guarantee rewards.",
+                    ],
+                    itemsHi: [
+                      "1.1 Skill & Simulation: BharatPips competitions aur battles ke liye virtual accounts aur BP use karta hai.",
+                      "1.2 No Advice: Yeh koi broker ya advisory nahi hai aur kisi profit ki guarantee nahi deta.",
+                      "1.3 Risk: Price movement mein risk rehta hai; join karne se reward pakka nahi hota.",
+                    ],
+                  },
+                  {
+                    id: "02",
+                    titleEn: "Account, Eligibility & KYC Policy",
+                    titleHi: "Account & KYC Policy",
+                    itemsEn: [
+                      "2.1 One Account Per Person: Only one account (#BP001) is allowed per user; duplicates are prohibited.",
+                      "2.2 Mandatory KYC: Accurate Aadhaar, PAN, and Email verification are required for top-ups, paid entries, and payouts.",
+                      "2.3 Locked Details: Verified Email and KYC identity stay locked; mismatches can block payouts or ban the account.",
+                      "2.4 Account Security: Users are responsible for all actions taken on their account.",
+                    ],
+                    itemsHi: [
+                      "2.1 Single Account: Har user ka sirf ek account (#BP001) allowed hai; fake/duplicate IDs mana hain.",
+                      "2.2 KYC Zaroori: Top-up, paid entry aur payout ke liye asli Aadhaar, PAN aur Email verify hona chahiye.",
+                      "2.3 Locked Details: Verify hone ke baad Email aur KYC lock rehti hain; mismatch par payout ruk sakta hai.",
+                      "2.4 Security: Account ki har activity ki zimmedari user ki hogi.",
+                    ],
+                  },
+                  {
+                    id: "03",
+                    titleEn: "BP Coins, Top-Up & Refund Policy",
+                    titleHi: "BP Wallet & Refund Policy",
+                    itemsEn: [
+                      "3.1 BP Usage: BP is used for paid competition entries, creating private battle rooms, or adding slots.",
+                      "3.2 Top-Ups & Coupons: BP credits post after verification; coupons follow expiry, limits, and eligibility.",
+                      "3.3 Non-Refundable Actions: Battle room/slot BP (100 BP) and completed or breached competition entries are non-refundable.",
+                      "3.4 Automatic Refunds: If a competition is cancelled before start due to low entries, entry BP is refunded once.",
+                    ],
+                    itemsHi: [
+                      "3.1 BP Use: Paid competition entry, battle room aur slots ke liye BP lagte hain.",
+                      "3.2 Top-Up & Coupons: Payment verify hone ke baad BP milte hain; coupons par expiry aur limit lagti hai.",
+                      "3.3 Non-Refundable: Battle room/slot BP (100 BP) aur completed/breached entry refund nahi hoti.",
+                      "3.4 Auto Refund: Start se pehle competition cancel ho toh entry BP ek baar auto-refund hoti hai.",
+                    ],
+                  },
+                  {
+                    id: "04",
+                    titleEn: "Competition Rules & Drawdown Breach",
+                    titleHi: "Competition & Breach Rules",
+                    itemsEn: [
+                      "4.1 Pre-Join Visibility: Entry fee or pass rule, prize pool, seats, schedule, and limits are shown before joining.",
+                      "4.2 Lifecycle: Open / Upcoming, Active / Live, Freeze Window, and Completed or Cancelled.",
+                      "4.3 Seats & Waitlist: Full competitions route extra users to the waitlist for promotion if seats open.",
+                      "4.4 Breach Rules: Crossing daily or total drawdown marks the account Breached, closes open trades, and blocks trading.",
+                      "4.5 Ranking & Tie-Breaker: Ranked by % P&L per competition; ties use consistency, lower drawdown, or earlier qualification.",
+                    ],
+                    itemsHi: [
+                      "4.1 Pre-Join Info: Fee/pass, prize pool, seats aur drawdown limits join se pehle dikhte hain.",
+                      "4.2 Stages: Open, Active, Freeze Window aur Completed/Cancelled order mein chalte hain.",
+                      "4.3 Waitlist: Seats full hone par users waitlist mein jaate hain.",
+                      "4.4 Breach: Daily ya total drawdown cross hone par account Breached hota hai aur trades close ho jaate hain.",
+                      "4.5 Ranking: Har competition ki rank % P&L se banti hai; tie par consistency/drawdown dekha jata hai.",
+                    ],
+                  },
+                  {
+                    id: "05",
+                    titleEn: "Private Battle Rules (Friends Room)",
+                    titleHi: "Private Battle Rules",
+                    itemsEn: [
+                      "5.1 Capacity: Friends can join rooms of 2 to 10 participants (base 5 slots, expandable via BP).",
+                      "5.2 Active Cap: Maximum 2 active or waiting battles at a time; leave or finish one to join a third.",
+                      "5.3 Equal Terms: All players start with the same capital, duration (1–168h), and rules.",
+                      "5.4 Privacy: Only % P&L and rank are visible to others; balances and open trades stay hidden.",
+                      "5.5 Host Inactivity: Pre-start host offline for 30 minutes may close the room.",
+                      "5.6 Winner: Highest eligible % P&L without rule breach wins at timer end.",
+                    ],
+                    itemsHi: [
+                      "5.1 Room Size: 2 se 10 players ka room ban sakta hai (base 5 slots, BP se expand).",
+                      "5.2 2-Battle Limit: Ek waqt mein max 2 active/waiting battles allowed hain.",
+                      "5.3 Same Rules: Sabko same capital, time (1–168h) aur rules milte hain.",
+                      "5.4 Privacy: Room mein sirf % P&L aur rank dikhti hai; balance/trades hidden rehte hain.",
+                      "5.5 Host Offline: Start se pehle host 30 min offline rahe toh room close ho sakta hai.",
+                      "5.6 Winner: Time khatam hone par bina breach ke highest % P&L wala jeetta hai.",
+                    ],
+                  },
+                  {
+                    id: "06",
+                    titleEn: "Trading & Execution Rules",
+                    titleHi: "Trading & Execution",
+                    itemsEn: [
+                      "6.1 Account Gate: Trades require an active Competition or Battle trading account.",
+                      "6.2 Balance vs. Equity: Balance updates on close; Equity moves live with open trades.",
+                      "6.3 SL / TP & Swaps: Risk levels and overnight swaps follow instrument rules.",
+                      "6.4 Server Validation: Margins, limits, SL/TP triggers, and breaches are enforced server-side.",
+                    ],
+                    itemsHi: [
+                      "6.1 Account: Trade ke liye active Competition ya Battle account zaroori hai.",
+                      "6.2 Balance vs Equity: Close par Balance aur live trade se Equity badalti hai.",
+                      "6.3 SL/TP & Swap: Stop loss, take profit aur swap instrument rules par chalte hain.",
+                      "6.4 Server Check: Limits, SL/TP aur breach server par validate hote hain.",
+                    ],
+                  },
+                  {
+                    id: "07",
+                    titleEn: "Fair Play & Anti-Abuse Policy",
+                    titleHi: "Fair Play & Anti-Abuse",
+                    itemsEn: [
+                      "7.1 Prohibited Conduct: Exploits, feed abuse, bots, wash trading, and collusion are forbidden.",
+                      "7.2 Penalties: Violations can cause trade reversal, disqualification, BP forfeiture, or permanent ban.",
+                    ],
+                    itemsHi: [
+                      "7.1 Mana Hai: Bug exploit, feed abuse, bots ya collusion strictly prohibited hain.",
+                      "7.2 Action: Violation par trade cancel, disqualification, BP forfeiture ya ban ho sakta hai.",
+                    ],
+                  },
+                  {
+                    id: "08",
+                    titleEn: "Support & Dispute Policy",
+                    titleHi: "Support & Disputes",
+                    itemsEn: [
+                      "8.1 Support Chat: Report issues directly inside the in-app Support thread.",
+                      "8.2 Rate Limit: Client messages are capped at 10 per 4 hours.",
+                      "8.3 Final Record: Server logs and locked rule snapshots govern dispute resolution.",
+                    ],
+                    itemsHi: [
+                      "8.1 Support: App ke andar Support chat se issue raise karein.",
+                      "8.2 Limit: 4 ghante mein max 10 messages bheje ja sakte hain.",
+                      "8.3 Final Decision: Dispute mein server logs aur rule snapshots final maane jayenge.",
+                    ],
+                  },
+                ].map((sec) => {
+                  const isOpen = openRuleSec === sec.id;
+                  const items = rulesLang === "en" ? sec.itemsEn : sec.itemsHi;
+                  return (
+                    <div key={sec.id}>
+                      <button
+                        type="button"
+                        onClick={() => setOpenRuleSec(isOpen ? "" : sec.id)}
+                        className="w-full px-5 py-4 flex items-center justify-between gap-4 text-left hover:bg-[#161d2d]"
+                      >
+                        <div className="flex items-center gap-3">
+                          <span className="font-mono text-xs text-amber-400">{sec.id}</span>
+                          <span className="text-sm font-semibold text-white">
+                            {rulesLang === "en" ? sec.titleEn : sec.titleHi}
+                          </span>
                         </div>
-                      </div>
-                      <div className="space-y-1.5">
-                        <p className="text-slate-200 leading-relaxed">
-                          1.2 No Brokerage or Advice: BharatPips is not a broker, exchange, or investment advisor and guarantees no profit.
-                        </p>
-                        <div className="rounded-lg bg-[#0d2424] border border-emerald-900/60 px-3.5 py-2.5 text-emerald-100/90 leading-relaxed">
-                          Yeh koi broker ya advisory service nahi hai aur kisi profit ya return ki guarantee nahi deta.
-                        </div>
-                      </div>
-                      <div className="space-y-1.5">
-                        <p className="text-slate-200 leading-relaxed">
-                          1.3 Market Risk: Virtual trades follow live or simulated prices; participation does not guarantee rewards.
-                        </p>
-                        <div className="rounded-lg bg-[#0d2424] border border-emerald-900/60 px-3.5 py-2.5 text-emerald-100/90 leading-relaxed">
-                          Market price movement ke saath risk rehta hai; join karne se reward pakka nahi hota.
-                        </div>
-                      </div>
+                        <span className="font-mono text-xs text-slate-400">
+                          {isOpen ? "−" : "+"}
+                        </span>
+                      </button>
+                      {isOpen && (
+                        <ul className="px-5 pb-4 pt-1 pl-12 space-y-2 text-xs text-slate-300 leading-relaxed list-disc">
+                          {items.map((line) => (
+                            <li key={line}>{line}</li>
+                          ))}
+                        </ul>
+                      )}
                     </div>
-                  </section>
-
-                  <section id="bp-rule-02" className="scroll-mt-20 rounded-xl bg-[#111827] border border-[#222c3f] p-4 space-y-3">
-                    <h2 className="text-sm font-bold text-amber-400">
-                      02 • Account, Eligibility & KYC Policy
-                    </h2>
-                    <div className="space-y-2.5 text-xs">
-                      <div className="space-y-1.5">
-                        <p className="text-slate-200 leading-relaxed">
-                          2.1 Single Account & KYC Lock: Each user may hold only one account (#BP001); verified Email and KYC details stay locked.
-                        </p>
-                        <div className="rounded-lg bg-[#0d2424] border border-emerald-900/60 px-3.5 py-2.5 text-emerald-100/90 leading-relaxed">
-                          Har user ka sirf ek account hoga; KYC approve hone ke baad Email aur identity details lock rehti hain.
-                        </div>
-                      </div>
-                      <div className="space-y-1.5">
-                        <p className="text-slate-200 leading-relaxed">
-                          2.2 Accurate Details & Security: Aadhaar, PAN, and account security are the user's responsibility; mismatch can block payouts.
-                        </p>
-                        <div className="rounded-lg bg-[#0d2424] border border-emerald-900/60 px-3.5 py-2.5 text-emerald-100/90 leading-relaxed">
-                          Asli Aadhaar, PAN aur account security aapki zimmedari hai; galat details par payout ruk sakta hai.
-                        </div>
-                      </div>
-                    </div>
-                  </section>
-
-                  <section id="bp-rule-03" className="scroll-mt-20 rounded-xl bg-[#111827] border border-[#222c3f] p-4 space-y-3">
-                    <h2 className="text-sm font-bold text-amber-400">
-                      03 • BP Coins, Top-Up & Refund Policy
-                    </h2>
-                    <div className="space-y-2.5 text-xs">
-                      <div className="space-y-1.5">
-                        <p className="text-slate-200 leading-relaxed">
-                          3.1 Top-Ups & Coupons: BP credits post after verification; coupons follow validity, usage limits, and eligibility.
-                        </p>
-                        <div className="rounded-lg bg-[#0d2424] border border-emerald-900/60 px-3.5 py-2.5 text-emerald-100/90 leading-relaxed">
-                          Payment verify hone ke baad BP milte hain; coupons par expiry aur limit rules lagte hain.
-                        </div>
-                      </div>
-                      <div className="space-y-1.5">
-                        <p className="text-slate-200 leading-relaxed">
-                          3.3 Non-Refundable & 3.4 Auto-Refund: Battle room/slot BP (100 BP) and completed/breached entries are non-refundable; underfilled cancelled competitions auto-refund once.
-                        </p>
-                        <div className="rounded-lg bg-[#0d2424] border border-emerald-900/60 px-3.5 py-2.5 text-emerald-100/90 leading-relaxed">
-                          Battle room/slot BP aur completed/breached entry refund nahi hoti; start se pehle cancel hone par ek baar auto-refund milta hai.
-                        </div>
-                      </div>
-                    </div>
-                  </section>
-
-                  <section id="bp-rule-04" className="scroll-mt-20 rounded-xl bg-[#111827] border border-[#222c3f] p-4 space-y-3">
-                    <h2 className="text-sm font-bold text-amber-400">
-                      04 • Competition Rules & Drawdown Breach
-                    </h2>
-                    <div className="space-y-2.5 text-xs">
-                      <div className="space-y-1.5">
-                        <p className="text-slate-200 leading-relaxed">
-                          4.1–4.3 Pre-Join & Seats: Entry/pass, prize pool, rules, and lifecycle (Open, Active, Freeze, Completed/Cancelled) are locked on publish; overflow joins waitlist.
-                        </p>
-                        <div className="rounded-lg bg-[#0d2424] border border-emerald-900/60 px-3.5 py-2.5 text-emerald-100/90 leading-relaxed">
-                          Join se pehle fee/pass, rules aur seats saaf dikhte hain; seats full hone par waitlist lagti hai.
-                        </div>
-                      </div>
-                      <div className="space-y-1.5">
-                        <p className="text-slate-200 leading-relaxed">
-                          4.4–4.5 Breach & Tie-Breaker: Crossing daily or max drawdown breaches the account and closes trades; ranks use % P&L with deterministic tie-breakers.
-                        </p>
-                        <div className="rounded-lg bg-[#0d2424] border border-emerald-900/60 px-3.5 py-2.5 text-emerald-100/90 leading-relaxed">
-                          Daily ya max drawdown cross hone par account breach aur trades close hote hain; rank % P&L aur tie-breaker se banti hai.
-                        </div>
-                      </div>
-                    </div>
-                  </section>
-
-                  <section id="bp-rule-05" className="scroll-mt-20 rounded-xl bg-[#111827] border border-[#222c3f] p-4 space-y-3">
-                    <h2 className="text-sm font-bold text-amber-400">
-                      05 • Private Battle Rules (2–10 Players)
-                    </h2>
-                    <div className="space-y-2.5 text-xs">
-                      <div className="space-y-1.5">
-                        <p className="text-slate-200 leading-relaxed">
-                          5.1–5.3 Capacity & Cap: Friends can battle (2–10 players, 1–168h, same capital/rules) with a max limit of 2 active or waiting battles at once.
-                        </p>
-                        <div className="rounded-lg bg-[#0d2424] border border-emerald-900/60 px-3.5 py-2.5 text-emerald-100/90 leading-relaxed">
-                          Doston ke saath same capital aur rules mein battle hoti hai; ek waqt mein max 2 active/waiting battles allowed hain.
-                        </div>
-                      </div>
-                      <div className="space-y-1.5">
-                        <p className="text-slate-200 leading-relaxed">
-                          5.4–5.6 Privacy & Winner: Only % P&L and rank are visible to others; 30-min pre-start host offline can close the room; highest eligible % P&L wins.
-                        </p>
-                        <div className="rounded-lg bg-[#0d2424] border border-emerald-900/60 px-3.5 py-2.5 text-emerald-100/90 leading-relaxed">
-                          Room mein sirf % P&L aur rank dikhti hai; host 30 min offline rahe toh room close ho sakta hai aur top % P&L jeetega.
-                        </div>
-                      </div>
-                    </div>
-                  </section>
-
-                  <section id="bp-rule-06" className="scroll-mt-20 rounded-xl bg-[#111827] border border-[#222c3f] p-4 space-y-3">
-                    <h2 className="text-sm font-bold text-amber-400">
-                      06 • Trading & Execution Rules
-                    </h2>
-                    <div className="space-y-2.5 text-xs">
-                      <div className="space-y-1.5">
-                        <p className="text-slate-200 leading-relaxed">
-                          6.1–6.4 Account, Balance & Equity: Trades require an active account; Balance updates on close, Equity moves live, and SL/TP/swaps are server-validated.
-                        </p>
-                        <div className="rounded-lg bg-[#0d2424] border border-emerald-900/60 px-3.5 py-2.5 text-emerald-100/90 leading-relaxed">
-                          Trade close hone par Balance aur live trades se Equity badalti hai; SL/TP aur swap server par check hote hain.
-                        </div>
-                      </div>
-                    </div>
-                  </section>
-
-                  <section id="bp-rule-07" className="scroll-mt-20 rounded-xl bg-[#111827] border border-[#222c3f] p-4 space-y-3">
-                    <h2 className="text-sm font-bold text-amber-400">
-                      07 • Fair Play & Anti-Abuse Policy
-                    </h2>
-                    <div className="space-y-2.5 text-xs">
-                      <div className="space-y-1.5">
-                        <p className="text-slate-200 leading-relaxed">
-                          7.1–7.2 Prohibited Conduct: Exploits, feed abuse, bots, or collusion can trigger trade reversal, disqualification, BP forfeiture, or permanent ban.
-                        </p>
-                        <div className="rounded-lg bg-[#0d2424] border border-emerald-900/60 px-3.5 py-2.5 text-emerald-100/90 leading-relaxed">
-                          Bug exploit, bots ya collusion par trade cancel, disqualification, BP forfeiture ya permanent ban ho sakta hai.
-                        </div>
-                      </div>
-                    </div>
-                  </section>
-
-                  <section id="bp-rule-08" className="scroll-mt-20 rounded-xl bg-[#111827] border border-[#222c3f] p-4 space-y-3">
-                    <h2 className="text-sm font-bold text-amber-400">
-                      08 • Support & Dispute Policy
-                    </h2>
-                    <div className="space-y-2.5 text-xs">
-                      <div className="space-y-1.5">
-                        <p className="text-slate-200 leading-relaxed">
-                          8.1–8.3 Support Limit & Records: In-app chat is capped at 10 messages per 4 hours; server logs and rule snapshots are final in disputes.
-                        </p>
-                        <div className="rounded-lg bg-[#0d2424] border border-emerald-900/60 px-3.5 py-2.5 text-emerald-100/90 leading-relaxed">
-                          Support chat mein 4 ghante mein 10 messages ki limit hai; kisi dispute mein server logs ka faisla final hoga.
-                        </div>
-                      </div>
-                    </div>
-                  </section>
-                </div>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -3101,6 +3114,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
     </div>
   );
 }
+
 
 
 
