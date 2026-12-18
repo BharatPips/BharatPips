@@ -354,56 +354,8 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
   };
 
   if (authLoading) {
-      if (maintEnabled && !effectiveRootAdmin) {
-    return (
-      <div className="min-h-screen bg-[#090c11] text-slate-100 flex items-center justify-center p-6">
-        <div className="max-w-lg w-full rounded-2xl bg-[#111622] border border-[#242d40] p-6 space-y-4 text-center">
-          <div className="inline-flex items-center px-3 py-1 rounded-full text-xs font-mono text-amber-400 bg-amber-500/10 border border-amber-500/30">
-            MAINTENANCE MODE {/* MAINTENANCE_GATE_RENDERED */}
-          </div>
-          <h1 className="text-xl font-bold text-white">{maintTitle}</h1>
-          <p className="text-sm text-slate-300 leading-relaxed">{maintMsg}</p>
-          {maintEta && <p className="text-xs font-mono text-emerald-400">ETA: {maintEta}</p>}
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="px-4 py-2.5 rounded-xl bg-emerald-500 text-slate-950 text-xs font-semibold hover:bg-emerald-400"
-          >
-            Check Status Again
-          </button>
-        </div>
-      </div>
-    );
-  return (
-    <div className="min-h-screen bg-[#090c11] text-slate-100 flex items-center justify-center text-sm">
-        Loading BharatPips...
-      </div>
-    );
-  }
-
-  if (!authUser || !me) {
-      if (maintEnabled && !effectiveRootAdmin) {
-    return (
-      <div className="min-h-screen bg-[#090c11] text-slate-100 flex items-center justify-center p-6">
-        <div className="max-w-lg w-full rounded-2xl bg-[#111622] border border-[#242d40] p-6 space-y-4 text-center">
-          <div className="inline-flex items-center px-3 py-1 rounded-full text-xs font-mono text-amber-400 bg-amber-500/10 border border-amber-500/30">
-            MAINTENANCE MODE {/* MAINTENANCE_GATE_RENDERED */}
-          </div>
-          <h1 className="text-xl font-bold text-white">{maintTitle}</h1>
-          <p className="text-sm text-slate-300 leading-relaxed">{maintMsg}</p>
-          {maintEta && <p className="text-xs font-mono text-emerald-400">ETA: {maintEta}</p>}
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="px-4 py-2.5 rounded-xl bg-emerald-500 text-slate-950 text-xs font-semibold hover:bg-emerald-400"
-          >
-            Check Status Again
-          </button>
-        </div>
-      </div>
-    );
-  }
-  return (
+if (!authUser || !me) {
+return (
     <div className="min-h-screen bg-[#090c11] text-slate-100 flex flex-col items-center justify-center p-4">
         <div className="max-w-md w-full rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-6 shadow-2xl space-y-5">
           <div className="flex flex-col items-center text-center space-y-2">
@@ -758,29 +710,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
   const filteredRanks = state.competitionRanks.filter(
     (r) => !selectedRankCompId || r.competitionId === selectedRankCompId
   );
-
-    if (maintEnabled && !effectiveRootAdmin) {
-    return (
-      <div className="min-h-screen bg-[#090c11] text-slate-100 flex items-center justify-center p-6">
-        <div className="max-w-lg w-full rounded-2xl bg-[#111622] border border-[#242d40] p-6 space-y-4 text-center">
-          <div className="inline-flex items-center px-3 py-1 rounded-full text-xs font-mono text-amber-400 bg-amber-500/10 border border-amber-500/30">
-            MAINTENANCE MODE {/* MAINTENANCE_GATE_RENDERED */}
-          </div>
-          <h1 className="text-xl font-bold text-white">{maintTitle}</h1>
-          <p className="text-sm text-slate-300 leading-relaxed">{maintMsg}</p>
-          {maintEta && <p className="text-xs font-mono text-emerald-400">ETA: {maintEta}</p>}
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="px-4 py-2.5 rounded-xl bg-emerald-500 text-slate-950 text-xs font-semibold hover:bg-emerald-400"
-          >
-            Check Status Again
-          </button>
-        </div>
-      </div>
-    );
-  }
-  return (
+return (
     <div className="min-h-screen bg-[#090c11] text-slate-100 flex flex-col">
       <header className="sticky top-0 z-30 border-b border-[#242d40]/90 bg-[#0D1117]/95 backdrop-blur px-4 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
