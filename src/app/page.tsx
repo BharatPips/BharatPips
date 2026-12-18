@@ -2978,7 +2978,7 @@ return (
                 }
               } catch {}
 
-              setState((prev: any) => ({
+              /* synced via state.users */
                 ...prev,
                 users: {
                   ...(prev.users || {}),
@@ -3032,7 +3032,7 @@ return (
                   });
                 }
               } catch {}
-              setState((prev: any) => ({
+              /* synced via state.users */
                 ...prev,
                 users: {
                   ...(prev.users || {}),
