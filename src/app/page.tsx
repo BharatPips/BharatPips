@@ -209,6 +209,20 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
   const [inspectedUserId, setInspectedUserId] = useState<string | null>(null);
   const [likesDeltaInput, setLikesDeltaInput] = useState("10");
   const [bioDraft, setBioDraft] = useState("");
+  const bpSaveBioLocal = (id: string, bio: string) => {
+  try {
+    if (typeof window === "undefined") return;
+    window.localStorage.setItem("bp_bio_" + String(id || "").toUpperCase(), String(bio || ""));
+  } catch {}
+};
+const bpLoadBioLocal = (id: string) => {
+  try {
+    if (typeof window === "undefined") return "";
+    return window.localStorage.getItem("bp_bio_" + String(id || "").toUpperCase()) || "";
+  } catch {
+    return "";
+  }
+};
   const bpBlockedBio = (txt: string) => {
     const terms = [
       "fuck", "shit", "bitch", "asshole", "bastard", "dick", "slut", "whore",
@@ -277,6 +291,48 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
     instagramId: "",
   });
 
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const usersObj: any = (state as any)?.users || {};
+        for (const k of Object.keys(usersObj)) {
+          const localBio = bpLoadBioLocal(k);
+          if (localBio && !usersObj[k]?.bio) {
+            usersObj[k].bio = localBio;
+          }
+        }
+        const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+        const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const token = typeof bpBearer === "function" ? await bpBearer() : "";
+        if (!url || !anonKey) return;
+        const res = await fetch(`${url}/rest/v1/profiles?select=user_id,bio`, {
+          headers: {
+            apikey: anonKey,
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+        });
+        if (!res.ok) return;
+        const rows: any[] = await res.json();
+        if (!alive || !Array.isArray(rows)) return;
+        for (const r of rows) {
+          const id = String(r?.user_id || "").trim().toUpperCase();
+          if (!id) continue;
+          const dbBio = String(r?.bio || "").trim();
+          const localBio = bpLoadBioLocal(id);
+          const chosen = dbBio || localBio;
+          if (chosen) {
+            if (!usersObj[id]) usersObj[id] = { userId: id };
+            usersObj[id].bio = chosen;
+            if (dbBio) bpSaveBioLocal(id, dbBio);
+          }
+        }
+        if (alive) setProfileBioDraft((d) => d);
+      } catch {}
+    })();
+    return () => { alive = false; };
+    // bpHydrateBiosDone
+  }, []);
   useEffect(() => {
     if (me) {
       setProfileNickInput(me.nickname || "");
@@ -1203,6 +1259,7 @@ return (
               if (typeof bpBlockedBio === "function" && bpBlockedBio(cleaned)) { notify("Bio mein gaali / badword allowed nahi hai", "err"); return; }
               const usersObj: any = (state as any)?.users || {};
               if (usersObj[id]) usersObj[id].bio = cleaned;
+              bpSaveBioLocal(id, cleaned);
               try {
                 const token = await bpBearer();
                 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
