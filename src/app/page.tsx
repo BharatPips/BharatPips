@@ -345,13 +345,13 @@ const bpLoadBioLocal = (id: string) => {
       setProfileDdAlertInput(me.drawdownAlertPct ?? 5);
       setProfilePublicReportsInput(me.publicReports !== false);
       setKycForm({
-        fullName: me.kyc.fullName || "",
-        aadhaarNumber: me.kyc.aadhaarNumber || "",
-        panNumber: me.kyc.panNumber || "",
-        email: me.kyc.email || authUser?.email || "",
-        mobile: me.kyc.mobile || "",
-        cityState: me.kyc.cityState || "", phoneNumber: "",
-        instagramId: me.kyc.instagramId || "",
+        fullName: me?.kyc?.fullName || "",
+        aadhaarNumber: me?.kyc?.aadhaarNumber || "",
+        panNumber: me?.kyc?.panNumber || "",
+        email: me?.kyc?.email || authUser?.email || "",
+        mobile: me?.kyc?.mobile || "",
+        cityState: me?.kyc?.cityState || "", phoneNumber: "",
+        instagramId: me?.kyc?.instagramId || "",
       });
     }
   }, [me, authUser]);
@@ -803,11 +803,10 @@ return (
 
   const handleKycSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (me.kyc.locked) {
+    if (me?.kyc?.locked) {
       const res = await updateKycEditableDetails({
         fullName: kycForm.fullName,
         cityState: kycForm.cityState,
-      phoneNumber: kycForm.phoneNumber || "",
         instagramId: kycForm.instagramId,
       });
       if (res.ok) setEditingKycDetails(false);
@@ -880,12 +879,12 @@ return (
               </span>
               <span
                 className={`text-[11px] px-2 py-0.5 rounded-full border ${
-                  me.kyc.status === "Verified"
+                  me?.kyc?.status === "Verified"
                     ? "bg-emerald-500/15 text-emerald-400 border-[#00b386]/30"
                     : "bg-amber-500/15 text-amber-300 border-amber-500/30"
                 }`}
               >
-                KYC: {me.kyc.status}
+                KYC: {me?.kyc?.status}
               </span>
             </div>
             <p className="text-xs text-slate-400 mt-0.5">{authUser.email}</p>
@@ -2925,7 +2924,7 @@ return (
                 <h2 className="text-base font-bold text-slate-100 flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-emerald-400" /> KYC ({me.userId})
                 </h2>
-                {me.kyc.locked && (
+                {me?.kyc?.locked && (
                   <button
                     type="button"
                     onClick={() => setEditingKycDetails((prev) => !prev)}
@@ -2940,7 +2939,7 @@ return (
                 <div>
                   <label className="text-slate-100 block mb-1">Full Name</label>
                   <input
-                    disabled={me.kyc.locked && !editingKycDetails}
+                    disabled={me?.kyc?.locked && !editingKycDetails}
                     value={kycForm.fullName}
                     onChange={(e) => setKycForm({ ...kycForm, fullName: e.target.value })}
                     className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 disabled:opacity-60"
@@ -2976,7 +2975,7 @@ return (
                 <div>
                   <label className="text-slate-100 block mb-1">City / State</label>
                   <input
-                    disabled={me.kyc.locked && !editingKycDetails}
+                    disabled={me?.kyc?.locked && !editingKycDetails}
                     value={kycForm.cityState}
                     onChange={(e) => setKycForm({ ...kycForm, cityState: e.target.value })}
                     className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 disabled:opacity-60"
@@ -2985,7 +2984,7 @@ return (
                 <div>
                   <label className="text-slate-100 block mb-1">Instagram ID</label>
                   <input
-                    disabled={me.kyc.locked && !editingKycDetails}
+                    disabled={me?.kyc?.locked && !editingKycDetails}
                     value={kycForm.instagramId}
                     onChange={(e) => setKycForm({ ...kycForm, instagramId: e.target.value })}
                     className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 disabled:opacity-60"
@@ -2993,7 +2992,7 @@ return (
                 </div>
               </div>
 
-              {!me.kyc.locked && (
+              {!me?.kyc?.locked && (
                 <button
                   type="submit"
                   className="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold rounded-xl font-semibold text-xs hover:bg-emerald-400"
@@ -3002,7 +3001,7 @@ return (
                 </button>
               )}
 
-              {me.kyc.locked && editingKycDetails && (
+              {me?.kyc?.locked && editingKycDetails && (
                 <button
                   type="submit"
                   className="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold rounded-xl font-semibold text-xs hover:bg-emerald-400"
