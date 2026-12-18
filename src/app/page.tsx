@@ -1,4 +1,5 @@
 ﻿"use client";
+import { getActiveRuleLabels, type CompetitionRulesMap } from "@/lib/competition-rules";
 import { isRootAdminSession } from "@/lib/rootAdmin";
 import React, { useEffect, useState } from "react";
 import {
@@ -2012,8 +2013,25 @@ return (
                           </div>
 
                           <div className="flex items-center justify-between text-xs text-slate-400 font-mono pt-1 select-none">
-                            <span>Daily DD {comp.rules.maxDailyDrawdownPct}%</span>
-                            <span>Max DD {comp.rules.maxTotalDrawdownPct}%</span>
+                            {(() => {
+                              const rawRules = ((comp as { rules?: Record<string, unknown>; rules_json?: Record<string, unknown> }).rules ?? (comp as { rules_json?: Record<string, unknown> }).rules_json ?? {}) as Record<string, unknown>;
+                              const normalizedRules: CompetitionRulesMap = ("dailyDrawdown" in rawRules || "maxTotalDrawdown" in rawRules || "profitTarget" in rawRules)
+                                ? (rawRules as CompetitionRulesMap)
+                                : {
+                                    ...(typeof rawRules.maxDailyDrawdownPct === "number" ? { dailyDrawdown: { enabled: true, pct: rawRules.maxDailyDrawdownPct } } : {}),
+                                    ...(typeof rawRules.maxTotalDrawdownPct === "number" ? { maxTotalDrawdown: { enabled: true, pct: rawRules.maxTotalDrawdownPct } } : {}),
+                                  };
+                              const activeRules = getActiveRuleLabels(normalizedRules);
+                              return activeRules.length > 0 ? (
+                                <div className="flex flex-wrap gap-1.5 text-[11px] font-mono text-slate-300">
+                                  {activeRules.map((rule) => (
+                                    <span key={rule} className="px-2 py-0.5 rounded bg-[#171e2e] border border-[#242d40]">{rule}</span>
+                                  ))}
+                                </div>
+                              ) : (
+                                <span className="text-[11px] text-slate-400">No rules active</span>
+                              );
+                            })()}
                           </div>
 
                           {myAcc?.status === "Breached" && (
@@ -3760,6 +3778,65 @@ return (
                     <option value="LIVE">Publish Live on Website</option>
                     <option value="HIDDEN">Save Hidden</option>
                   </select>
+                  <div className="rounded-lg bg-[#0B0F15] border border-[#242d40] p-3 space-y-2">
+                    <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Prop & Risk Rules (18)</div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                      {[
+                        { key: "requireStopLoss", label: "Mandatory Stop Loss", def: "1", unit: "SL" },
+                        { key: "requireTakeProfit", label: "Mandatory Take Profit", def: "1", unit: "TP" },
+                        { key: "noHedging", label: "No Hedging", def: "1", unit: "Lock" },
+                        { key: "noMartingale", label: "No Martingale / Grid", def: "1", unit: "Cap" },
+                        { key: "noCopyTrading", label: "No Copy / Signal Mirror", def: "1", unit: "Flag" },
+                        { key: "noEaBots", label: "No EA / Algo Bots", def: "1", unit: "Bot" },
+                        { key: "maxDailyTrades", label: "Max Daily Trades", def: "20", unit: "/day" },
+                        { key: "maxTotalTrades", label: "Max Total Trades", def: "200", unit: "Trades" },
+                        { key: "maxRiskPerTradePct", label: "Max Risk Per Trade (%)", def: "2", unit: "%" },
+                        { key: "maxDailyLossUsd", label: "Max Daily Loss ($)", def: "250", unit: "$" },
+                        { key: "maxFloatingLossPct", label: "Max Floating Loss (%)", def: "5", unit: "%" },
+                        { key: "maxLotPerTrade", label: "Max Lot Size", def: "5", unit: "Lot" },
+                        { key: "maxHoldMinutes", label: "Max Trade Hold (Min)", def: "1440", unit: "Min" },
+                        { key: "scalpingMinSec", label: "Min Scalping Hold (Sec)", def: "30", unit: "Sec" },
+                        { key: "newsBufferMin", label: "News Buffer Window (Min)", def: "5", unit: "Min" },
+                        { key: "dailyProfitCapPct", label: "Daily Profit Cap (%)", def: "15", unit: "%" },
+                        { key: "maxInactiveDays", label: "Inactivity Limit (Days)", def: "7", unit: "Days" },
+                        { key: "payoutMinDays", label: "Min Days Before Payout", def: "5", unit: "Days" },
+                      ].map((rule) => {
+                        const stateMap = compRulesDraft as unknown as Record<string, unknown>;
+                        const enabled = Boolean(stateMap?.[`${rule.key}On`]);
+                        const val = String(stateMap?.[rule.key] ?? rule.def);
+                        return (
+                          <div key={rule.key} className="flex items-center justify-between gap-2 rounded-md bg-[#111622] border border-[#242d40] px-2.5 py-2">
+                            <label className="flex items-center gap-2 text-slate-200 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={enabled}
+                                onChange={(e) => setCompRulesDraft((prev) => ({
+                                  ...(prev as unknown as Record<string, unknown>),
+                                  [`${rule.key}On`]: e.target.checked,
+                                } as unknown as typeof prev))}
+                              />
+                              <span>{rule.label}</span>
+                            </label>
+                            <div className="flex items-center gap-1">
+                              <input
+                                type="text"
+                                value={val}
+                                onChange={(e) => {
+                                  const nextVal = e.target.value;
+                                  setCompRulesDraft((prev) => ({
+                                    ...(prev as unknown as Record<string, unknown>),
+                                    [rule.key]: nextVal,
+                                  } as unknown as typeof prev));
+                                }}
+                                className="w-16 px-2 py-1 rounded bg-[#0B0F15] border border-[#242d40] font-mono text-slate-100"
+                              />
+                              <span className="text-[10px] font-mono text-slate-400 w-9 text-right">{rule.unit}</span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
                   <button type="button" onClick={async () => {
                     const title = compNameDraft.trim();
                     if (!title) { notify("Competition Name daalo", "err"); return; }
