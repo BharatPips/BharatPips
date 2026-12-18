@@ -2979,12 +2979,6 @@ return (
               } catch {}
 
               /* synced via state.users */
-                ...prev,
-                users: {
-                  ...(prev.users || {}),
-                  [id]: { ...(prev.users?.[id] || {}), likesCount: next, likes: next },
-                },
-              }));
 
               setAuditLogs((prev) => [
                 {
@@ -3033,12 +3027,6 @@ return (
                 }
               } catch {}
               /* synced via state.users */
-                ...prev,
-                users: {
-                  ...(prev.users || {}),
-                  [id]: { ...(prev.users?.[id] || {}), bio: cleaned },
-                },
-              }));
               notify("Bio save ho gaya", "ok");
               return true;
             };
