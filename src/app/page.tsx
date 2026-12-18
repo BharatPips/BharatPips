@@ -367,6 +367,20 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
         </div>
       </div>
     );
+  const [adjustBpAmount, setAdjustBpAmount] = useState("500");
+  const [adjustBpReason, setAdjustBpReason] = useState("Admin adjustment");
+  const [modStatus, setModStatus] = useState<"Normal" | "Under Review" | "Suspended" | "Blocked">("Normal");
+  const [modReason, setModReason] = useState("");
+  const [maintEnabled, setMaintEnabled] = useState(false);
+  const [maintTitle, setMaintTitle] = useState("System Upgrade in Progress");
+  const [maintMsg, setMaintMsg] = useState(
+    "Aapka account aur BP 100% safe hai. Hum jald wapas aayenge—future traders milte hain, aapka account aapka wait kar raha hai."
+  );
+  const [maintEta, setMaintEta] = useState("Jald hi live");
+  const [pauseSignups, setPauseSignups] = useState(false);
+  const [pauseTopups, setPauseTopups] = useState(false);
+  const [pauseTrades, setPauseTrades] = useState(false);
+  const [auditLogs, setAuditLogs] = useState<Array<{ id: string; action: string; target: string; reason: string; at: string }>>([]);
   }
   return (
     <div className="min-h-screen bg-[#090c11] text-slate-100 flex items-center justify-center text-sm">
@@ -3122,6 +3136,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
     </div>
   );
 }
+
 
 
 
