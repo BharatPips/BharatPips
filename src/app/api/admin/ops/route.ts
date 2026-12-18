@@ -102,6 +102,7 @@ export async function POST(req: NextRequest) {
       const payload = {
         id,
         title: String(comp.title || "").trim(),
+        entry_type: Math.max(0, Number(comp.entryBp) || 0) > 0 ? "BP" : "FREE",
         entry_bp: Math.max(0, Number(comp.entryBp) || 0),
         prize_pool_bp: Math.max(0, Number(comp.prizePoolBp) || 0),
         capital_usd: Math.max(0, Number(comp.capitalUsd) || 5000),
