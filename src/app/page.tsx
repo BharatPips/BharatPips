@@ -209,6 +209,8 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
   const [inspectedUserId, setInspectedUserId] = useState<string | null>(null);
   const [likesDeltaInput, setLikesDeltaInput] = useState("10");
   const [bioDraft, setBioDraft] = useState("");
+  const [profileBioDraft, setProfileBioDraft] = useState("");
+  const [editingProfileBio, setEditingProfileBio] = useState(false);
 
   const [chartArenaType, setChartArenaType] = useState<"competition" | "battle">("competition");
   const [selectedSymbol, setSelectedSymbol] = useState<string>("BTCUSDT");
@@ -1259,7 +1261,51 @@ return (
                           <button
                             key={av.id}
                             type="button"
-                            onClick={() => setProfileAvatarInput(av.id)}
+                            onClick={() =>
+                <div className="mt-3 rounded-xl bg-[#111622] border border-[#242d40] p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-white">Bio</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileBioDraft(String((currentUser as any)?.bio || ""));
+                        setEditingProfileBio((v) => !v);
+                      }}
+                      className="text-[11px] font-mono text-sky-400 hover:underline"
+                    >
+                      {editingProfileBio ? "Cancel" : "Edit Bio"}
+                    </button>
+                  </div>
+                  {!editingProfileBio ? (
+                    <p className="text-xs text-slate-200 whitespace-pre-line break-words leading-relaxed">
+                      {(currentUser as any)?.bio ? String((currentUser as any).bio) : "Add a short bio (up to 300 letters)..."}
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      <textarea
+                        rows={3}
+                        maxLength={300}
+                        value={profileBioDraft}
+                        onChange={(e) => setProfileBioDraft(e.target.value.slice(0, 300))}
+                        placeholder="Apni pasand ka bio likho (max 300 letters)..."
+                        className="w-full px-3 py-2 rounded-lg text-xs"
+                      />
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-mono text-slate-400">{profileBioDraft.length}/300</span>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const ok = await persistProfileBio(String((currentUser as any)?.userId || ""), profileBioDraft);
+                            if (ok) setEditingProfileBio(false);
+                          }}
+                          className="px-3.5 py-1.5 rounded-lg bg-emerald-500 text-slate-950 text-xs font-semibold hover:bg-emerald-400"
+                        >
+                          Save Bio
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div> setProfileAvatarInput(av.id)}
                             className={`flex flex-col items-center p-1.5 rounded-lg border transition ${
                               active
                                 ? "bg-emerald-500/20 border-[#E5C667] text-slate-100"
@@ -2994,6 +3040,50 @@ return (
                 ...prev,
               ]);
               notify(`${id} likes saved: ${formatCompactCount(next)}`, "ok");
+            };
+            const persistProfileBio = async (targetId: string, rawBio: string) => {
+              const id = String(targetId || "").trim().toUpperCase();
+              const cleaned = String(rawBio || "").replace(/\r\n/g, "\n").trim();
+              if (cleaned.length > 300) {
+                notify("Bio 300 letters se zyada nahi ho sakta", "err");
+                return false;
+              }
+              if (typeof hasBlockedBioWord === "function" && hasBlockedBioWord(cleaned)) {
+                notify("Bio mein gaali / badword allowed nahi hai", "err");
+                return false;
+              }
+              const u: any = (state.users as any)?.[id];
+              if (!u) {
+                notify(`${id} profile nahi mila`, "err");
+                return false;
+              }
+              u.bio = cleaned;
+              try {
+                const token = await getBearer();
+                const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+                const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+                if (url && anonKey && token) {
+                  await fetch(`${url}/rest/v1/profiles?user_id=eq.${encodeURIComponent(id)}`, {
+                    method: "PATCH",
+                    headers: {
+                      "Content-Type": "application/json",
+                      apikey: anonKey,
+                      Authorization: `Bearer ${token}`,
+                      Prefer: "return=minimal",
+                    },
+                    body: JSON.stringify({ bio: cleaned }),
+                  });
+                }
+              } catch {}
+              setState((prev: any) => ({
+                ...prev,
+                users: {
+                  ...(prev.users || {}),
+                  [id]: { ...(prev.users?.[id] || {}), bio: cleaned },
+                },
+              }));
+              notify("Bio save ho gaya", "ok");
+              return true;
             };
             const saveUserBio = (targetId: string, rawBio: string) => {
               const id = String(targetId || "").trim().toUpperCase();
