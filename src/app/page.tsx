@@ -3341,7 +3341,7 @@ return (
               if (!targetId || rawAmt <= 0) {
                 notify("Target BP ID aur valid BP amount daalo", "err");
                 return;
-              }{(() => { const g = (matchedUser as any)?.gender || (typeof bpLoadGenderLocal === "function" ? bpLoadGenderLocal((matchedUser as any)?.userId || "") : ""); const sym = bpGenderSymbol(g); return sym ? <span data-bp-search-gender className={`ml-1.5 inline-flex items-center justify-center h-5 w-5 rounded border text-[11px] font-bold ${g === "male" ? "bg-sky-500/15 border-sky-400/40 text-sky-300" : "bg-pink-500/15 border-pink-400/40 text-pink-300"}`}>{sym}</span> : null; })()}
+              }
               const deltaBp = dir === "IN" ? rawAmt : -rawAmt;
               const reason = (cashReasonInput || (dir === "IN" ? "Admin Cash In" : "Admin Cash Out")).trim();
               const token = await bpBearer();
