@@ -3669,7 +3669,6 @@ return (
                           
                         </div>
                       </div>
-                    )
                 </div>
 
                 <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4 space-y-3">
