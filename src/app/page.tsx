@@ -2833,192 +2833,329 @@ return (
             </div>
           )}
 
-          {tab === "admin" && effectiveRootAdmin && (
-            <div className="space-y-5">
-              <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h1 className="text-lg font-bold text-white select-none">Admin Control Center</h1>
-                  <p className="text-xs text-slate-400 select-none">
-                    Root: bharatpipsofficial@gmail.com / BP001 • Active on Web & App • Zero limits
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const rows = ["id,action,target,reason,at", ...auditLogs.map((a) => `${a.id},"${a.action}","${a.target}","${a.reason}",${a.at}`)];
-                    const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8;" });
-                    const url = URL.createObjectURL(blob);
-                    const link = document.createElement("a");
-                    link.href = url;
-                    link.download = "bharatpips-audit-log.csv";
-                    link.click();
-                    URL.revokeObjectURL(url);
-                  }}
-                  className="px-3.5 py-2 rounded-lg bg-[#171e2e] border border-[#242d40] text-xs font-semibold text-white hover:border-emerald-500/40"
-                >
-                  Export Audit CSV
-                </button>
-              </div>
+          {tab === "admin" && effectiveRootAdmin && (() => {
+            const allUsers = Object.values(state.users || {});
+            const q = (adminSearch || "").trim().toLowerCase();
+            const matchingUsers = q
+              ? allUsers.filter((u) =>
+                  [u.userId, u.nickname, u.email, u.status, u.kyc?.status]
+                    .filter(Boolean)
+                    .some((v) => String(v).toLowerCase().includes(q))
+                )
+              : allUsers;
+            const targetUser =
+              matchingUsers.find((u) => u.userId.toLowerCase() === q) ||
+              matchingUsers[0] ||
+              state.users[me.userId] ||
+              me;
+            const pendingKycUsers = allUsers.filter((u) => u.kyc?.status === "Pending" || u.kyc?.status === "Submitted");
 
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4 space-y-3">
-                  <h2 className="text-sm font-semibold text-amber-400">Player Lookup, Cash In/Out & Moderation</h2>
-                  <input
-                    value={adminSearch}
-                    onChange={(e) => setAdminSearch(e.target.value)}
-                    placeholder="Search user ID (BP001), nickname, or email"
-                    className="w-full px-3 py-2.5 rounded-lg text-xs"
-                  />
-                  <div className="grid grid-cols-2 gap-2">
-                    <input
-                      value={adjustBpAmount}
-                      onChange={(e) => setAdjustBpAmount(e.target.value)}
-                      placeholder="BP delta (e.g. 500 or -500)"
-                      className="px-3 py-2 rounded-lg text-xs font-mono"
-                    />
-                    <input
-                      value={adjustBpReason}
-                      onChange={(e) => setAdjustBpReason(e.target.value)}
-                      placeholder="Reason (logged in audit)"
-                      className="px-3 py-2 rounded-lg text-xs"
-                    />
+            return (
+              <div className="space-y-5">
+                <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h1 className="text-lg font-bold text-white select-none">Admin Control Center</h1>
+                    <p className="text-xs text-slate-400 select-none">
+                      Root: bharatpipsofficial@gmail.com / BP001 • Players: {allUsers.length} • Pending KYC: {pendingKycUsers.length}
+                    </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => {
-                      const target = (adminSearch || me.userId).trim();
-                      const amt = Number(adjustBpAmount) || 0;
-                      setAuditLogs((prev) => [
-                        { id: `AUD-${Date.now()}`, action: `CASH_${amt >= 0 ? "IN" : "OUT"} (${amt} BP)`, target, reason: adjustBpReason || "Root override", at: new Date().toISOString() },
-                        ...prev,
-                      ]);
-                      notify(`Logged ${amt} BP adjustment for ${target}`, "ok");
+                      const rows = ["id,action,target,reason,at", ...auditLogs.map((a) => `${a.id},"${a.action}","${a.target}","${a.reason}",${a.at}`)];
+                      const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8;" });
+                      const url = URL.createObjectURL(blob);
+                      const link = document.createElement("a");
+                      link.href = url;
+                      link.download = "bharatpips-audit-log.csv";
+                      link.click();
+                      URL.revokeObjectURL(url);
                     }}
-                    className="px-4 py-2 rounded-lg bg-emerald-500 text-slate-950 text-xs font-semibold hover:bg-emerald-400"
+                    className="px-3.5 py-2 rounded-lg bg-[#171e2e] border border-[#242d40] text-xs font-semibold text-white hover:border-emerald-500/40"
                   >
-                    Apply Cash In / Out
+                    Export Audit CSV
                   </button>
-
-                  <div className="pt-2 border-t border-[#242d40] flex flex-wrap gap-2">
-                    <select
-                      value={modStatus}
-                      onChange={(e) => setModStatus(e.target.value as "Normal" | "Under Review" | "Suspended" | "Blocked")}
-                      className="px-3 py-2 rounded-lg text-xs"
-                    >
-                      <option value="Normal">Normal</option>
-                      <option value="Under Review">Under Review</option>
-                      <option value="Suspended">Suspended</option>
-                      <option value="Blocked">Blocked</option>
-                    </select>
-                    <input
-                      value={modReason}
-                      onChange={(e) => setModReason(e.target.value)}
-                      placeholder="Moderation reason"
-                      className="flex-1 min-w-40 px-3 py-2 rounded-lg text-xs"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const target = (adminSearch || me.userId).trim();
-                        setAuditLogs((prev) => [
-                          { id: `AUD-${Date.now()}`, action: `STATUS_${modStatus.toUpperCase()}`, target, reason: modReason || "Root moderation", at: new Date().toISOString() },
-                          ...prev,
-                        ]);
-                        notify(`${target} set to ${modStatus}`, "ok");
-                      }}
-                      className="px-3.5 py-2 rounded-lg bg-amber-500 text-slate-950 text-xs font-semibold"
-                    >
-                      Update
-                    </button>
-                  </div>
                 </div>
 
-                <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4 space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <h2 className="text-sm font-semibold text-amber-400">Website Kill-Switch & Freeze Toggles</h2>
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4 space-y-3">
+                    <h2 className="text-sm font-semibold text-amber-400">Player Lookup, Profile, Cash In/Out & Moderation</h2>
+                    <input
+                      value={adminSearch}
+                      onChange={(e) => setAdminSearch(e.target.value)}
+                      placeholder="Search user ID (BP001, BP002), nickname, email, or KYC status"
+                      className="w-full px-3 py-2.5 rounded-lg text-xs"
+                    />
+
+                    <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
+                      {allUsers.slice(0, 12).map((u) => (
+                        <button
+                          key={u.userId}
+                          type="button"
+                          onClick={() => setAdminSearch(u.userId)}
+                          className={`px-2.5 py-1 rounded-md text-[11px] font-mono border ${
+                            targetUser?.userId === u.userId
+                              ? "bg-emerald-500/20 border-emerald-500/50 text-emerald-300"
+                              : "bg-[#171e2e] border-[#242d40] text-slate-300 hover:border-slate-500"
+                          }`}
+                        >
+                          {u.userId} • {u.nickname || "Player"}
+                        </button>
+                      ))}
+                    </div>
+
+                    {targetUser && (
+                      <div className="rounded-lg bg-[#0d1118] border border-[#242d40] p-3 space-y-2 text-xs">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <span className="font-mono text-emerald-400 font-semibold">{targetUser.userId}</span>
+                            <span className="text-white font-semibold ml-2">{targetUser.nickname || "Unnamed"}</span>
+                          </div>
+                          <span className="px-2 py-0.5 rounded bg-[#171e2e] border border-[#242d40] text-[11px] font-mono text-amber-300">
+                            {targetUser.status || "Normal"}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px] text-slate-300">
+                          <div>Email: <span className="text-white font-mono">{targetUser.email || "—"}</span></div>
+                          <div>BP Balance: <span className="text-emerald-400 font-mono">{Number(targetUser.bpBalance ?? 0).toLocaleString("en-IN")}</span></div>
+                          <div>KYC: <span className="text-sky-300 font-mono">{targetUser.kyc?.status || "Unverified"}</span></div>
+                          <div>Style: <span className="text-white">{targetUser.tradingStyle || "—"}</span></div>
+                          <div>Role: <span className="text-white font-mono">{targetUser.role || "User"}</span></div>
+                          <div>Matches: <span className="text-white font-mono">{matchingUsers.length}</span></div>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        value={adjustBpAmount}
+                        onChange={(e) => setAdjustBpAmount(e.target.value)}
+                        placeholder="BP delta (e.g. 500 or -500)"
+                        className="px-3 py-2 rounded-lg text-xs font-mono"
+                      />
+                      <input
+                        value={adjustBpReason}
+                        onChange={(e) => setAdjustBpReason(e.target.value)}
+                        placeholder="Reason (logged in audit)"
+                        className="px-3 py-2 rounded-lg text-xs"
+                      />
+                    </div>
                     <button
                       type="button"
                       onClick={() => {
-                        const next = !maintEnabled;
-                        setMaintEnabled(next);
+                        const target = (targetUser?.userId || adminSearch || me.userId).trim();
+                        const amt = Number(adjustBpAmount) || 0;
                         setAuditLogs((prev) => [
-                          { id: `AUD-${Date.now()}`, action: next ? "MAINTENANCE_ON" : "MAINTENANCE_OFF", target: "GLOBAL", reason: maintMsg, at: new Date().toISOString() },
+                          { id: `AUD-${Date.now()}`, action: `CASH_${amt >= 0 ? "IN" : "OUT"} (${amt} BP)`, target, reason: adjustBpReason || "Root override", at: new Date().toISOString() },
                           ...prev,
                         ]);
-                        notify(next ? "Maintenance kill-switch ON (Root bypassed)" : "App LIVE for all users", "ok");
+                        notify(`Logged ${amt} BP adjustment for ${target}`, "ok");
                       }}
-                      className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold ${
-                        maintEnabled ? "bg-rose-500 text-white" : "bg-emerald-500 text-slate-950"
-                      }`}
+                      className="px-4 py-2 rounded-lg bg-emerald-500 text-slate-950 text-xs font-semibold hover:bg-emerald-400"
                     >
-                      {maintEnabled ? "Maintenance ON" : "App LIVE"}
+                      Apply Cash In / Out
                     </button>
-                  </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <input
-                      value={maintTitle}
-                      onChange={(e) => setMaintTitle(e.target.value)}
-                      placeholder="Maintenance headline"
-                      className="px-3 py-2 rounded-lg text-xs"
-                    />
-                    <input
-                      value={maintEta}
-                      onChange={(e) => setMaintEta(e.target.value)}
-                      placeholder="ETA (e.g. 15 mins)"
-                      className="px-3 py-2 rounded-lg text-xs font-mono"
-                    />
-                  </div>
-
-                  <textarea
-                    value={maintMsg}
-                    onChange={(e) => setMaintMsg(e.target.value)}
-                    rows={3}
-                    className="w-full px-3 py-2 rounded-lg text-xs"
-                  />
-
-                  <div className="grid grid-cols-3 gap-2 text-xs">
-                    {[
-                      ["Signups", pauseSignups, () => setPauseSignups((v) => !v)],
-                      ["Topups", pauseTopups, () => setPauseTopups((v) => !v)],
-                      ["Trades", pauseTrades, () => setPauseTrades((v) => !v)],
-                    ].map(([label, active, fn]) => (
+                    <div className="pt-2 border-t border-[#242d40] flex flex-wrap gap-2">
+                      <select
+                        value={modStatus}
+                        onChange={(e) => setModStatus(e.target.value as "Normal" | "Under Review" | "Suspended" | "Blocked")}
+                        className="px-3 py-2 rounded-lg text-xs"
+                      >
+                        <option value="Normal">Normal</option>
+                        <option value="Under Review">Under Review</option>
+                        <option value="Suspended">Suspended</option>
+                        <option value="Blocked">Blocked</option>
+                      </select>
+                      <input
+                        value={modReason}
+                        onChange={(e) => setModReason(e.target.value)}
+                        placeholder="Moderation reason"
+                        className="flex-1 min-w-40 px-3 py-2 rounded-lg text-xs"
+                      />
                       <button
-                        key={label as string}
                         type="button"
-                        onClick={fn as () => void}
-                        className={`py-2 rounded-lg border font-medium ${
-                          active
-                            ? "bg-amber-500/20 border-amber-500/50 text-amber-300"
-                            : "bg-[#171e2e] border-[#242d40] text-slate-300"
+                        onClick={() => {
+                          const target = (targetUser?.userId || adminSearch || me.userId).trim();
+                          setAuditLogs((prev) => [
+                            { id: `AUD-${Date.now()}`, action: `STATUS_${modStatus.toUpperCase()}`, target, reason: modReason || "Root moderation", at: new Date().toISOString() },
+                            ...prev,
+                          ]);
+                          notify(`${target} set to ${modStatus}`, "ok");
+                        }}
+                        className="px-3.5 py-2 rounded-lg bg-amber-500 text-slate-950 text-xs font-semibold"
+                      >
+                        Update
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <h2 className="text-sm font-semibold text-amber-400">Website Kill-Switch & Freeze Toggles</h2>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = !maintEnabled;
+                          setMaintEnabled(next);
+                          setAuditLogs((prev) => [
+                            { id: `AUD-${Date.now()}`, action: next ? "MAINTENANCE_ON" : "MAINTENANCE_OFF", target: "GLOBAL", reason: maintMsg, at: new Date().toISOString() },
+                            ...prev,
+                          ]);
+                          notify(next ? "Maintenance kill-switch ON (Root bypassed)" : "App LIVE for all users", "ok");
+                        }}
+                        className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold ${
+                          maintEnabled ? "bg-rose-500 text-white" : "bg-emerald-500 text-slate-950"
                         }`}
                       >
-                        {active ? `${label}: Paused` : `${label}: Active`}
+                        {maintEnabled ? "Maintenance ON" : "App LIVE"}
                       </button>
-                    ))}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <input
+                        value={maintTitle}
+                        onChange={(e) => setMaintTitle(e.target.value)}
+                        placeholder="Maintenance headline"
+                        className="px-3 py-2 rounded-lg text-xs"
+                      />
+                      <input
+                        value={maintEta}
+                        onChange={(e) => setMaintEta(e.target.value)}
+                        placeholder="ETA (e.g. 15 mins)"
+                        className="px-3 py-2 rounded-lg text-xs font-mono"
+                      />
+                    </div>
+
+                    <textarea
+                      value={maintMsg}
+                      onChange={(e) => setMaintMsg(e.target.value)}
+                      rows={3}
+                      className="w-full px-3 py-2 rounded-lg text-xs"
+                    />
+
+                    <div className="grid grid-cols-3 gap-2 text-xs">
+                      {[
+                        ["Signups", pauseSignups, () => setPauseSignups((v) => !v)],
+                        ["Topups", pauseTopups, () => setPauseTopups((v) => !v)],
+                        ["Trades", pauseTrades, () => setPauseTrades((v) => !v)],
+                      ].map(([label, active, fn]) => (
+                        <button
+                          key={label as string}
+                          type="button"
+                          onClick={fn as () => void}
+                          className={`py-2 rounded-lg border font-medium ${
+                            active
+                              ? "bg-amber-500/20 border-amber-500/50 text-amber-300"
+                              : "bg-[#171e2e] border-[#242d40] text-slate-300"
+                          }`}
+                        >
+                          {active ? `${label}: Paused` : `${label}: Active`}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="pt-3 border-t border-[#242d40] space-y-2">
+                      <h3 className="text-xs font-semibold text-white">KYC Review Queue ({pendingKycUsers.length})</h3>
+                      {pendingKycUsers.length === 0 ? (
+                        <p className="text-[11px] text-slate-400">No pending KYC submissions.</p>
+                      ) : (
+                        <div className="space-y-1.5 max-h-36 overflow-y-auto text-xs">
+                          {pendingKycUsers.map((u) => (
+                            <div key={u.userId} className="flex items-center justify-between gap-2 rounded-lg bg-[#0d1118] border border-[#242d40] px-2.5 py-1.5">
+                              <span className="font-mono text-slate-200 truncate">{u.userId} • {u.kyc?.fullName || u.nickname}</span>
+                              <div className="flex gap-1.5 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    adminSetKycStatus(u.userId, "Verified");
+                                    setAuditLogs((prev) => [
+                                      { id: `AUD-${Date.now()}`, action: "KYC_VERIFIED", target: u.userId, reason: "Approved in Admin", at: new Date().toISOString() },
+                                      ...prev,
+                                    ]);
+                                  }}
+                                  className="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[11px]"
+                                >
+                                  Approve
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    adminSetKycStatus(u.userId, "Rejected");
+                                    setAuditLogs((prev) => [
+                                      { id: `AUD-${Date.now()}`, action: "KYC_REJECTED", target: u.userId, reason: "Rejected in Admin", at: new Date().toISOString() },
+                                      ...prev,
+                                    ]);
+                                  }}
+                                  className="px-2 py-0.5 rounded bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[11px]"
+                                >
+                                  Reject
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4 space-y-2">
-                <h2 className="text-sm font-semibold text-white">Recent Admin Audit Log</h2>
-                {auditLogs.length === 0 ? (
-                  <p className="text-xs text-slate-400">No actions logged in this session yet.</p>
-                ) : (
-                  <div className="divide-y divide-[#242d40] text-xs font-mono">
-                    {auditLogs.slice(0, 15).map((log) => (
-                      <div key={log.id} className="py-2 flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-emerald-400">{log.action}</span>
-                        <span className="text-white">{log.target}</span>
-                        <span className="text-slate-400 truncate max-w-md">{log.reason}</span>
+                <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4 space-y-2">
+                  <h2 className="text-sm font-semibold text-white">Competitions Quick Controls</h2>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
+                    {(state.competitions || []).slice(0, 6).map((c) => (
+                      <div key={c.id} className="rounded-lg bg-[#0d1118] border border-[#242d40] p-3 flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-semibold text-white truncate">{c.title || c.id}</div>
+                          <div className="text-[11px] font-mono text-slate-400">Status: {c.status}</div>
+                        </div>
+                        <div className="flex gap-1 shrink-0">
+                          {(["Upcoming", "Live", "Completed"] as CompetitionStatus[]).map((st) => (
+                            <button
+                              key={st}
+                              type="button"
+                              onClick={() => {
+                                transitionCompetitionStatus(c.id, st);
+                                setAuditLogs((prev) => [
+                                  { id: `AUD-${Date.now()}`, action: `COMP_${st.toUpperCase()}`, target: c.id, reason: "Admin quick control", at: new Date().toISOString() },
+                                  ...prev,
+                                ]);
+                              }}
+                              className={`px-2 py-1 rounded text-[11px] border ${
+                                c.status === st
+                                  ? "bg-amber-500/20 border-amber-500/50 text-amber-300"
+                                  : "bg-[#171e2e] border-[#242d40] text-slate-300"
+                              }`}
+                            >
+                              {st}
+                            </button>
+                          ))}
+                        </div>
                       </div>
                     ))}
                   </div>
-                )}
+                </div>
+
+                <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4 space-y-2">
+                  <h2 className="text-sm font-semibold text-white">Recent Admin Audit Log</h2>
+                  {auditLogs.length === 0 ? (
+                    <p className="text-xs text-slate-400">No actions logged in this session yet.</p>
+                  ) : (
+                    <div className="divide-y divide-[#242d40] text-xs font-mono">
+                      {auditLogs.slice(0, 15).map((log) => (
+                        <div key={log.id} className="py-2 flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-emerald-400">{log.action}</span>
+                          <span className="text-white">{log.target}</span>
+                          <span className="text-slate-400 truncate max-w-md">{log.reason}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
-          )}
-        </main>
+            );
+          })()}
+        </main>>
       </div>
 
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[#0D1117]/95 backdrop-blur border-t border-[#242d40] flex justify-around py-2 text-[11px]">
