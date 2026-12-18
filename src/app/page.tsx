@@ -35,6 +35,7 @@ import {
   X,
 } from "lucide-react";
 import { usePlatform, CompetitionStatus, calcRequiredCapitalForLots } from "@/modules/auth/platformStore";
+import { getSupabaseClient } from "@/lib/supabaseClient";
 import { TRADER_AVATARS, TraderAvatarBadge, getTraderAvatar } from "@/data/traderAvatars";
 import {
   MARKET_SYMBOLS,
@@ -2863,7 +2864,7 @@ return (
               (u) => u.kyc?.status === "Pending" || u.kyc?.status === "Needs Fix"
             );
 
-            const applyCash = () => {
+            const applyCash = async () => {
               if (!foundUser) {
                 notify("Pehle exact User ID / Email search karo", "err");
                 return;
@@ -2874,6 +2875,29 @@ return (
                 return;
               }
               const reason = (adjustBpReason || "Admin cash adjustment").trim();
+              const sb = getSupabaseClient();
+              const sessionRes = sb ? await sb.auth.getSession() : null;
+              const token = sessionRes?.data?.session?.access_token;
+              if (token) {
+                const res = await fetch("/api/admin/cash-adjust", {
+                  method: "POST",
+                  headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${token}`,
+                  },
+                  body: JSON.stringify({
+                    targetUserId: foundUser.userId,
+                    deltaBp: Math.trunc(amt),
+                    reason,
+                    idempotencyKey: crypto.randomUUID(),
+                  }),
+                });
+                const json = await res.json();
+                if (!res.ok || !json?.ok) {
+                  notify(json?.error || "Server cash adjustment failed", "err");
+                  return;
+                }
+              }
               if (true) {
                 // Direct fallback mutation if store helper isn't wired yet
                 foundUser.bpBalance = Math.max(0, Number(foundUser.bpBalance || 0) + amt);
