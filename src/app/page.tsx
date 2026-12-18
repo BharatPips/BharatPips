@@ -3664,10 +3664,10 @@ return (
                               </div>
                             )}
                           </div>
-
-                          
-                          
-
+                        </div>
+                      </div>
+                    );
+                  })()}
                 <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4 space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <div>
@@ -3809,6 +3809,7 @@ return (
                   )}
                 </div>
             </div>
+                </div>
         </main>
       </div>
 
