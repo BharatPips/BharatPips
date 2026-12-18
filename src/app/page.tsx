@@ -2669,7 +2669,6 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
             );
           })()}
             </div>
-          )}
 
           {tab === "kyc" && (
             <form onSubmit={handleKycSubmit} className="rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-5 space-y-4">
