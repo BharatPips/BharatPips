@@ -115,21 +115,7 @@ export default function BharatPipsApp() {
   const [submittingAuth, setSubmittingAuth] = useState(false);
 
   const [tab, setTab] = useState<NavTab>("competitions");
-  const effectiveRootAdmin =
-    Boolean(isRootAdmin) ||
-    isRootAdminSession({
-      email: (me as { email?: string } | undefined)?.email ?? (state as { user?: { email?: string } } | undefined)?.user?.email,
-      userId: me?.userId,
-    });
-  const [adjustBpAmount, setAdjustBpAmount] = useState("500");
-  const [adjustBpReason, setAdjustBpReason] = useState("Admin adjustment");
-  const [modStatus, setModStatus] = useState<"Normal" | "Under Review" | "Suspended" | "Blocked">("Normal");
-  const [modReason, setModReason] = useState("");
-  const [maintEnabled, setMaintEnabled] = useState(false);
-  const [maintTitle, setMaintTitle] = useState("System Upgrade in Progress");
-  const [maintMsg, setMaintMsg] = useState(
-    "Aapka account aur BP 100% safe hai. Hum jald wapas aayenge—future traders milte hain, aapka account aapka wait kar raha hai."
-  );
+  const [adminSearch, setAdminSearch] = useState("");
   const [maintEta, setMaintEta] = useState("Jald hi live");
   const [pauseSignups, setPauseSignups] = useState(false);
   const [pauseTopups, setPauseTopups] = useState(false);
@@ -169,6 +155,12 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
   const [couponInput, setCouponInput] = useState<string>("");
 
   const me = state.users[state.currentUserId];
+  const effectiveRootAdmin =
+    Boolean(isRootAdmin) ||
+    isRootAdminSession({
+      email: (me as { email?: string } | undefined)?.email ?? (state as { user?: { email?: string } } | undefined)?.user?.email,
+      userId: me?.userId,
+    });
   const [profileNickInput, setProfileNickInput] = useState("");
   const [profileAvatarInput, setProfileAvatarInput] = useState("logo-candles");
   const [profileStyleInput, setProfileStyleInput] = useState("Intraday");
@@ -3130,6 +3122,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
     </div>
   );
 }
+
 
 
 
