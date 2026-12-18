@@ -591,7 +591,7 @@ return (
     <div className="min-h-screen bg-[#090c11] text-slate-100 flex flex-col items-center justify-center p-4">
         <div className="max-w-md w-full rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-6 shadow-2xl space-y-5">
           <div className="flex flex-col items-center text-center space-y-2">
-            <img src="/logo.png" alt="BharatPips" style={{ height: "38px", width: "auto", maxWidth: "150px", objectFit: "contain" }} className="rounded-lg bg-[#131926] px-2 py-1 border border-[#242d40]/80 shrink-0" />
+          <img src="/logo.png" alt="BharatPips" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} style={{ height: "38px", width: "auto", maxWidth: "150px", objectFit: "contain" }} className="rounded-lg bg-[#131926] px-2 py-1 border border-[#242d40]/80 shrink-0 overflow-hidden" />
             <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-[#00b386]/30">
               {supabaseConnected ? "Live" : "Offline"}
             </span>
