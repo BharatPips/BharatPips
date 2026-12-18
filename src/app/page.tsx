@@ -2898,7 +2898,7 @@ return (
             const dayMs = 24 * 60 * 60 * 1000;
             const totalUsers = allUsers.length;
             const newUsers24h = allUsers.filter((u) => {
-              const t = Date.parse((u.createdAt as any) || (u.created_at as any) || "");
+              const t = Date.parse(String((u as any)?.createdAt || (u as any)?.created_at || ""));
               return Number.isFinite(t) && nowMs - t <= dayMs;
             }).length;
             const activeUsers = allUsers.filter((u: any) => {
