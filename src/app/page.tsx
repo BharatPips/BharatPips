@@ -1249,7 +1249,7 @@ return (
                   <button
                     type="button"
                     onClick={() => {
-                      setProfileBioDraft(String((state.users as any)?.[activeUserId]?.bio || ""));
+                      setProfileBioDraft(String((state.users as any)?.[(typeof inspectedUserId === "string" ? inspectedUserId : (inspectedUserId as any)?.userId || (state as any)?.currentUserId || "BP001")]?.bio || ""));
                       setEditingProfileBio((v) => !v);
                     }}
                     className="text-[11px] font-mono text-sky-400 hover:underline"
@@ -1259,7 +1259,7 @@ return (
                 </div>
                 {!editingProfileBio ? (
                   <p className="text-xs text-slate-200 whitespace-pre-line break-words leading-relaxed">
-                    {(state.users as any)?.[activeUserId]?.bio ? String((state.users as any)[activeUserId].bio) : "Add a short bio (up to 300 letters)..."}
+                    {(state.users as any)?.[(typeof inspectedUserId === "string" ? inspectedUserId : (inspectedUserId as any)?.userId || (state as any)?.currentUserId || "BP001")]?.bio ? String((state.users as any)[(typeof inspectedUserId === "string" ? inspectedUserId : (inspectedUserId as any)?.userId || (state as any)?.currentUserId || "BP001")].bio) : "Add a short bio (up to 300 letters)..."}
                   </p>
                 ) : (
                   <div className="space-y-2">
@@ -1276,7 +1276,7 @@ return (
                       <button
                         type="button"
                         onClick={async () => {
-                          const ok = await persistProfileBio(String((state.users as any)?.[activeUserId]?.userId || activeUserId || ""), profileBioDraft);
+                          const ok = await persistProfileBio(String((state.users as any)?.[(typeof inspectedUserId === "string" ? inspectedUserId : (inspectedUserId as any)?.userId || (state as any)?.currentUserId || "BP001")]?.userId || (typeof inspectedUserId === "string" ? inspectedUserId : (inspectedUserId as any)?.userId || (state as any)?.currentUserId || "BP001") || ""), profileBioDraft);
                           if (ok) setEditingProfileBio(false);
                         }}
                         className="px-3.5 py-1.5 rounded-lg bg-emerald-500 text-slate-950 text-xs font-semibold hover:bg-emerald-400"
