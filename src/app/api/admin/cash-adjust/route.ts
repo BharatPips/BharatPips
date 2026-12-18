@@ -11,6 +11,7 @@ export async function POST(req: NextRequest) {
 
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
     if (!url || !anonKey) {
       return NextResponse.json({ ok: false, error: "Supabase env missing" }, { status: 500 });
     }
@@ -25,7 +26,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: "Invalid targetUserId or deltaBp" }, { status: 400 });
     }
 
-    const sb = createClient(url, anonKey, {
+    const sb = createClient(url, serviceKey || anonKey, {
       global: { headers: { Authorization: `Bearer ${token}` } },
     });
 
