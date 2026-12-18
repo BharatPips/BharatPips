@@ -115,11 +115,12 @@ export default function BharatPipsApp() {
   const [submittingAuth, setSubmittingAuth] = useState(false);
 
   const [tab, setTab] = useState<NavTab>("competitions");
-  const isRootAdmin = isRootAdminSession({
-    email: (me as { email?: string } | undefined)?.email ?? (state as { user?: { email?: string } } | undefined)?.user?.email,
-    userId: me?.userId,
-  });
-  const [adminSearch, setAdminSearch] = useState("");
+  const effectiveRootAdmin =
+    Boolean(isRootAdmin) ||
+    isRootAdminSession({
+      email: (me as { email?: string } | undefined)?.email ?? (state as { user?: { email?: string } } | undefined)?.user?.email,
+      userId: me?.userId,
+    });
   const [adjustBpAmount, setAdjustBpAmount] = useState("500");
   const [adjustBpReason, setAdjustBpReason] = useState("Admin adjustment");
   const [modStatus, setModStatus] = useState<"Normal" | "Under Review" | "Suspended" | "Blocked">("Normal");
@@ -354,7 +355,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
   };
 
   if (authLoading) {
-      if (maintEnabled && !isRootAdmin) {
+      if (maintEnabled && !effectiveRootAdmin) {
     return (
       <div className="min-h-screen bg-[#090c11] text-slate-100 flex items-center justify-center p-6">
         <div className="max-w-lg w-full rounded-2xl bg-[#111622] border border-[#242d40] p-6 space-y-4 text-center">
@@ -383,7 +384,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
   }
 
   if (!authUser || !me) {
-      if (maintEnabled && !isRootAdmin) {
+      if (maintEnabled && !effectiveRootAdmin) {
     return (
       <div className="min-h-screen bg-[#090c11] text-slate-100 flex items-center justify-center p-6">
         <div className="max-w-lg w-full rounded-2xl bg-[#111622] border border-[#242d40] p-6 space-y-4 text-center">
@@ -753,14 +754,14 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
     { id: "kyc", label: "KYC", icon: <ShieldCheck className="w-4 h-4" /> },
     { id: "rank", label: "Rank", icon: <Award className="w-4 h-4" /> },
     { id: "support", label: "Support", icon: <MessageSquare className="w-4 h-4" /> },
-    ...(isRootAdmin ? [{ id: "admin" as const, label: "Admin", icon: <Crown className="w-4 h-4" /> }] : []),
+    ...(effectiveRootAdmin ? [{ id: "admin" as const, label: "Admin", icon: <Crown className="w-4 h-4" /> }] : []),
   ];
 
   const filteredRanks = state.competitionRanks.filter(
     (r) => !selectedRankCompId || r.competitionId === selectedRankCompId
   );
 
-    if (maintEnabled && !isRootAdmin) {
+    if (maintEnabled && !effectiveRootAdmin) {
     return (
       <div className="min-h-screen bg-[#090c11] text-slate-100 flex items-center justify-center p-6">
         <div className="max-w-lg w-full rounded-2xl bg-[#111622] border border-[#242d40] p-6 space-y-4 text-center">
@@ -2897,7 +2898,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
             </div>
           )}
 
-          {tab === "admin" && isRootAdmin && (
+          {tab === "admin" && effectiveRootAdmin && (
             <div className="space-y-5">
               <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4 flex flex-wrap items-center justify-between gap-3">
                 <div>
@@ -3129,6 +3130,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
     </div>
   );
 }
+
 
 
 
