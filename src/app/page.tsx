@@ -3551,7 +3551,7 @@ return (
                       ["Last Active", targetU.lastActiveAt || targetU.last_active_at || targetU.updatedAt],
                     ].filter(([, v]) => v !== undefined && v !== null && String(v).trim() !== "");
 
-                    const initials = String(targetU.nickname || targetU.userId || "BP") {(() => { const g = (targetU as any)?.gender || (typeof bpLoadGenderLocal === "function" ? bpLoadGenderLocal((targetU as any)?.userId || "") : ""); const sym = bpGenderSymbol(g); return sym ? <span data-bp-inspect-gender className={`ml-1.5 inline-flex items-center justify-center h-5 w-5 rounded border text-[11px] font-bold ${g === "male" ? "bg-sky-500/15 border-sky-400/40 text-sky-300" : "bg-pink-500/15 border-pink-400/40 text-pink-300"}`}>{sym}</span> : null; })()}
+                    const initials = String(targetU.nickname || targetU.userId || "BP") 
                       .trim()
                       .slice(0, 2)
                       .toUpperCase();
@@ -3575,7 +3575,7 @@ return (
                               )}
                               <div className="min-w-0">
                                 <div className="flex flex-wrap items-center gap-2">
-                                  <span className="font-mono text-sm font-bold text-emerald-400">{targetU.userId}</span>
+                                  <span className="font-mono text-sm font-bold text-emerald-400">{targetU.userId}</span> {(() => { const _g = String((targetU as any)?.gender || (typeof bpLoadGenderLocal === "function" ? bpLoadGenderLocal((targetU as any)?.userId || "") : "") || "").toLowerCase(); const _sym = typeof bpGenderSymbol === "function" ? bpGenderSymbol(_g) : ""; return _sym ? <span data-bp-inspect-gender className={`ml-1.5 inline-flex items-center justify-center h-5 w-5 rounded border text-[11px] font-bold ${_g === "male" ? "bg-sky-500/15 border-sky-400/40 text-sky-300" : "bg-pink-500/15 border-pink-400/40 text-pink-300"}`}>{_sym}</span> : null; })()}
                                   <span className="text-base font-semibold text-white truncate">{targetU.nickname || "—"}</span>
                                   <span className="px-2 py-0.5 rounded text-[11px] font-mono bg-[#171e2e] border border-[#242d40] text-amber-300">
                                     {targetU.accountStatus || "ACTIVE"}
@@ -3670,7 +3670,6 @@ return (
                         </div>
                       </div>
                     );
-                  })()}
                 </div>
 
                 <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4 space-y-3">
