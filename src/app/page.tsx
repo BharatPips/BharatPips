@@ -2874,9 +2874,7 @@ return (
                 return;
               }
               const reason = (adjustBpReason || "Admin cash adjustment").trim();
-              if (typeof (platform as any).adminAdjustBp === "function") {
-                (platform as any).adminAdjustBp(foundUser.userId, amt, reason);
-              } else {
+              if (true) {
                 // Direct fallback mutation if store helper isn't wired yet
                 foundUser.bpBalance = Math.max(0, Number(foundUser.bpBalance || 0) + amt);
               }
