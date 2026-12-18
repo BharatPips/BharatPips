@@ -134,17 +134,27 @@ export default function BharatPipsApp() {
   const [cashReasonInput, setCashReasonInput] = useState("Admin adjustment");
   const [kycAdminNote, setKycAdminNote] = useState("");
   const [couponCodeDraft, setCouponCodeDraft] = useState("");
-  const [couponBonusType, setCouponBonusType] = useState("PERCENT");
+  const [couponBonusType, setCouponBonusType] = useState<"PERCENT" | "BP">("PERCENT");
   const [couponBonusValue, setCouponBonusValue] = useState("");
   const [couponMinTopup, setCouponMinTopup] = useState("0");
   const [couponMaxUses, setCouponMaxUses] = useState("100");
   const [couponStartsAt, setCouponStartsAt] = useState("");
   const [couponExpiresAt, setCouponExpiresAt] = useState("");
-  const [adminCouponRows, setAdminCouponRows] = useState([]);
+  const [adminCouponRows, setAdminCouponRows] = useState<Array<{
+    code: string;
+    discountType: "PERCENT" | "BP";
+    discountValue: number;
+    minTopupBp: number;
+    usedCount: number;
+    maxUses: number;
+    startsAt?: string;
+    expiresAt?: string;
+    active: boolean;
+  }>>([]);
   const [compNameDraft, setCompNameDraft] = useState("");
   const [compEntryDraft, setCompEntryDraft] = useState("15");
   const [compCapitalDraft, setCompCapitalDraft] = useState("5000");
-  const [compPublishMode, setCompPublishMode] = useState("LIVE");
+  const [compPublishMode, setCompPublishMode] = useState<"LIVE" | "HIDDEN">("LIVE");
   const [compRulesDraft, setCompRulesDraft] = useState({
     dailyDdOn: true, dailyDdPct: "5", dailyDdUsd: "250",
     maxDdOn: true, maxDdPct: "10", maxDdUsd: "500",
@@ -160,7 +170,14 @@ export default function BharatPipsApp() {
     profitSplitOn: false, profitSplitPct: "80",
     noNews: false, noWeekend: false,
   });
-  const [compRows, setCompRows] = useState([]);
+  const [compRows, setCompRows] = useState<Array<{
+    id: string;
+    title: string;
+    entryBp: number;
+    capitalUsd: number;
+    activeRulesCount: number;
+    visibility: "LIVE" | "HIDDEN";
+  }>>([]);
   const [adminCoupons, setAdminCoupons] = useState<Array<{ code: string; bp: number; usesLeft: number; active: boolean }>>([
     { code: "WELCOME500", bp: 500, usesLeft: 100, active: true },
   ]);
@@ -669,7 +686,7 @@ return (
 
   const inspectedTrader = inspectedUserId ? state.users[inspectedUserId] : null;
   const searchTrimmed = playerSearchQuery.trim().toLowerCase();
-  const matchedPlayers = Object.values(state.users).filter((u) => {
+  const matchedPlayers = Object.values(state.users).filter((u: any) => {
     if (u.userId === me.userId) return false;
     if (!searchTrimmed) return false;
     return (
@@ -2881,18 +2898,18 @@ return (
             const dayMs = 24 * 60 * 60 * 1000;
             const totalUsers = allUsers.length;
             const newUsers24h = allUsers.filter((u) => {
-              const t = Date.parse(u.createdAt || u.created_at || "");
+              const t = Date.parse((u.createdAt as any) || (u.created_at as any) || "");
               return Number.isFinite(t) && nowMs - t <= dayMs;
             }).length;
-            const activeUsers = allUsers.filter((u) => {
-              const t = Date.parse(u.lastActiveAt || u.last_active_at || u.updatedAt || "");
+            const activeUsers = allUsers.filter((u: any) => {
+              const t = Date.parse((u.lastActiveAt as any) || (u.last_active_at as any) || (u.updatedAt as any) || "");
               return Number.isFinite(t) && nowMs - t <= dayMs;
             }).length;
 
             const q = (adminSearchedUser || "").trim().toLowerCase();
             const matchedUser = q
-              ? allUsers.find((u) =>
-                  [u.userId, u.nickname, u.kyc && u.kyc.email, u.email]
+              ? allUsers.find((u: any) =>
+                  [u.userId, u.nickname, u.kyc && u.kyc.email, (u.email as any)]
                     .filter(Boolean)
                     .some((v) => String(v).toLowerCase().includes(q))
                 ) || null
@@ -2910,7 +2927,7 @@ return (
               return "";
             };
 
-            const runCash = async (dir) => {
+            const runCash = async (dir: "IN" | "OUT") => {
               const targetId = (cashTargetId || (matchedUser && matchedUser.userId) || "").trim().toUpperCase();
               const rawAmt = Math.abs(Number(cashAmountInput) || 0);
               if (!targetId || rawAmt <= 0) {
@@ -2937,7 +2954,7 @@ return (
                   return;
                 }
               }
-              const u = state.users && state.users[targetId];
+              const u = state.users && (state.users as any)[targetId];
               if (u) u.bpBalance = Math.max(0, Number(u.bpBalance || 0) + deltaBp);
               setAuditLogs((prev) => [
                 { id: `AUD-${Date.now()}`, action: dir === "IN" ? `CASH_IN (+${rawAmt} BP)` : `CASH_OUT (-${rawAmt} BP)`, target: targetId, reason, at: new Date().toISOString() },
@@ -2953,7 +2970,7 @@ return (
               compRulesDraft.noNews, compRulesDraft.noWeekend,
             ].filter(Boolean).length;
 
-            const applyPreset = (preset) => {
+            const applyPreset = (preset: "standard" | "strict" | "none") => {
               if (preset === "none") {
                 setCompRulesDraft((r) => ({
                   ...r,
@@ -3038,7 +3055,7 @@ return (
                           <tr className="border-b border-[#242d40]/60">
                             <td className="py-2.5 pr-3 font-mono text-emerald-400">{matchedUser.userId}</td>
                             <td className="py-2.5 pr-3 text-white">{matchedUser.nickname || "—"}</td>
-                            <td className="py-2.5 pr-3 text-slate-300">{(matchedUser.kyc && matchedUser.kyc.email) || "—"}</td>
+                            <td className="py-2.5 pr-3 text-slate-300">{((matchedUser as any).kyc?.email || (matchedUser as any).accountStatus) || "—"}</td>
                             <td className="py-2.5 pr-3 font-mono text-white">{Number(matchedUser.bpBalance || 0)} BP</td>
                             <td className="py-2.5 pr-3 font-mono text-sky-300">{(matchedUser.kyc && matchedUser.kyc.status) || "Unverified"}</td>
                             <td className="py-2.5 pr-3 font-mono text-amber-300">{matchedUser.accountStatus || "ACTIVE"}</td>
@@ -3077,7 +3094,7 @@ return (
                     const code = couponCodeDraft.trim().toUpperCase();
                     const val = Number(couponBonusValue) || 0;
                     if (!code || val <= 0) { notify("Valid code aur bonus value daalo", "err"); return; }
-                    const row = { code, discountType: couponBonusType, discountValue: val, minTopupBp: Math.max(0, Number(couponMinTopup) || 0), usedCount: 0, maxUses: Math.max(1, Number(couponMaxUses) || 100), startsAt: couponStartsAt || undefined, expiresAt: couponExpiresAt || undefined, active: true };
+                    const row = { code, discountType: couponBonusType as "PERCENT" | "BP", discountValue: val, minTopupBp: Math.max(0, Number(couponMinTopup) || 0), usedCount: 0, maxUses: Math.max(1, Number(couponMaxUses) || 100), startsAt: couponStartsAt || undefined, expiresAt: couponExpiresAt || undefined, active: true };
                     const token = await getBearer();
                     if (token) {
                       const res = await fetch("/api/admin/ops", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ kind: "coupon_upsert", coupon: row }) });
@@ -3150,7 +3167,7 @@ return (
                     const capitalUsd = Number(compCapitalDraft) || 5000;
                     const token = await getBearer();
                     if (token) {
-                      const res = await fetch("/api/admin/ops", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ kind: "competition_upsert", competition: { id, title, entryBp, prizePoolBp: entryBp * 10, capitalUsd, status: "Live", visibility: compPublishMode, rules: compRulesDraft } }) });
+                      const res = await fetch("/api/admin/ops", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ kind: "competition_upsert", competition: { id, title, entryBp, prizePoolBp: entryBp * 10, capitalUsd, status: "Live", visibility: compPublishMode as "LIVE" | "HIDDEN", rules: compRulesDraft } }) });
                       const json = await res.json();
                       if (!res.ok || !json || !json.ok) { notify((json && json.error) || "Competition save failed", "err"); return; }
                     }
@@ -3180,7 +3197,7 @@ return (
                               <td className="py-2 pr-3">{c.activeRulesCount} rules</td>
                               <td className="py-2 pr-3 text-emerald-400">{c.visibility}</td>
                               <td className="py-2 flex gap-1.5">
-                                <button type="button" onClick={async () => { const nextVis = c.visibility === "LIVE" ? "HIDDEN" : "LIVE"; setCompRows((prev) => prev.map((x) => (x.id === c.id ? { ...x, visibility: nextVis } : x))); const token = await getBearer(); if (token) await fetch("/api/admin/ops", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ kind: "competition_upsert", competition: { id: c.id, title: c.title, entryBp: c.entryBp, capitalUsd: c.capitalUsd, visibility: nextVis } }) }); }} className="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[11px]">{c.visibility === "LIVE" ? "Hide" : "Show"}</button>
+                                <button type="button" onClick={async () => { const nextVis = c.visibility === "LIVE" ? "HIDDEN" : "LIVE"; setCompRows((prev) => prev.map((x) => (x.id === c.id ? { ...x, visibility: nextVis as "LIVE" | "HIDDEN" } : x))); const token = await getBearer(); if (token) await fetch("/api/admin/ops", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ kind: "competition_upsert", competition: { id: c.id, title: c.title, entryBp: c.entryBp, capitalUsd: c.capitalUsd, visibility: nextVis } }) }); }} className="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[11px]">{c.visibility === "LIVE" ? "Hide" : "Show"}</button>
                                 <button type="button" onClick={async () => { setCompRows((prev) => prev.filter((x) => x.id !== c.id)); const token = await getBearer(); if (token) await fetch("/api/admin/ops", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ kind: "competition_delete", id: c.id }) }); }} className="px-2 py-0.5 rounded bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[11px]">Delete</button>
                               </td>
                             </tr>
