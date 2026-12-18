@@ -40,26 +40,41 @@ export async function POST(req: NextRequest) {
 
     if (kind === "coupon_upsert") {
       const c = body.coupon || {};
-      const payload = {
+      const activeFlag = Boolean(c.active ?? true);
+      const maxUses = Math.max(1, Number(c.maxUses) || 1);
+      const minTopup = Math.max(0, Number(c.minTopupBp) || 0);
+      const expiresAt = c.expiresAt || null;
+      const discountType = c.discountType === "PERCENT" ? "PERCENT" : "BP";
+      const discountValue = Number(c.discountValue) || 0;
+
+      const payload: Record<string, unknown> = {
         code: String(c.code || "").trim().toUpperCase(),
-        discount_type: c.discountType === "PERCENT" ? "PERCENT" : "BP",
-        discount_value: Number(c.discountValue) || 0,
-        min_topup_bp: Math.max(0, Number(c.minTopupBp) || 0),
-        max_uses: Math.max(1, Number(c.maxUses) || 1),
+        discount_type: discountType,
+        discount_value: discountValue,
+        reward_bp: discountType === "BP" ? discountValue : 0,
+        min_topup_bp: minTopup,
+        min_topup_inr: minTopup,
+        max_uses: maxUses,
+        max_total_uses: maxUses,
         starts_at: c.startsAt || null,
-        expires_at: c.expiresAt || null,
-        is_active: Boolean(c.active ?? true),
+        expires_at: expiresAt,
+        valid_until: expiresAt ? String(expiresAt).slice(0, 10) : null,
+        is_active: activeFlag,
+        active: activeFlag,
       };
-      if (!payload.code || payload.discount_value <= 0) {
+
+      if (!payload.code || discountValue <= 0) {
         return NextResponse.json({ ok: false, error: "Invalid coupon payload" }, { status: 400 });
       }
+
       const { error } = await sb.from("coupons").upsert(payload, { onConflict: "code" });
       if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+
       await sb.from("admin_audit_logs").insert({
         actor_email: email,
         action: "COUPON_SAVE",
-        target: payload.code,
-        reason: `${payload.discount_type} ${payload.discount_value} | min ${payload.min_topup_bp} | max ${payload.max_uses}`,
+        target: String(payload.code),
+        reason: `${discountType} ${discountValue} | min ${minTopup} | max ${maxUses}`,
         meta: payload,
       });
       return NextResponse.json({ ok: true });
@@ -83,18 +98,23 @@ export async function POST(req: NextRequest) {
     if (kind === "competition_upsert") {
       const comp = body.competition || {};
       const id = String(comp.id || `COMP-${Date.now()}`);
+      const rulesObj = comp.rules || {};
       const payload = {
         id,
         title: String(comp.title || "").trim(),
         entry_bp: Math.max(0, Number(comp.entryBp) || 0),
+        prize_pool_bp: Math.max(0, Number(comp.prizePoolBp) || 0),
         capital_usd: Math.max(0, Number(comp.capitalUsd) || 5000),
         status: String(comp.status || "Live"),
         visibility: comp.visibility === "HIDDEN" ? "HIDDEN" : "LIVE",
-        rules: comp.rules || {},
+        rules: rulesObj,
+        rules_json: rulesObj,
       };
       if (!payload.title) return NextResponse.json({ ok: false, error: "Title required" }, { status: 400 });
+
       const { error } = await sb.from("competitions").upsert(payload, { onConflict: "id" });
       if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+
       await sb.from("admin_audit_logs").insert({
         actor_email: email,
         action: "COMP_SAVE",
@@ -122,16 +142,26 @@ export async function POST(req: NextRequest) {
 
     if (kind === "app_config_save") {
       const cfg = body.config || {};
+      const maintOn = Boolean(cfg.maintEnabled ?? cfg.maintenanceEnabled);
+      const maintTitle = String(cfg.maintTitle ?? cfg.maintenanceTitle ?? "System Upgrade in Progress");
+      const maintEta = String(cfg.maintEta ?? cfg.maintenanceEta ?? "Jald hi live");
+      const maintMsg = String(cfg.maintMsg ?? cfg.maintenanceMessage ?? "");
+
       const { error } = await sb.from("app_config").upsert(
         {
           id: "global",
-          maint_enabled: Boolean(cfg.maintEnabled),
-          maint_title: String(cfg.maintTitle || "System Upgrade in Progress"),
-          maint_eta: String(cfg.maintEta || "Jald hi live"),
-          maint_msg: String(cfg.maintMsg || ""),
+          maintenance_enabled: maintOn,
+          maintenance_title: maintTitle,
+          maintenance_eta: maintEta,
+          maintenance_message: maintMsg,
+          maint_enabled: maintOn,
+          maint_title: maintTitle,
+          maint_eta: maintEta,
+          maint_msg: maintMsg,
           pause_signups: Boolean(cfg.pauseSignups),
           pause_topups: Boolean(cfg.pauseTopups),
           pause_trades: Boolean(cfg.pauseTrades),
+          updated_by: email,
           updated_at: new Date().toISOString(),
         },
         { onConflict: "id" }
