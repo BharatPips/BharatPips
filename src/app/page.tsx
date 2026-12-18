@@ -128,6 +128,15 @@ export default function BharatPipsApp() {
   const [pauseTrades, setPauseTrades] = useState(false);
   const [auditLogs, setAuditLogs] = useState<Array<{ id: string; action: string; target: string; reason: string; at: string }>>([]);
   const [adminSearch, setAdminSearch] = useState("");
+  const [adminCoupons, setAdminCoupons] = useState<Array<{ code: string; bp: number; usesLeft: number; active: boolean }>>([
+    { code: "WELCOME500", bp: 500, usesLeft: 100, active: true },
+  ]);
+  const [couponCodeInput, setCouponCodeInput] = useState("");
+  const [couponBpInput, setCouponBpInput] = useState("250");
+  const [couponUsesInput, setCouponUsesInput] = useState("50");
+  const [compTitleInput, setCompTitleInput] = useState("");
+  const [compEntryInput, setCompEntryInput] = useState("100");
+  const [compPrizeInput, setCompPrizeInput] = useState("5000");
   const [rulesLang, setRulesLang] = useState<"en" | "hi">("en");
   const [openRuleSec, setOpenRuleSec] = useState<string>("01");
   const [uiTheme, setUiTheme] = useState<"light" | "dark">("dark");
@@ -2836,19 +2845,53 @@ return (
           {tab === "admin" && effectiveRootAdmin && (() => {
             const allUsers = Object.values(state.users || {});
             const q = (adminSearch || "").trim().toLowerCase();
-            const matchingUsers = q
-              ? allUsers.filter((u) =>
-                  [u.userId, u.nickname, u.email, u.status, u.kyc?.status]
+            const foundUser = q
+              ? allUsers.find(
+                  (u) =>
+                    String(u.userId || "").toLowerCase() === q ||
+                    String((u as any).kyc?.email || "" || "").toLowerCase() === q
+                ) ||
+                allUsers.find((u) =>
+                  [u.userId, u.nickname, (u as any).kyc?.email || ""]
                     .filter(Boolean)
                     .some((v) => String(v).toLowerCase().includes(q))
-                )
-              : allUsers;
-            const targetUser =
-              matchingUsers.find((u) => u.userId.toLowerCase() === q) ||
-              matchingUsers[0] ||
-              state.users[me.userId] ||
-              me;
-            const pendingKycUsers = allUsers.filter((u) => u.kyc?.status === "Pending" || u.kyc?.status === "Submitted");
+                ) ||
+                null
+              : null;
+
+            const pendingKycUsers = allUsers.filter(
+              (u) => u.kyc?.status === "Pending" || u.kyc?.status === "Needs Fix"
+            );
+
+            const applyCash = () => {
+              if (!foundUser) {
+                notify("Pehle exact User ID / Email search karo", "err");
+                return;
+              }
+              const amt = Number(adjustBpAmount);
+              if (!Number.isFinite(amt) || amt === 0) {
+                notify("Valid non-zero BP amount daalo", "err");
+                return;
+              }
+              const reason = (adjustBpReason || "Admin cash adjustment").trim();
+              if (typeof (platform as any).adminAdjustBp === "function") {
+                (platform as any).adminAdjustBp(foundUser.userId, amt, reason);
+              } else {
+                // Direct fallback mutation if store helper isn't wired yet
+                foundUser.bpBalance = Math.max(0, Number(foundUser.bpBalance || 0) + amt);
+              }
+              setAuditLogs((prev) => [
+                {
+                  id: `AUD-${Date.now()}`,
+                  action: `CASH_${amt >= 0 ? "IN" : "OUT"} (${amt} BP)`,
+                  target: foundUser.userId,
+                  reason,
+                  at: new Date().toISOString(),
+                },
+                ...prev,
+              ]);
+              notify(`${foundUser.userId} balance updated by ${amt} BP`, "ok");
+            };
 
             return (
               <div className="space-y-5">
@@ -2856,13 +2899,16 @@ return (
                   <div>
                     <h1 className="text-lg font-bold text-white select-none">Admin Control Center</h1>
                     <p className="text-xs text-slate-400 select-none">
-                      Root: bharatpipsofficial@gmail.com / BP001 • Players: {allUsers.length} • Pending KYC: {pendingKycUsers.length}
+                      Root: bharatpipsofficial@gmail.com / BP001 • Pending KYC: {pendingKycUsers.length} • Coupons: {adminCoupons.length}
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => {
-                      const rows = ["id,action,target,reason,at", ...auditLogs.map((a) => `${a.id},"${a.action}","${a.target}","${a.reason}",${a.at}`)];
+                      const rows = [
+                        "id,action,target,reason,at",
+                        ...auditLogs.map((a) => `${a.id},"${a.action}","${a.target}","${a.reason}",${a.at}`),
+                      ];
                       const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8;" });
                       const url = URL.createObjectURL(blob);
                       const link = document.createElement("a");
@@ -2878,50 +2924,70 @@ return (
                 </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  {/* Search-Only Player Lookup + Profile + Real Cash In/Out */}
                   <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4 space-y-3">
-                    <h2 className="text-sm font-semibold text-amber-400">Player Lookup, Profile, Cash In/Out & Moderation</h2>
+                    <h2 className="text-sm font-semibold text-amber-400">Direct Player Lookup & Balance Control</h2>
                     <input
                       value={adminSearch}
                       onChange={(e) => setAdminSearch(e.target.value)}
-                      placeholder="Search user ID (BP001, BP002), nickname, email, or KYC status"
+                      placeholder="User ID (e.g. BP002) ya Email daalo — sirf wahi dikhega"
                       className="w-full px-3 py-2.5 rounded-lg text-xs"
                     />
 
-                    <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
-                      {allUsers.slice(0, 12).map((u) => (
-                        <button
-                          key={u.userId}
-                          type="button"
-                          onClick={() => setAdminSearch(u.userId)}
-                          className={`px-2.5 py-1 rounded-md text-[11px] font-mono border ${
-                            targetUser?.userId === u.userId
-                              ? "bg-emerald-500/20 border-emerald-500/50 text-emerald-300"
-                              : "bg-[#171e2e] border-[#242d40] text-slate-300 hover:border-slate-500"
-                          }`}
-                        >
-                          {u.userId} • {u.nickname || "Player"}
-                        </button>
-                      ))}
-                    </div>
-
-                    {targetUser && (
+                    {!q ? (
+                      <div className="rounded-lg bg-[#0d1118] border border-dashed border-[#242d40] p-4 text-xs text-slate-400">
+                        Kisi user ki ID ya email type karo — profile, KYC aur Cash In/Out yahin khulega.
+                      </div>
+                    ) : !foundUser ? (
+                      <div className="rounded-lg bg-rose-500/10 border border-rose-500/30 p-3 text-xs text-rose-300">
+                        "{adminSearch}" ke liye koi player nahi mila.
+                      </div>
+                    ) : (
                       <div className="rounded-lg bg-[#0d1118] border border-[#242d40] p-3 space-y-2 text-xs">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center justify-between gap-2">
                           <div>
-                            <span className="font-mono text-emerald-400 font-semibold">{targetUser.userId}</span>
-                            <span className="text-white font-semibold ml-2">{targetUser.nickname || "Unnamed"}</span>
+                            <span className="font-mono text-emerald-400 font-semibold">{foundUser.userId}</span>
+                            <span className="text-white font-semibold ml-2">{foundUser.nickname || "Unnamed"}</span>
                           </div>
                           <span className="px-2 py-0.5 rounded bg-[#171e2e] border border-[#242d40] text-[11px] font-mono text-amber-300">
-                            {targetUser.status || "Normal"}
+                            {(foundUser as any).accountStatus || "Normal" || "Normal"}
                           </span>
                         </div>
-                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px] text-slate-300">
-                          <div>Email: <span className="text-white font-mono">{targetUser.email || "—"}</span></div>
-                          <div>BP Balance: <span className="text-emerald-400 font-mono">{Number(targetUser.bpBalance ?? 0).toLocaleString("en-IN")}</span></div>
-                          <div>KYC: <span className="text-sky-300 font-mono">{targetUser.kyc?.status || "Unverified"}</span></div>
-                          <div>Style: <span className="text-white">{targetUser.tradingStyle || "—"}</span></div>
-                          <div>Role: <span className="text-white font-mono">{targetUser.role || "User"}</span></div>
-                          <div>Matches: <span className="text-white font-mono">{matchingUsers.length}</span></div>
+                        <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-300">
+                          <div>Email: <span className="text-white font-mono">{(foundUser as any).kyc?.email || "" || "—"}</span></div>
+                          <div>BP Balance: <span className="text-emerald-400 font-mono font-semibold">{Number(foundUser.bpBalance ?? 0).toLocaleString("en-IN")}</span></div>
+                          <div>KYC: <span className="text-sky-300 font-mono">{foundUser.kyc?.status || "Unverified"}</span></div>
+                          <div>Style: <span className="text-white">{foundUser.tradingStyle || "—"}</span></div>
+                        </div>
+                        <div className="flex gap-2 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              adminSetKycStatus(foundUser.userId, "Verified");
+                              setAuditLogs((prev) => [
+                                { id: `AUD-${Date.now()}`, action: "KYC_VERIFIED", target: foundUser.userId, reason: "Approved via lookup", at: new Date().toISOString() },
+                                ...prev,
+                              ]);
+                              notify(`${foundUser.userId} KYC Verified`, "ok");
+                            }}
+                            className="px-2.5 py-1 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[11px]"
+                          >
+                            Approve KYC
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              adminSetKycStatus(foundUser.userId, "Needs Fix");
+                              setAuditLogs((prev) => [
+                                { id: `AUD-${Date.now()}`, action: "KYC_NEEDS_FIX", target: foundUser.userId, reason: "Rejected via lookup", at: new Date().toISOString() },
+                                ...prev,
+                              ]);
+                              notify(`${foundUser.userId} KYC Needs Fix`, "ok");
+                            }}
+                            className="px-2.5 py-1 rounded bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[11px]"
+                          >
+                            Reject KYC
+                          </button>
                         </div>
                       </div>
                     )}
@@ -2936,24 +3002,16 @@ return (
                       <input
                         value={adjustBpReason}
                         onChange={(e) => setAdjustBpReason(e.target.value)}
-                        placeholder="Reason (logged in audit)"
+                        placeholder="Reason"
                         className="px-3 py-2 rounded-lg text-xs"
                       />
                     </div>
                     <button
                       type="button"
-                      onClick={() => {
-                        const target = (targetUser?.userId || adminSearch || me.userId).trim();
-                        const amt = Number(adjustBpAmount) || 0;
-                        setAuditLogs((prev) => [
-                          { id: `AUD-${Date.now()}`, action: `CASH_${amt >= 0 ? "IN" : "OUT"} (${amt} BP)`, target, reason: adjustBpReason || "Root override", at: new Date().toISOString() },
-                          ...prev,
-                        ]);
-                        notify(`Logged ${amt} BP adjustment for ${target}`, "ok");
-                      }}
+                      onClick={applyCash}
                       className="px-4 py-2 rounded-lg bg-emerald-500 text-slate-950 text-xs font-semibold hover:bg-emerald-400"
                     >
-                      Apply Cash In / Out
+                      Apply Cash In / Out (Instant Sync)
                     </button>
 
                     <div className="pt-2 border-t border-[#242d40] flex flex-wrap gap-2">
@@ -2976,12 +3034,16 @@ return (
                       <button
                         type="button"
                         onClick={() => {
-                          const target = (targetUser?.userId || adminSearch || me.userId).trim();
+                          if (!foundUser) {
+                            notify("Pehle User ID search karo", "err");
+                            return;
+                          }
+                          (foundUser as any).accountStatus || "Normal" = modStatus;
                           setAuditLogs((prev) => [
-                            { id: `AUD-${Date.now()}`, action: `STATUS_${modStatus.toUpperCase()}`, target, reason: modReason || "Root moderation", at: new Date().toISOString() },
+                            { id: `AUD-${Date.now()}`, action: `STATUS_${modStatus.toUpperCase()}`, target: foundUser.userId, reason: modReason || "Root moderation", at: new Date().toISOString() },
                             ...prev,
                           ]);
-                          notify(`${target} set to ${modStatus}`, "ok");
+                          notify(`${foundUser.userId} set to ${modStatus}`, "ok");
                         }}
                         className="px-3.5 py-2 rounded-lg bg-amber-500 text-slate-950 text-xs font-semibold"
                       >
@@ -2990,118 +3052,152 @@ return (
                     </div>
                   </div>
 
-                  <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4 space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <h2 className="text-sm font-semibold text-amber-400">Website Kill-Switch & Freeze Toggles</h2>
+                  {/* Kill-Switch + Coupon Codes */}
+                  <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4 space-y-4">
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <h2 className="text-sm font-semibold text-amber-400">Kill-Switch & Freeze</h2>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = !maintEnabled;
+                            setMaintEnabled(next);
+                            setAuditLogs((prev) => [
+                              { id: `AUD-${Date.now()}`, action: next ? "MAINTENANCE_ON" : "MAINTENANCE_OFF", target: "GLOBAL", reason: maintMsg, at: new Date().toISOString() },
+                              ...prev,
+                            ]);
+                            notify(next ? "Maintenance ON" : "App LIVE", "ok");
+                          }}
+                          className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold ${
+                            maintEnabled ? "bg-rose-500 text-white" : "bg-emerald-500 text-slate-950"
+                          }`}
+                        >
+                          {maintEnabled ? "Maintenance ON" : "App LIVE"}
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-3 gap-2 text-xs">
+                        {[
+                          ["Signups", pauseSignups, () => setPauseSignups((v) => !v)],
+                          ["Topups", pauseTopups, () => setPauseTopups((v) => !v)],
+                          ["Trades", pauseTrades, () => setPauseTrades((v) => !v)],
+                        ].map(([label, active, fn]) => (
+                          <button
+                            key={label as string}
+                            type="button"
+                            onClick={fn as () => void}
+                            className={`py-2 rounded-lg border font-medium ${
+                              active ? "bg-amber-500/20 border-amber-500/50 text-amber-300" : "bg-[#171e2e] border-[#242d40] text-slate-300"
+                            }`}
+                          >
+                            {active ? `${label}: Paused` : `${label}: Active`}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="pt-3 border-t border-[#242d40] space-y-2.5">
+                      <h2 className="text-sm font-semibold text-emerald-400">Coupon Codes</h2>
+                      <div className="grid grid-cols-3 gap-2 text-xs">
+                        <input
+                          value={couponCodeInput}
+                          onChange={(e) => setCouponCodeInput(e.target.value.toUpperCase())}
+                          placeholder="CODE (e.g. VIP1000)"
+                          className="px-2.5 py-2 rounded-lg font-mono"
+                        />
+                        <input
+                          value={couponBpInput}
+                          onChange={(e) => setCouponBpInput(e.target.value)}
+                          placeholder="BP Reward"
+                          className="px-2.5 py-2 rounded-lg font-mono"
+                        />
+                        <input
+                          value={couponUsesInput}
+                          onChange={(e) => setCouponUsesInput(e.target.value)}
+                          placeholder="Max Uses"
+                          className="px-2.5 py-2 rounded-lg font-mono"
+                        />
+                      </div>
                       <button
                         type="button"
                         onClick={() => {
-                          const next = !maintEnabled;
-                          setMaintEnabled(next);
+                          const code = couponCodeInput.trim().toUpperCase();
+                          const bp = Number(couponBpInput) || 0;
+                          const usesLeft = Math.max(1, Number(couponUsesInput) || 1);
+                          if (!code || bp <= 0) {
+                            notify("Valid coupon code aur BP daalo", "err");
+                            return;
+                          }
+                          setAdminCoupons((prev) => [{ code, bp, usesLeft, active: true }, ...prev.filter((c) => c.code !== code)]);
+                          setCouponCodeInput("");
                           setAuditLogs((prev) => [
-                            { id: `AUD-${Date.now()}`, action: next ? "MAINTENANCE_ON" : "MAINTENANCE_OFF", target: "GLOBAL", reason: maintMsg, at: new Date().toISOString() },
+                            { id: `AUD-${Date.now()}`, action: "COUPON_CREATE", target: code, reason: `+${bp} BP (${usesLeft} uses)`, at: new Date().toISOString() },
                             ...prev,
                           ]);
-                          notify(next ? "Maintenance kill-switch ON (Root bypassed)" : "App LIVE for all users", "ok");
+                          notify(`Coupon ${code} created`, "ok");
                         }}
-                        className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold ${
-                          maintEnabled ? "bg-rose-500 text-white" : "bg-emerald-500 text-slate-950"
-                        }`}
+                        className="px-3.5 py-1.5 rounded-lg bg-emerald-500 text-slate-950 text-xs font-semibold"
                       >
-                        {maintEnabled ? "Maintenance ON" : "App LIVE"}
+                        Create Coupon
                       </button>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <input
-                        value={maintTitle}
-                        onChange={(e) => setMaintTitle(e.target.value)}
-                        placeholder="Maintenance headline"
-                        className="px-3 py-2 rounded-lg text-xs"
-                      />
-                      <input
-                        value={maintEta}
-                        onChange={(e) => setMaintEta(e.target.value)}
-                        placeholder="ETA (e.g. 15 mins)"
-                        className="px-3 py-2 rounded-lg text-xs font-mono"
-                      />
-                    </div>
-
-                    <textarea
-                      value={maintMsg}
-                      onChange={(e) => setMaintMsg(e.target.value)}
-                      rows={3}
-                      className="w-full px-3 py-2 rounded-lg text-xs"
-                    />
-
-                    <div className="grid grid-cols-3 gap-2 text-xs">
-                      {[
-                        ["Signups", pauseSignups, () => setPauseSignups((v) => !v)],
-                        ["Topups", pauseTopups, () => setPauseTopups((v) => !v)],
-                        ["Trades", pauseTrades, () => setPauseTrades((v) => !v)],
-                      ].map(([label, active, fn]) => (
-                        <button
-                          key={label as string}
-                          type="button"
-                          onClick={fn as () => void}
-                          className={`py-2 rounded-lg border font-medium ${
-                            active
-                              ? "bg-amber-500/20 border-amber-500/50 text-amber-300"
-                              : "bg-[#171e2e] border-[#242d40] text-slate-300"
-                          }`}
-                        >
-                          {active ? `${label}: Paused` : `${label}: Active`}
-                        </button>
-                      ))}
-                    </div>
-
-                    <div className="pt-3 border-t border-[#242d40] space-y-2">
-                      <h3 className="text-xs font-semibold text-white">KYC Review Queue ({pendingKycUsers.length})</h3>
-                      {pendingKycUsers.length === 0 ? (
-                        <p className="text-[11px] text-slate-400">No pending KYC submissions.</p>
-                      ) : (
-                        <div className="space-y-1.5 max-h-36 overflow-y-auto text-xs">
-                          {pendingKycUsers.map((u) => (
-                            <div key={u.userId} className="flex items-center justify-between gap-2 rounded-lg bg-[#0d1118] border border-[#242d40] px-2.5 py-1.5">
-                              <span className="font-mono text-slate-200 truncate">{u.userId} • {u.kyc?.fullName || u.nickname}</span>
-                              <div className="flex gap-1.5 shrink-0">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    adminSetKycStatus(u.userId, "Verified");
-                                    setAuditLogs((prev) => [
-                                      { id: `AUD-${Date.now()}`, action: "KYC_VERIFIED", target: u.userId, reason: "Approved in Admin", at: new Date().toISOString() },
-                                      ...prev,
-                                    ]);
-                                  }}
-                                  className="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[11px]"
-                                >
-                                  Approve
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    adminSetKycStatus(u.userId, "Rejected");
-                                    setAuditLogs((prev) => [
-                                      { id: `AUD-${Date.now()}`, action: "KYC_REJECTED", target: u.userId, reason: "Rejected in Admin", at: new Date().toISOString() },
-                                      ...prev,
-                                    ]);
-                                  }}
-                                  className="px-2 py-0.5 rounded bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[11px]"
-                                >
-                                  Reject
-                                </button>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      )}
+                      <div className="space-y-1.5 max-h-28 overflow-y-auto text-xs font-mono">
+                        {adminCoupons.map((cp) => (
+                          <div key={cp.code} className="flex items-center justify-between rounded-lg bg-[#0d1118] border border-[#242d40] px-2.5 py-1.5">
+                            <span className="text-emerald-300">{cp.code} • +{cp.bp} BP • {cp.usesLeft} left</span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setAdminCoupons((prev) =>
+                                  prev.map((x) => (x.code === cp.code ? { ...x, active: !x.active } : x))
+                                )
+                              }
+                              className="text-[11px] text-amber-300"
+                            >
+                              {cp.active ? "Active" : "Paused"}
+                            </button>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   </div>
                 </div>
 
-                <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4 space-y-2">
-                  <h2 className="text-sm font-semibold text-white">Competitions Quick Controls</h2>
+                {/* Competitions Builder + Controls */}
+                <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4 space-y-3">
+                  <h2 className="text-sm font-semibold text-white">Competitions Manager</h2>
+                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
+                    <input
+                      value={compTitleInput}
+                      onChange={(e) => setCompTitleInput(e.target.value)}
+                      placeholder="New Competition Title"
+                      className="sm:col-span-2 px-3 py-2 rounded-lg"
+                    />
+                    <input
+                      value={compEntryInput}
+                      onChange={(e) => setCompEntryInput(e.target.value)}
+                      placeholder="Entry BP"
+                      className="px-3 py-2 rounded-lg font-mono"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const title = compTitleInput.trim();
+                        if (!title) {
+                          notify("Competition title daalo", "err");
+                          return;
+                        }
+                        
+                        setCompTitleInput("");
+                        setAuditLogs((prev) => [
+                          { id: `AUD-${Date.now()}`, action: "COMP_CREATE", target: title, reason: `Entry ${compEntryInput} BP`, at: new Date().toISOString() },
+                          ...prev,
+                        ]);
+                        notify(`Competition "${title}" logged`, "ok");
+                      }}
+                      className="px-3 py-2 rounded-lg bg-amber-500 text-slate-950 font-semibold"
+                    >
+                      + Add Competition
+                    </button>
+                  </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
                     {(state.competitions || []).slice(0, 6).map((c) => (
                       <div key={c.id} className="rounded-lg bg-[#0d1118] border border-[#242d40] p-3 flex items-center justify-between gap-2">
@@ -3117,7 +3213,7 @@ return (
                               onClick={() => {
                                 transitionCompetitionStatus(c.id, st);
                                 setAuditLogs((prev) => [
-                                  { id: `AUD-${Date.now()}`, action: `COMP_${st.toUpperCase()}`, target: c.id, reason: "Admin quick control", at: new Date().toISOString() },
+                                  { id: `AUD-${Date.now()}`, action: `COMP_${st.toUpperCase()}`, target: c.id, reason: "Admin status toggle", at: new Date().toISOString() },
                                   ...prev,
                                 ]);
                               }}
@@ -3136,6 +3232,49 @@ return (
                   </div>
                 </div>
 
+                {/* KYC Queue */}
+                {pendingKycUsers.length > 0 && (
+                  <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4 space-y-2">
+                    <h2 className="text-sm font-semibold text-sky-300">Pending KYC Approvals ({pendingKycUsers.length})</h2>
+                    <div className="space-y-1.5 text-xs">
+                      {pendingKycUsers.map((u) => (
+                        <div key={u.userId} className="flex items-center justify-between gap-2 rounded-lg bg-[#0d1118] border border-[#242d40] px-3 py-2">
+                          <span className="font-mono text-slate-200">{u.userId} • {u.kyc?.fullName || u.nickname}</span>
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                adminSetKycStatus(u.userId, "Verified");
+                                setAuditLogs((prev) => [
+                                  { id: `AUD-${Date.now()}`, action: "KYC_VERIFIED", target: u.userId, reason: "Approved in queue", at: new Date().toISOString() },
+                                  ...prev,
+                                ]);
+                              }}
+                              className="px-2.5 py-1 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[11px]"
+                            >
+                              Approve
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                adminSetKycStatus(u.userId, "Needs Fix");
+                                setAuditLogs((prev) => [
+                                  { id: `AUD-${Date.now()}`, action: "KYC_NEEDS_FIX", target: u.userId, reason: "Rejected in queue", at: new Date().toISOString() },
+                                  ...prev,
+                                ]);
+                              }}
+                              className="px-2.5 py-1 rounded bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[11px]"
+                            >
+                              Reject
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Audit Log */}
                 <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4 space-y-2">
                   <h2 className="text-sm font-semibold text-white">Recent Admin Audit Log</h2>
                   {auditLogs.length === 0 ? (
