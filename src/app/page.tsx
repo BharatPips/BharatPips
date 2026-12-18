@@ -1276,50 +1276,7 @@ return (
                         );
                       })}
                     </div>
-<div className="mt-3 rounded-xl bg-[#111622] border border-[#242d40] p-3.5 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-white">Bio</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setProfileBioDraft(String((currentUser as any)?.bio || ""));
-                        setEditingProfileBio((v) => !v);
-                      }}
-                      className="text-[11px] font-mono text-sky-400 hover:underline"
-                    >
-                      {editingProfileBio ? "Cancel" : "Edit Bio"}
-                    </button>
-                  </div>
-                  {!editingProfileBio ? (
-                    <p className="text-xs text-slate-200 whitespace-pre-line break-words leading-relaxed">
-                      {(currentUser as any)?.bio ? String((currentUser as any).bio) : "Add a short bio (up to 300 letters)..."}
-                    </p>
-                  ) : (
-                    <div className="space-y-2">
-                      <textarea
-                        rows={3}
-                        maxLength={300}
-                        value={profileBioDraft}
-                        onChange={(e) => setProfileBioDraft(e.target.value.slice(0, 300))}
-                        placeholder="Apni pasand ka bio likho (max 300 letters)..."
-                        className="w-full px-3 py-2 rounded-lg text-xs"
-                      />
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-mono text-slate-400">{profileBioDraft.length}/300</span>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            const ok = await persistProfileBio(String((currentUser as any)?.userId || ""), profileBioDraft);
-                            if (ok) setEditingProfileBio(false);
-                          }}
-                          className="px-3.5 py-1.5 rounded-lg bg-emerald-500 text-slate-950 text-xs font-semibold hover:bg-emerald-400"
-                        >
-                          Save Bio
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
+
                   )}
                 </div>
 
