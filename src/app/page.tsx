@@ -3075,36 +3075,86 @@ return (
                     const targetU: any = (state.users as any)?.[inspectedUserId] || matchedUser;
                     if (!targetU) return null;
                     const kycObj: any = targetU.kyc || {};
-                    const extraEntries = Object.entries(kycObj).filter(
-                      ([k, v]) => v !== null && v !== undefined && v !== "" && typeof v !== "object"
-                    );
+
+                    const flattenObj = (obj: any, prefix = ""): Array<[string, string]> => {
+                      if (!obj || typeof obj !== "object") return [];
+                      const out: Array<[string, string]> = [];
+                      for (const [k, v] of Object.entries(obj)) {
+                        if (v === null || v === undefined || v === "") continue;
+                        const keyPath = prefix ? `${prefix}.${k}` : k;
+                        if (Array.isArray(v)) {
+                          out.push([keyPath, v.map((x) => (typeof x === "object" ? JSON.stringify(x) : String(x))).join(", ")]);
+                        } else if (typeof v === "object") {
+                          out.push(...flattenObj(v, keyPath));
+                        } else {
+                          out.push([keyPath, String(v)]);
+                        }
+                      }
+                      return out;
+                    };
+
+                    const flatKyc = flattenObj(kycObj);
+                    const pickField = (keys: string[]) => {
+                      for (const k of keys) {
+                        const hit = flatKyc.find(([fk]) => fk.toLowerCase() === k.toLowerCase() || fk.toLowerCase().endsWith("." + k.toLowerCase()));
+                        if (hit && hit[1]) return hit[1];
+                      }
+                      return "";
+                    };
+
+                    const avatarSrc =
+                      targetU.avatarUrl || targetU.avatar_url || targetU.avatar || targetU.photoUrl || kycObj.avatarUrl || kycObj.photoUrl || "";
+                    const emailVal = kycObj.email || targetU.email || pickField(["email", "mail"]) || "—";
+                    const phoneVal = targetU.phone || kycObj.phone || pickField(["phone", "mobile", "phoneNumber", "mobileNumber"]) || "—";
+                    const aadhaarVal = pickField(["aadhaar", "aadhar", "aadhaarNumber", "aadharNumber", "aadhaar_no", "uidai"]) || "—";
+                    const panVal = pickField(["pan", "panNumber", "pan_no", "panCard"]) || "—";
+
                     const profileExtras = [
+                      ["Email", emailVal],
+                      ["Phone", phoneVal],
                       ["Bio", targetU.bio],
                       ["Likes", targetU.likesCount ?? targetU.likes],
-                      ["Country", targetU.country],
-                      ["Phone", targetU.phone || kycObj.phone],
+                      ["Country", targetU.country || pickField(["country"])],
                       ["Joined", targetU.createdAt || targetU.created_at],
                       ["Last Active", targetU.lastActiveAt || targetU.last_active_at || targetU.updatedAt],
                     ].filter(([, v]) => v !== undefined && v !== null && String(v).trim() !== "");
+
+                    const initials = String(targetU.nickname || targetU.userId || "BP")
+                      .trim()
+                      .slice(0, 2)
+                      .toUpperCase();
 
                     return (
                       <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
                         <div className="w-full max-w-2xl rounded-2xl bg-[#111622] border border-[#242d40] p-5 space-y-4 max-h-[85vh] overflow-y-auto">
                           <div className="flex items-start justify-between gap-3 border-b border-[#242d40] pb-3">
-                            <div>
-                              <div className="flex items-center gap-2">
-                                <span className="font-mono text-sm font-bold text-emerald-400">{targetU.userId}</span>
-                                <span className="text-base font-semibold text-white">{targetU.nickname || "—"}</span>
-                                <span className="px-2 py-0.5 rounded text-[11px] font-mono bg-[#171e2e] border border-[#242d40] text-amber-300">
-                                  {targetU.accountStatus || "ACTIVE"}
-                                </span>
+                            <div className="flex items-center gap-3 min-w-0">
+                              {avatarSrc && (String(avatarSrc).startsWith("http") || String(avatarSrc).startsWith("data:image")) ? (
+                                <img
+                                  src={String(avatarSrc)}
+                                  alt={targetU.nickname || targetU.userId}
+                                  className="w-12 h-12 rounded-xl object-cover border border-[#242d40] shrink-0"
+                                />
+                              ) : (
+                                <div className="w-12 h-12 rounded-xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center font-mono text-sm font-bold text-emerald-300 shrink-0">
+                                  {initials}
+                                </div>
+                              )}
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="font-mono text-sm font-bold text-emerald-400">{targetU.userId}</span>
+                                  <span className="text-base font-semibold text-white truncate">{targetU.nickname || "—"}</span>
+                                  <span className="px-2 py-0.5 rounded text-[11px] font-mono bg-[#171e2e] border border-[#242d40] text-amber-300">
+                                    {targetU.accountStatus || "ACTIVE"}
+                                  </span>
+                                </div>
+                                <p className="text-xs text-slate-400 truncate mt-0.5">{emailVal}</p>
                               </div>
-                              <p className="text-xs text-slate-400 mt-0.5">{kycObj.email || targetU.email || "No email on profile"}</p>
                             </div>
                             <button
                               type="button"
                               onClick={() => setInspectedUserId(null)}
-                              className="px-3 py-1 rounded-lg bg-[#171e2e] border border-[#242d40] text-xs text-slate-200 hover:bg-[#1f283d]"
+                              className="px-3 py-1 rounded-lg bg-[#171e2e] border border-[#242d40] text-xs text-slate-200 hover:bg-[#1f283d] shrink-0"
                             >
                               Close
                             </button>
@@ -3125,30 +3175,39 @@ return (
                             </div>
                           </div>
 
-                          {profileExtras.length > 0 && (
-                            <div className="rounded-xl bg-[#0d1118] border border-[#242d40] p-3 space-y-2">
-                              <div className="text-xs font-semibold text-white">Profile Details</div>
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                                {profileExtras.map(([label, val]) => (
-                                  <div key={String(label)} className="flex items-center justify-between gap-2 border-b border-[#242d40]/50 pb-1">
-                                    <span className="text-slate-400">{label}</span>
-                                    <span className="font-mono text-slate-100 text-right break-all">{String(val)}</span>
-                                  </div>
-                                ))}
-                              </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                            <div className="rounded-xl bg-[#0d1118] border border-[#242d40] p-3">
+                              <div className="text-slate-400">Aadhaar Number</div>
+                              <div className="text-sm font-mono text-white mt-0.5 break-all">{aadhaarVal}</div>
                             </div>
-                          )}
+                            <div className="rounded-xl bg-[#0d1118] border border-[#242d40] p-3">
+                              <div className="text-slate-400">PAN Number</div>
+                              <div className="text-sm font-mono text-white mt-0.5 break-all">{panVal}</div>
+                            </div>
+                          </div>
 
                           <div className="rounded-xl bg-[#0d1118] border border-[#242d40] p-3 space-y-2">
-                            <div className="text-xs font-semibold text-white">KYC Details</div>
-                            {extraEntries.length === 0 ? (
-                              <p className="text-xs text-slate-400">No extra KYC fields submitted.</p>
+                            <div className="text-xs font-semibold text-white">Profile Details</div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                              {profileExtras.map(([label, val]) => (
+                                <div key={String(label)} className="flex items-center justify-between gap-2 border-b border-[#242d40]/50 pb-1">
+                                  <span className="text-slate-400">{label}</span>
+                                  <span className="font-mono text-slate-100 text-right break-all">{String(val)}</span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+
+                          <div className="rounded-xl bg-[#0d1118] border border-[#242d40] p-3 space-y-2">
+                            <div className="text-xs font-semibold text-white">All KYC Fields</div>
+                            {flatKyc.length === 0 ? (
+                              <p className="text-xs text-slate-400">No KYC fields submitted.</p>
                             ) : (
                               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                                {extraEntries.map(([k, v]) => (
+                                {flatKyc.map(([k, v]) => (
                                   <div key={k} className="flex items-center justify-between gap-2 border-b border-[#242d40]/50 pb-1">
                                     <span className="text-slate-400 font-mono">{k}</span>
-                                    <span className="font-mono text-slate-100 text-right break-all">{String(v)}</span>
+                                    <span className="font-mono text-slate-100 text-right break-all">{v}</span>
                                   </div>
                                 ))}
                               </div>
