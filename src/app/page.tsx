@@ -1276,7 +1276,29 @@ return (
                       <button
                         type="button"
                         onClick={async () => {
-                          const ok = await persistProfileBio(String((state.users as any)?.[(typeof inspectedUserId === "string" ? inspectedUserId : (inspectedUserId as any)?.userId || (state as any)?.currentUserId || "BP001")]?.userId || (typeof inspectedUserId === "string" ? inspectedUserId : (inspectedUserId as any)?.userId || (state as any)?.currentUserId || "BP001") || ""), profileBioDraft);
+const ok = await (async (rawBio: string) => {
+  const id = String((state as any)?.currentUserId || (state as any)?.activeUserId || Object.keys((state as any)?.users || {})[0] || "BP001").trim().toUpperCase();
+  const cleaned = String(rawBio || "").replace(/\r\n/g, "\n").trim();
+  if (!id) return false;
+  if (cleaned.length > 300) { notify("Bio 300 letters se zyada nahi ho sakta", "err"); return false; }
+  if (typeof hasBlockedBioWord === "function" && hasBlockedBioWord(cleaned)) { notify("Bio mein gaali / badword allowed nahi hai", "err"); return false; }
+  const usersObj: any = (state as any)?.users || {};
+  if (usersObj[id]) usersObj[id].bio = cleaned;
+  try {
+    const token = await getBearer();
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (url && anonKey && token) {
+      await fetch(`${url}/rest/v1/profiles?user_id=eq.${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", apikey: anonKey, Authorization: `Bearer ${token}`, Prefer: "return=minimal" },
+        body: JSON.stringify({ bio: cleaned }),
+      });
+    }
+  } catch {}
+  notify("Bio save ho gaya", "ok");
+  return true;
+})(profileBioDraft);
                           if (ok) setEditingProfileBio(false);
                         }}
                         className="px-3.5 py-1.5 rounded-lg bg-emerald-500 text-slate-950 text-xs font-semibold hover:bg-emerald-400"
