@@ -207,6 +207,8 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
 
   const [playerSearchQuery, setPlayerSearchQuery] = useState("");
   const [inspectedUserId, setInspectedUserId] = useState<string | null>(null);
+  const [likesDeltaInput, setLikesDeltaInput] = useState("10");
+  const [bioDraft, setBioDraft] = useState("");
 
   const [chartArenaType, setChartArenaType] = useState<"competition" | "battle">("competition");
   const [selectedSymbol, setSelectedSymbol] = useState<string>("BTCUSDT");
@@ -2917,6 +2919,67 @@ return (
                 ) || null
               : null;
 
+            const BIO_BLOCKED_TERMS = [
+              "fuck", "shit", "bitch", "asshole", "bastard", "dick", "slut", "whore",
+              "madarchod", "bhenchod", "bhosdike", "chutiya", "gaandu", "gandu", "randi",
+              "laude", "lund", "mc", "bc", "kutta", "kutiya", "harami"
+            ];
+            const hasBlockedBioWord = (txt: string) => {
+              const norm = String(txt || "")
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, " ");
+              const tokens = norm.split(/\s+/).filter(Boolean);
+              return BIO_BLOCKED_TERMS.some((term) =>
+                tokens.includes(term) || (term.length >= 5 && norm.includes(term))
+              );
+            };
+            const applyLikesDelta = (targetId: string, delta: number) => {
+              const id = String(targetId || "").trim().toUpperCase();
+              const d = Number(delta) || 0;
+              if (!id || !Number.isFinite(d) || d === 0) {
+                notify("Valid likes delta daalo", "err");
+                return;
+              }
+              const u: any = (state.users as any)?.[id];
+              if (!u) {
+                notify(`${id} profile nahi mila`, "err");
+                return;
+              }
+              const cur = Number(u.likesCount ?? u.likes ?? 0) || 0;
+              const next = Math.max(0, cur + d);
+              u.likesCount = next;
+              u.likes = next;
+              setAuditLogs((prev) => [
+                {
+                  id: `AUD-L-${Date.now()}`,
+                  action: d > 0 ? `LIKES_ADD (+${d})` : `LIKES_SUB (${d})`,
+                  target: id,
+                  reason: `Likes ${cur} -> ${next}`,
+                  at: new Date().toISOString(),
+                },
+                ...prev,
+              ]);
+              notify(`${id} likes updated: ${next}`, "ok");
+            };
+            const saveUserBio = (targetId: string, rawBio: string) => {
+              const id = String(targetId || "").trim().toUpperCase();
+              const cleaned = String(rawBio || "").trim();
+              if (cleaned.length > 300) {
+                notify("Bio 300 letters se zyada nahi ho sakta", "err");
+                return;
+              }
+              if (hasBlockedBioWord(cleaned)) {
+                notify("Bio mein gaali / badword allowed nahi hai", "err");
+                return;
+              }
+              const u: any = (state.users as any)?.[id];
+              if (!u) {
+                notify(`${id} profile nahi mila`, "err");
+                return;
+              }
+              u.bio = cleaned;
+              notify("Bio save ho gaya", "ok");
+            };
             const getBearer = async () => {
               if (typeof window === "undefined") return "";
               const keys = Object.keys(localStorage).filter((k) => k.includes("auth-token"));
@@ -3039,6 +3102,32 @@ return (
                     <button type="button" onClick={() => runCash("IN")} className="px-4 py-2 rounded-lg bg-emerald-500 text-slate-950 text-xs font-semibold hover:bg-emerald-400">Cash In BP</button>
                     <button type="button" onClick={() => runCash("OUT")} className="px-4 py-2 rounded-lg bg-rose-500 text-white text-xs font-semibold hover:bg-rose-400">Cash Out BP</button>
                   </div>
+                  <div className="rounded-lg bg-[#0d1118] border border-[#242d40] p-3 space-y-2">
+                    <div className="text-xs font-semibold text-white">Adjust User Likes (Any Amount)</div>
+                    <div className="flex flex-wrap gap-2 text-xs">
+                      <input
+                        type="number"
+                        value={likesDeltaInput}
+                        onChange={(e) => setLikesDeltaInput(e.target.value)}
+                        placeholder="Likes delta (e.g. 50 or -10)"
+                        className="w-48 px-3 py-1.5 rounded-lg font-mono"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => applyLikesDelta(cashTargetId || (matchedUser && matchedUser.userId) || "", Math.abs(Number(likesDeltaInput) || 0))}
+                        className="px-3.5 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-semibold hover:bg-emerald-400"
+                      >
+                        Add Likes
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => applyLikesDelta(cashTargetId || (matchedUser && matchedUser.userId) || "", -Math.abs(Number(likesDeltaInput) || 0))}
+                        className="px-3.5 py-1.5 rounded-lg bg-rose-500 text-white font-semibold hover:bg-rose-400"
+                      >
+                        Remove Likes
+                      </button>
+                    </div>
+                  </div>
                   {matchedUser && (
                     <div className="overflow-x-auto pt-2 space-y-2">
                       <table className="w-full text-left text-xs border-collapse">
@@ -3062,7 +3151,7 @@ return (
                             <td className="py-2.5 pr-3 font-mono text-sky-300">{(matchedUser.kyc && matchedUser.kyc.status) || "Unverified"}</td>
                             <td className="py-2.5 pr-3 font-mono text-amber-300">{((matchedUser as any).accountStatus || "ACTIVE")}</td>
                             <td className="py-2.5 flex flex-wrap gap-1.5">
-                              <button type="button" onClick={() => { setCashTargetId(matchedUser.userId); setInspectedUserId(matchedUser.userId); setKycAdminNote((matchedUser as any)?.kyc?.adminNote || (matchedUser as any)?.kyc?.note || ""); }} className="px-2.5 py-1 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[11px]">Inspect</button>
+                              <button type="button" onClick={() => { setCashTargetId(matchedUser.userId); setInspectedUserId(matchedUser.userId); setKycAdminNote((matchedUser as any)?.kyc?.adminNote || (matchedUser as any)?.kyc?.note || ""); setBioDraft(String((matchedUser as any)?.bio || "")); }} className="px-2.5 py-1 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[11px]">Inspect</button>
                               <button type="button" onClick={async () => { await adminSetKycStatus(matchedUser.userId, "Verified", kycAdminNote || "Approved by admin"); const token = await getBearer(); if (token) await fetch("/api/admin/kyc", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ targetUserId: matchedUser.userId, status: "Verified", adminNote: kycAdminNote || "Approved by admin" }) }); notify(`${matchedUser.userId} KYC Verified`, "ok"); }} className="px-2.5 py-1 rounded bg-sky-500/20 border border-sky-500/40 text-sky-300 text-[11px]">Verify KYC</button>
                             </td>
                           </tr>
@@ -3214,7 +3303,29 @@ return (
                             )}
                           </div>
 
-                          <div className="space-y-2">
+                          
+                          <div className="rounded-xl bg-[#0d1118] border border-[#242d40] p-3 space-y-2">
+                            <div className="flex items-center justify-between text-xs">
+                              <span className="font-semibold text-white">User Bio (Max 300 chars, no gaali)</span>
+                              <span className="font-mono text-slate-400">{(bioDraft || targetU.bio || "").length}/300</span>
+                            </div>
+                            <textarea
+                              rows={3}
+                              maxLength={300}
+                              value={bioDraft !== "" ? bioDraft : String(targetU.bio || "")}
+                              onChange={(e) => setBioDraft(e.target.value.slice(0, 300))}
+                              placeholder="Apni pasand ka bio likho (max 300 letters)..."
+                              className="w-full px-3 py-2 rounded-lg text-xs"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => saveUserBio(targetU.userId, bioDraft !== "" ? bioDraft : String(targetU.bio || ""))}
+                              className="px-3.5 py-1.5 rounded-lg bg-sky-500 text-slate-950 text-xs font-semibold hover:bg-sky-400"
+                            >
+                              Save Bio
+                            </button>
+                          </div>
+<div className="space-y-2">
                             <input
                               value={kycAdminNote}
                               onChange={(e) => setKycAdminNote(e.target.value)}
