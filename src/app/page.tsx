@@ -115,7 +115,7 @@ export default function BharatPipsApp() {
   const [authError, setAuthError] = useState<string | null>(null);
   const [submittingAuth, setSubmittingAuth] = useState(false);
 
-  const [tab, setTab] = useState<NavTab>("competitions");
+  const [tab, setTab] = useState<NavTab>("trade");
   const [adjustBpAmount, setAdjustBpAmount] = useState("500");
   const [adjustBpReason, setAdjustBpReason] = useState("Admin adjustment");
   const [modStatus, setModStatus] = useState<"Normal" | "Under Review" | "Suspended" | "Blocked">("Normal");
