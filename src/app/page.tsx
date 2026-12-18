@@ -844,7 +844,7 @@ return (
 
   const liveFloatingPnl = runningPositions.reduce((sum, p) => {
     const spec = MARKET_SYMBOLS.find((m) => m.symbol === p.symbol) || MARKET_SYMBOLS[0];
-    const px = p.symbol === selectedSymbol ? liveMarketPrice : p.entryPrice;
+    const px = p.symbol === selectedSymbol ? liveMarketPrice : Number((state as unknown as { prices?: Record<string, number> }).prices?.[p.symbol] ?? p.entryPrice);
     return sum + calcPositionPnl(p.side, p.lots, p.entryPrice, px, spec.contractSize, p.swapCost);
   }, 0);
 
