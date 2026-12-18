@@ -2990,6 +2990,21 @@ return (
                     className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 disabled:opacity-60"
                   />
                 </div>
+                    <div>
+                      <label className="text-[11px] text-slate-400 block mb-1">Phone Number</label>
+                      <input
+                        type="tel"
+                        inputMode="numeric"
+                        maxLength={10}
+                        value={String((kycForm as any)?.phoneNumber || (kycForm as any)?.mobile || "")}
+                        onChange={(e) => {
+                          const val = e.target.value.replace(/\D/g, "").slice(0, 10);
+                          setKycForm((prev: any) => ({ ...prev, phoneNumber: val, mobile: val }));
+                        }}
+                        placeholder="10-digit Phone Number"
+                        className="w-full px-3 py-2 rounded-lg text-xs"
+                      />
+                    </div>
               </div>
 
               {!me?.kyc?.locked && (
