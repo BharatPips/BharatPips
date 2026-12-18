@@ -3365,7 +3365,7 @@ return (
                                 <div className="w-12 h-12 rounded-xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center font-mono text-sm font-bold text-emerald-300 shrink-0">
                                   {initials}
                                 
-        <div data-bp-inspect-bio className="mt-3 rounded-lg bg-[#0d1118] border border-[#242d40] px-3.5 py-2.5 text-xs text-slate-200 whitespace-pre-line break-words"><span className="font-mono text-[10px] uppercase tracking-wider text-slate-400 block mb-1">User Bio</span>{String((targetU as any)?.bio || "").trim() || "No bio set"}</div></div>
+        </div>
                               )}
                               <div className="min-w-0">
                                 <div className="flex flex-wrap items-center gap-2">
