@@ -2346,28 +2346,22 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
 
           {tab === "rules" && (
             <div className="max-w-4xl space-y-5">
-              <div className="rounded-xl bg-[#111622] border border-[#242d40] overflow-hidden">
-                <div className="px-6 py-5 border-b border-[#242d40] bg-[#0e131d] flex flex-wrap items-start justify-between gap-4">
+              <div className="rounded-2xl bg-[#0e131d] border border-[#242d40] border-l-4 border-l-amber-400 overflow-hidden">
+                <div className="px-6 py-5 border-b border-[#242d40] flex flex-wrap items-start justify-between gap-4">
                   <div className="space-y-1">
-                    <div className="flex items-center gap-2 text-[11px] font-mono uppercase tracking-wider text-emerald-400 select-none">
-                      <span>Rulebook & Compliance</span>
-                      <span className="text-slate-600">/</span>
-                      <span className="text-slate-400">Effective v1.0</span>
-                    </div>
                     <h1 className="text-xl font-bold text-white tracking-tight select-none">
-                      BharatPips Official Rules & Terms
+                      Trading & Account Rules
                     </h1>
-                    <p className="text-xs text-slate-400 max-w-2xl select-none">
-                      Standard operating rules governing accounts, KYC, BP wallet transactions, competitions, private battles, trade execution, and disputes.
+                    <p className="text-xs text-slate-400 select-none">
+                      Official rules, KYC, BP wallet, competitions, battles, execution & disputes
                     </p>
                   </div>
-                  <div className="text-right font-mono text-[11px] text-slate-400 border border-[#242d40] bg-[#111622] px-3 py-2 rounded-lg select-none">
-                    <div>DOC-ID: BP-RULES-01</div>
-                    <div className="text-amber-400 mt-0.5">8 SECTIONS</div>
-                  </div>
+                  <span className="text-[11px] font-mono uppercase tracking-wider text-slate-300 bg-[#151c2b] border border-[#2b364d] px-3 py-1.5 rounded-full select-none">
+                    RULES
+                  </span>
                 </div>
 
-                <div className="px-6 py-3 border-b border-[#242d40] bg-[#111622] flex items-center gap-1.5 overflow-x-auto">
+                <div className="px-6 py-3 border-b border-[#242d40] bg-[#111724] flex items-center gap-1.5 overflow-x-auto">
                   {[
                     ["01", "Risk"],
                     ["02", "KYC"],
@@ -2380,226 +2374,190 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
                   ].map(([num, label]) => (
                     <a
                       key={num}
-                      href={`#rule-sec-${num}`}
-                      className="shrink-0 px-2.5 py-1.5 rounded-md text-[11px] font-mono text-slate-300 hover:text-white hover:bg-[#171e2e] border border-transparent hover:border-[#242d40] transition-colors"
+                      href={`#bp-rule-${num}`}
+                      className="shrink-0 px-2.5 py-1.5 rounded-md text-[11px] font-mono text-slate-300 hover:text-white hover:bg-[#1a2234] border border-transparent hover:border-[#2b364d]"
                     >
-                      <span className="text-amber-400 mr-1.5">{num}</span>
+                      <span className="text-amber-400 mr-1">{num}</span>
                       {label}
                     </a>
                   ))}
                 </div>
 
-                <div className="divide-y divide-[#242d40]">
-                  <section id="rule-sec-01" className="p-6 scroll-mt-20">
-                    <div className="flex items-baseline gap-3 mb-3">
-                      <span className="font-mono text-xs font-semibold text-amber-400">01</span>
-                      <h2 className="text-sm font-semibold uppercase tracking-wide text-white">
-                        Platform Nature & Risk Disclosure
-                      </h2>
+                <div className="p-5 space-y-4">
+                  <section id="bp-rule-01" className="scroll-mt-20 rounded-xl bg-[#111827] border border-[#222c3f] p-4 space-y-3">
+                    <h2 className="text-sm font-bold text-amber-400">
+                      01 • Platform Nature & Risk Disclosure
+                    </h2>
+                    <div className="space-y-2.5 text-xs">
+                      <div className="space-y-1.5">
+                        <p className="text-slate-200 leading-relaxed">
+                          1.1 Skill & Simulation Platform: BharatPips is a skill-based trading competition and private battle platform using virtual trading accounts and BP.
+                        </p>
+                        <div className="rounded-lg bg-[#0d2424] border border-emerald-900/60 px-3.5 py-2.5 text-emerald-100/90 leading-relaxed">
+                          BharatPips ek skill-based competition aur battle platform hai jisme virtual accounts aur BP use hote hain.
+                        </div>
+                      </div>
+                      <div className="space-y-1.5">
+                        <p className="text-slate-200 leading-relaxed">
+                          1.2 No Brokerage or Advice: BharatPips is not a broker, exchange, or investment advisor and guarantees no profit.
+                        </p>
+                        <div className="rounded-lg bg-[#0d2424] border border-emerald-900/60 px-3.5 py-2.5 text-emerald-100/90 leading-relaxed">
+                          Yeh koi broker ya advisory service nahi hai aur kisi profit ya return ki guarantee nahi deta.
+                        </div>
+                      </div>
+                      <div className="space-y-1.5">
+                        <p className="text-slate-200 leading-relaxed">
+                          1.3 Market Risk: Virtual trades follow live or simulated prices; participation does not guarantee rewards.
+                        </p>
+                        <div className="rounded-lg bg-[#0d2424] border border-emerald-900/60 px-3.5 py-2.5 text-emerald-100/90 leading-relaxed">
+                          Market price movement ke saath risk rehta hai; join karne se reward pakka nahi hota.
+                        </div>
+                      </div>
                     </div>
-                    <dl className="space-y-2.5 pl-7 border-l border-[#242d40]/90 text-xs leading-relaxed">
-                      <div className="grid grid-cols-[44px_1fr] gap-2">
-                        <dt className="font-mono text-slate-400">1.1</dt>
-                        <dd className="text-slate-300"><strong className="text-white font-medium">Skill & Simulation Platform:</strong> BharatPips is a skill-based trading competition and private battle platform using virtual trading accounts and BharatPips Points (BP).</dd>
-                      </div>
-                      <div className="grid grid-cols-[44px_1fr] gap-2">
-                        <dt className="font-mono text-slate-400">1.2</dt>
-                        <dd className="text-slate-300"><strong className="text-white font-medium">No Brokerage or Advice:</strong> BharatPips does not act as a stockbroker, exchange, or investment advisor. Nothing on the app is financial advice or a guarantee of profit.</dd>
-                      </div>
-                      <div className="grid grid-cols-[44px_1fr] gap-2">
-                        <dt className="font-mono text-slate-400">1.3</dt>
-                        <dd className="text-slate-300"><strong className="text-white font-medium">Market Risk:</strong> Virtual trades follow live or simulated market prices. Participation does not guarantee rewards, prizes, or returns.</dd>
-                      </div>
-                    </dl>
                   </section>
 
-                  <section id="rule-sec-02" className="p-6 scroll-mt-20">
-                    <div className="flex items-baseline gap-3 mb-3">
-                      <span className="font-mono text-xs font-semibold text-amber-400">02</span>
-                      <h2 className="text-sm font-semibold uppercase tracking-wide text-white">
-                        Account, Eligibility & KYC Policy
-                      </h2>
+                  <section id="bp-rule-02" className="scroll-mt-20 rounded-xl bg-[#111827] border border-[#222c3f] p-4 space-y-3">
+                    <h2 className="text-sm font-bold text-amber-400">
+                      02 • Account, Eligibility & KYC Policy
+                    </h2>
+                    <div className="space-y-2.5 text-xs">
+                      <div className="space-y-1.5">
+                        <p className="text-slate-200 leading-relaxed">
+                          2.1 Single Account & KYC Lock: Each user may hold only one account (#BP001); verified Email and KYC details stay locked.
+                        </p>
+                        <div className="rounded-lg bg-[#0d2424] border border-emerald-900/60 px-3.5 py-2.5 text-emerald-100/90 leading-relaxed">
+                          Har user ka sirf ek account hoga; KYC approve hone ke baad Email aur identity details lock rehti hain.
+                        </div>
+                      </div>
+                      <div className="space-y-1.5">
+                        <p className="text-slate-200 leading-relaxed">
+                          2.2 Accurate Details & Security: Aadhaar, PAN, and account security are the user's responsibility; mismatch can block payouts.
+                        </p>
+                        <div className="rounded-lg bg-[#0d2424] border border-emerald-900/60 px-3.5 py-2.5 text-emerald-100/90 leading-relaxed">
+                          Asli Aadhaar, PAN aur account security aapki zimmedari hai; galat details par payout ruk sakta hai.
+                        </div>
+                      </div>
                     </div>
-                    <dl className="space-y-2.5 pl-7 border-l border-[#242d40]/90 text-xs leading-relaxed">
-                      <div className="grid grid-cols-[44px_1fr] gap-2">
-                        <dt className="font-mono text-slate-400">2.1</dt>
-                        <dd className="text-slate-300"><strong className="text-white font-medium">One Account Per Person:</strong> Each user may hold only one BharatPips account (such as #BP001). Duplicate, fake, or shared accounts are strictly prohibited.</dd>
-                      </div>
-                      <div className="grid grid-cols-[44px_1fr] gap-2">
-                        <dt className="font-mono text-slate-400">2.2</dt>
-                        <dd className="text-slate-300"><strong className="text-white font-medium">Mandatory KYC:</strong> Users must complete KYC verification with accurate Aadhaar, PAN, and Email details before accessing top-ups, paid competitions, or prize payouts.</dd>
-                      </div>
-                      <div className="grid grid-cols-[44px_1fr] gap-2">
-                        <dt className="font-mono text-slate-400">2.3</dt>
-                        <dd className="text-slate-300"><strong className="text-white font-medium">Locked Details:</strong> Once verified, Email and KYC identity details remain locked. Mismatched or false information may result in payout rejection or permanent account suspension.</dd>
-                      </div>
-                      <div className="grid grid-cols-[44px_1fr] gap-2">
-                        <dt className="font-mono text-slate-400">2.4</dt>
-                        <dd className="text-slate-300"><strong className="text-white font-medium">Account Security:</strong> Users are responsible for all actions taken from their account.</dd>
-                      </div>
-                    </dl>
                   </section>
 
-                  <section id="rule-sec-03" className="p-6 scroll-mt-20">
-                    <div className="flex items-baseline gap-3 mb-3">
-                      <span className="font-mono text-xs font-semibold text-amber-400">03</span>
-                      <h2 className="text-sm font-semibold uppercase tracking-wide text-white">
-                        BP Coins, Top-Up & Refund Policy
-                      </h2>
+                  <section id="bp-rule-03" className="scroll-mt-20 rounded-xl bg-[#111827] border border-[#222c3f] p-4 space-y-3">
+                    <h2 className="text-sm font-bold text-amber-400">
+                      03 • BP Coins, Top-Up & Refund Policy
+                    </h2>
+                    <div className="space-y-2.5 text-xs">
+                      <div className="space-y-1.5">
+                        <p className="text-slate-200 leading-relaxed">
+                          3.1 Top-Ups & Coupons: BP credits post after verification; coupons follow validity, usage limits, and eligibility.
+                        </p>
+                        <div className="rounded-lg bg-[#0d2424] border border-emerald-900/60 px-3.5 py-2.5 text-emerald-100/90 leading-relaxed">
+                          Payment verify hone ke baad BP milte hain; coupons par expiry aur limit rules lagte hain.
+                        </div>
+                      </div>
+                      <div className="space-y-1.5">
+                        <p className="text-slate-200 leading-relaxed">
+                          3.3 Non-Refundable & 3.4 Auto-Refund: Battle room/slot BP (100 BP) and completed/breached entries are non-refundable; underfilled cancelled competitions auto-refund once.
+                        </p>
+                        <div className="rounded-lg bg-[#0d2424] border border-emerald-900/60 px-3.5 py-2.5 text-emerald-100/90 leading-relaxed">
+                          Battle room/slot BP aur completed/breached entry refund nahi hoti; start se pehle cancel hone par ek baar auto-refund milta hai.
+                        </div>
+                      </div>
                     </div>
-                    <dl className="space-y-2.5 pl-7 border-l border-[#242d40]/90 text-xs leading-relaxed">
-                      <div className="grid grid-cols-[44px_1fr] gap-2">
-                        <dt className="font-mono text-slate-400">3.1</dt>
-                        <dd className="text-slate-300"><strong className="text-white font-medium">BP Usage:</strong> BP coins are used to enter paid competitions, create private battle rooms, or unlock additional battle slots.</dd>
-                      </div>
-                      <div className="grid grid-cols-[44px_1fr] gap-2">
-                        <dt className="font-mono text-slate-400">3.2</dt>
-                        <dd className="text-slate-300"><strong className="text-white font-medium">Top-Ups & Coupons:</strong> BP credits are issued only after successful payment verification. Coupon codes are subject to validity dates, usage limits, and eligibility checks.</dd>
-                      </div>
-                      <div className="grid grid-cols-[44px_1fr] gap-2">
-                        <dt className="font-mono text-amber-400">3.3</dt>
-                        <dd className="text-slate-300"><strong className="text-amber-300 font-medium">Non-Refundable Actions:</strong> BP spent on creating a private battle room (100 BP base) or adding extra player slots (100 BP per +5 slots) is non-refundable once processed. Entry fees for completed or breached competitions are non-refundable.</dd>
-                      </div>
-                      <div className="grid grid-cols-[44px_1fr] gap-2">
-                        <dt className="font-mono text-emerald-400">3.4</dt>
-                        <dd className="text-slate-300"><strong className="text-emerald-300 font-medium">Automatic Refunds:</strong> If a competition is cancelled before start due to insufficient minimum participants, the entry BP will be refunded automatically once (no duplicate refunds).</dd>
-                      </div>
-                    </dl>
                   </section>
 
-                  <section id="rule-sec-04" className="p-6 scroll-mt-20">
-                    <div className="flex items-baseline gap-3 mb-3">
-                      <span className="font-mono text-xs font-semibold text-amber-400">04</span>
-                      <h2 className="text-sm font-semibold uppercase tracking-wide text-white">
-                        Competition Rules
-                      </h2>
+                  <section id="bp-rule-04" className="scroll-mt-20 rounded-xl bg-[#111827] border border-[#222c3f] p-4 space-y-3">
+                    <h2 className="text-sm font-bold text-amber-400">
+                      04 • Competition Rules & Drawdown Breach
+                    </h2>
+                    <div className="space-y-2.5 text-xs">
+                      <div className="space-y-1.5">
+                        <p className="text-slate-200 leading-relaxed">
+                          4.1–4.3 Pre-Join & Seats: Entry/pass, prize pool, rules, and lifecycle (Open, Active, Freeze, Completed/Cancelled) are locked on publish; overflow joins waitlist.
+                        </p>
+                        <div className="rounded-lg bg-[#0d2424] border border-emerald-900/60 px-3.5 py-2.5 text-emerald-100/90 leading-relaxed">
+                          Join se pehle fee/pass, rules aur seats saaf dikhte hain; seats full hone par waitlist lagti hai.
+                        </div>
+                      </div>
+                      <div className="space-y-1.5">
+                        <p className="text-slate-200 leading-relaxed">
+                          4.4–4.5 Breach & Tie-Breaker: Crossing daily or max drawdown breaches the account and closes trades; ranks use % P&L with deterministic tie-breakers.
+                        </p>
+                        <div className="rounded-lg bg-[#0d2424] border border-emerald-900/60 px-3.5 py-2.5 text-emerald-100/90 leading-relaxed">
+                          Daily ya max drawdown cross hone par account breach aur trades close hote hain; rank % P&L aur tie-breaker se banti hai.
+                        </div>
+                      </div>
                     </div>
-                    <dl className="space-y-2.5 pl-7 border-l border-[#242d40]/90 text-xs leading-relaxed">
-                      <div className="grid grid-cols-[44px_1fr] gap-2">
-                        <dt className="font-mono text-slate-400">4.1</dt>
-                        <dd className="text-slate-300"><strong className="text-white font-medium">Pre-Join Visibility:</strong> Entry fee (or Free + Pass requirement), prize pool, seat limit, start/end schedule, and drawdown limits are displayed before joining and locked once published.</dd>
-                      </div>
-                      <div className="grid grid-cols-[44px_1fr] gap-2">
-                        <dt className="font-mono text-slate-400">4.2</dt>
-                        <dd className="text-slate-300"><strong className="text-white font-medium">Competition Lifecycle:</strong> Open / Upcoming (registrations & waitlist), Active / Live (trading & rules active), Freeze Window (pre-settlement lock), and Completed / Cancelled (final ranks, rewards, or refunds).</dd>
-                      </div>
-                      <div className="grid grid-cols-[44px_1fr] gap-2">
-                        <dt className="font-mono text-slate-400">4.3</dt>
-                        <dd className="text-slate-300"><strong className="text-white font-medium">Seats & Waitlist:</strong> When maximum seats are full, new users join the waitlist and are promoted in order if a seat opens.</dd>
-                      </div>
-                      <div className="grid grid-cols-[44px_1fr] gap-2">
-                        <dt className="font-mono text-amber-400">4.4</dt>
-                        <dd className="text-slate-300"><strong className="text-amber-300 font-medium">Trading & Breach Rules:</strong> Daily Drawdown Limit and Max Total Drawdown Limit are enforced automatically. Crossing any risk limit marks the account as Breached, closes open positions, and blocks further trading.</dd>
-                      </div>
-                      <div className="grid grid-cols-[44px_1fr] gap-2">
-                        <dt className="font-mono text-slate-400">4.5</dt>
-                        <dd className="text-slate-300"><strong className="text-white font-medium">Ranking & Tie-Breaker:</strong> Rankings are calculated per competition using % P&L. Ties are resolved by higher consistency, lower max drawdown, or earlier qualification time.</dd>
-                      </div>
-                    </dl>
                   </section>
 
-                  <section id="rule-sec-05" className="p-6 scroll-mt-20">
-                    <div className="flex items-baseline gap-3 mb-3">
-                      <span className="font-mono text-xs font-semibold text-amber-400">05</span>
-                      <h2 className="text-sm font-semibold uppercase tracking-wide text-white">
-                        Private Battle Rules (Friends Room)
-                      </h2>
+                  <section id="bp-rule-05" className="scroll-mt-20 rounded-xl bg-[#111827] border border-[#222c3f] p-4 space-y-3">
+                    <h2 className="text-sm font-bold text-amber-400">
+                      05 • Private Battle Rules (2–10 Players)
+                    </h2>
+                    <div className="space-y-2.5 text-xs">
+                      <div className="space-y-1.5">
+                        <p className="text-slate-200 leading-relaxed">
+                          5.1–5.3 Capacity & Cap: Friends can battle (2–10 players, 1–168h, same capital/rules) with a max limit of 2 active or waiting battles at once.
+                        </p>
+                        <div className="rounded-lg bg-[#0d2424] border border-emerald-900/60 px-3.5 py-2.5 text-emerald-100/90 leading-relaxed">
+                          Doston ke saath same capital aur rules mein battle hoti hai; ek waqt mein max 2 active/waiting battles allowed hain.
+                        </div>
+                      </div>
+                      <div className="space-y-1.5">
+                        <p className="text-slate-200 leading-relaxed">
+                          5.4–5.6 Privacy & Winner: Only % P&L and rank are visible to others; 30-min pre-start host offline can close the room; highest eligible % P&L wins.
+                        </p>
+                        <div className="rounded-lg bg-[#0d2424] border border-emerald-900/60 px-3.5 py-2.5 text-emerald-100/90 leading-relaxed">
+                          Room mein sirf % P&L aur rank dikhti hai; host 30 min offline rahe toh room close ho sakta hai aur top % P&L jeetega.
+                        </div>
+                      </div>
                     </div>
-                    <dl className="space-y-2.5 pl-7 border-l border-[#242d40]/90 text-xs leading-relaxed">
-                      <div className="grid grid-cols-[44px_1fr] gap-2">
-                        <dt className="font-mono text-slate-400">5.1</dt>
-                        <dd className="text-slate-300"><strong className="text-white font-medium">Room Setup & Capacity:</strong> Users can add friends by ID or nickname and create private rooms for 2 to 10 participants (base 5 slots; expandable via BP).</dd>
-                      </div>
-                      <div className="grid grid-cols-[44px_1fr] gap-2">
-                        <dt className="font-mono text-slate-400">5.2</dt>
-                        <dd className="text-slate-300"><strong className="text-white font-medium">Active Battle Limit:</strong> A user may participate in a maximum of 2 active or waiting battles at the same time. To join a third battle, one existing battle must be completed or left.</dd>
-                      </div>
-                      <div className="grid grid-cols-[44px_1fr] gap-2">
-                        <dt className="font-mono text-slate-400">5.3</dt>
-                        <dd className="text-slate-300"><strong className="text-white font-medium">Equal Conditions:</strong> Every participant in a battle receives the exact same starting capital, duration (1 to 168 hours), and trading rules.</dd>
-                      </div>
-                      <div className="grid grid-cols-[44px_1fr] gap-2">
-                        <dt className="font-mono text-emerald-400">5.4</dt>
-                        <dd className="text-slate-300"><strong className="text-emerald-300 font-medium">Privacy Rule:</strong> During a battle, participants can only view each other's % P&L and rank. Exact rupee/BP balances and open trade details stay hidden.</dd>
-                      </div>
-                      <div className="grid grid-cols-[44px_1fr] gap-2">
-                        <dt className="font-mono text-slate-400">5.5</dt>
-                        <dd className="text-slate-300"><strong className="text-white font-medium">Host Inactivity:</strong> If a battle host remains offline for 30 minutes before the battle starts, the room may be closed automatically.</dd>
-                      </div>
-                      <div className="grid grid-cols-[44px_1fr] gap-2">
-                        <dt className="font-mono text-slate-400">5.6</dt>
-                        <dd className="text-slate-300"><strong className="text-white font-medium">Winner Determination:</strong> When the battle timer ends, the eligible participant with the highest % P&L (without breaching rules) wins.</dd>
-                      </div>
-                    </dl>
                   </section>
 
-                  <section id="rule-sec-06" className="p-6 scroll-mt-20">
-                    <div className="flex items-baseline gap-3 mb-3">
-                      <span className="font-mono text-xs font-semibold text-amber-400">06</span>
-                      <h2 className="text-sm font-semibold uppercase tracking-wide text-white">
-                        Trading & Execution Rules
-                      </h2>
+                  <section id="bp-rule-06" className="scroll-mt-20 rounded-xl bg-[#111827] border border-[#222c3f] p-4 space-y-3">
+                    <h2 className="text-sm font-bold text-amber-400">
+                      06 • Trading & Execution Rules
+                    </h2>
+                    <div className="space-y-2.5 text-xs">
+                      <div className="space-y-1.5">
+                        <p className="text-slate-200 leading-relaxed">
+                          6.1–6.4 Account, Balance & Equity: Trades require an active account; Balance updates on close, Equity moves live, and SL/TP/swaps are server-validated.
+                        </p>
+                        <div className="rounded-lg bg-[#0d2424] border border-emerald-900/60 px-3.5 py-2.5 text-emerald-100/90 leading-relaxed">
+                          Trade close hone par Balance aur live trades se Equity badalti hai; SL/TP aur swap server par check hote hain.
+                        </div>
+                      </div>
                     </div>
-                    <dl className="space-y-2.5 pl-7 border-l border-[#242d40]/90 text-xs leading-relaxed">
-                      <div className="grid grid-cols-[44px_1fr] gap-2">
-                        <dt className="font-mono text-slate-400">6.1</dt>
-                        <dd className="text-slate-300"><strong className="text-white font-medium">Account Requirement:</strong> Trades can only be placed using an active Competition or Battle trading account.</dd>
-                      </div>
-                      <div className="grid grid-cols-[44px_1fr] gap-2">
-                        <dt className="font-mono text-slate-400">6.2</dt>
-                        <dd className="text-slate-300"><strong className="text-white font-medium">Balance vs. Equity:</strong> Balance updates only when a trade is closed (realized P&L). Equity fluctuates live with open trades (Equity = Balance + Live Floating P&L).</dd>
-                      </div>
-                      <div className="grid grid-cols-[44px_1fr] gap-2">
-                        <dt className="font-mono text-slate-400">6.3</dt>
-                        <dd className="text-slate-300"><strong className="text-white font-medium">SL / TP & Swaps:</strong> Stop Loss, Take Profit, and daily/overnight swap calculations apply according to the selected instrument's specifications.</dd>
-                      </div>
-                      <div className="grid grid-cols-[44px_1fr] gap-2">
-                        <dt className="font-mono text-slate-400">6.4</dt>
-                        <dd className="text-slate-300"><strong className="text-white font-medium">Server-Side Validation:</strong> All margins, risk limits, SL/TP triggers, and breach checks are validated on the server.</dd>
-                      </div>
-                    </dl>
                   </section>
 
-                  <section id="rule-sec-07" className="p-6 scroll-mt-20">
-                    <div className="flex items-baseline gap-3 mb-3">
-                      <span className="font-mono text-xs font-semibold text-amber-400">07</span>
-                      <h2 className="text-sm font-semibold uppercase tracking-wide text-white">
-                        Fair Play & Anti-Abuse Policy
-                      </h2>
+                  <section id="bp-rule-07" className="scroll-mt-20 rounded-xl bg-[#111827] border border-[#222c3f] p-4 space-y-3">
+                    <h2 className="text-sm font-bold text-amber-400">
+                      07 • Fair Play & Anti-Abuse Policy
+                    </h2>
+                    <div className="space-y-2.5 text-xs">
+                      <div className="space-y-1.5">
+                        <p className="text-slate-200 leading-relaxed">
+                          7.1–7.2 Prohibited Conduct: Exploits, feed abuse, bots, or collusion can trigger trade reversal, disqualification, BP forfeiture, or permanent ban.
+                        </p>
+                        <div className="rounded-lg bg-[#0d2424] border border-emerald-900/60 px-3.5 py-2.5 text-emerald-100/90 leading-relaxed">
+                          Bug exploit, bots ya collusion par trade cancel, disqualification, BP forfeiture ya permanent ban ho sakta hai.
+                        </div>
+                      </div>
                     </div>
-                    <dl className="space-y-2.5 pl-7 border-l border-[#242d40]/90 text-xs leading-relaxed">
-                      <div className="grid grid-cols-[44px_1fr] gap-2">
-                        <dt className="font-mono text-amber-400">7.1</dt>
-                        <dd className="text-slate-300"><strong className="text-amber-300 font-medium">Prohibited Conduct:</strong> Exploiting bugs, price feed errors, API manipulation, wash trading, collusion between accounts, or automated bots is strictly forbidden.</dd>
-                      </div>
-                      <div className="grid grid-cols-[44px_1fr] gap-2">
-                        <dt className="font-mono text-slate-400">7.2</dt>
-                        <dd className="text-slate-300"><strong className="text-white font-medium">Penalties:</strong> Violations may lead to trade cancellation, disqualification from competitions/battles, forfeiture of BP/prizes, or permanent account ban.</dd>
-                      </div>
-                    </dl>
                   </section>
 
-                  <section id="rule-sec-08" className="p-6 scroll-mt-20">
-                    <div className="flex items-baseline gap-3 mb-3">
-                      <span className="font-mono text-xs font-semibold text-amber-400">08</span>
-                      <h2 className="text-sm font-semibold uppercase tracking-wide text-white">
-                        Support & Dispute Policy
-                      </h2>
+                  <section id="bp-rule-08" className="scroll-mt-20 rounded-xl bg-[#111827] border border-[#222c3f] p-4 space-y-3">
+                    <h2 className="text-sm font-bold text-amber-400">
+                      08 • Support & Dispute Policy
+                    </h2>
+                    <div className="space-y-2.5 text-xs">
+                      <div className="space-y-1.5">
+                        <p className="text-slate-200 leading-relaxed">
+                          8.1–8.3 Support Limit & Records: In-app chat is capped at 10 messages per 4 hours; server logs and rule snapshots are final in disputes.
+                        </p>
+                        <div className="rounded-lg bg-[#0d2424] border border-emerald-900/60 px-3.5 py-2.5 text-emerald-100/90 leading-relaxed">
+                          Support chat mein 4 ghante mein 10 messages ki limit hai; kisi dispute mein server logs ka faisla final hoga.
+                        </div>
+                      </div>
                     </div>
-                    <dl className="space-y-2.5 pl-7 border-l border-[#242d40]/90 text-xs leading-relaxed">
-                      <div className="grid grid-cols-[44px_1fr] gap-2">
-                        <dt className="font-mono text-slate-400">8.1</dt>
-                        <dd className="text-slate-300"><strong className="text-white font-medium">Support Access:</strong> Users can raise issues through the in-app Support Chat.</dd>
-                      </div>
-                      <div className="grid grid-cols-[44px_1fr] gap-2">
-                        <dt className="font-mono text-slate-400">8.2</dt>
-                        <dd className="text-slate-300"><strong className="text-white font-medium">Fair Rate Limit:</strong> Client messages in support chat are limited to 10 messages per 4 hours to keep response times fast.</dd>
-                      </div>
-                      <div className="grid grid-cols-[44px_1fr] gap-2">
-                        <dt className="font-mono text-slate-400">8.3</dt>
-                        <dd className="text-slate-300"><strong className="text-white font-medium">Final Decision:</strong> In case of technical disputes, server logs and recorded competition rule snapshots serve as the final record.</dd>
-                      </div>
-                    </dl>
                   </section>
                 </div>
               </div>
@@ -3143,6 +3101,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
     </div>
   );
 }
+
 
 
 
