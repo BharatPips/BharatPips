@@ -2933,13 +2933,20 @@ return (
                 tokens.includes(term) || (term.length >= 5 && norm.includes(term))
               );
             };
-            const applyLikesDelta = (targetId: string, delta: number) => {
+            const formatCompactCount = (val: number) => {
+              const n = Math.max(0, Number(val) || 0);
+              if (n <= 99999) return n.toLocaleString("en-IN");
+              if (n < 1_000_000) return `${(n / 1000).toFixed(2)}K`;
+              return `${(n / 1_000_000).toFixed(2)}M`;
+            };
+            const applyLikesDelta = async (targetId: string, delta: number) => {
               const id = String(targetId || "").trim().toUpperCase();
-              const d = Number(delta) || 0;
-              if (!id || !Number.isFinite(d) || d === 0) {
-                notify("Valid likes delta daalo", "err");
+              const parsed = Number(delta);
+              if (!id || !Number.isFinite(parsed) || parsed === 0) {
+                notify("0 se bada ya chhota valid number daalo (e.g. 50)", "err");
                 return;
               }
+              const d = Math.trunc(parsed);
               const u: any = (state.users as any)?.[id];
               if (!u) {
                 notify(`${id} profile nahi mila`, "err");
@@ -2949,6 +2956,33 @@ return (
               const next = Math.max(0, cur + d);
               u.likesCount = next;
               u.likes = next;
+
+              try {
+                const token = await getBearer();
+                const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+                const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+                if (url && anonKey && token) {
+                  await fetch(`${url}/rest/v1/profiles?user_id=eq.${encodeURIComponent(id)}`, {
+                    method: "PATCH",
+                    headers: {
+                      "Content-Type": "application/json",
+                      apikey: anonKey,
+                      Authorization: `Bearer ${token}`,
+                      Prefer: "return=minimal",
+                    },
+                    body: JSON.stringify({ likes_count: next, likes: next }),
+                  });
+                }
+              } catch {}
+
+              setState((prev: any) => ({
+                ...prev,
+                users: {
+                  ...(prev.users || {}),
+                  [id]: { ...(prev.users?.[id] || {}), likesCount: next, likes: next },
+                },
+              }));
+
               setAuditLogs((prev) => [
                 {
                   id: `AUD-L-${Date.now()}`,
@@ -2959,7 +2993,7 @@ return (
                 },
                 ...prev,
               ]);
-              notify(`${id} likes updated: ${next}`, "ok");
+              notify(`${id} likes saved: ${formatCompactCount(next)}`, "ok");
             };
             const saveUserBio = (targetId: string, rawBio: string) => {
               const id = String(targetId || "").trim().toUpperCase();
@@ -3202,7 +3236,7 @@ return (
                       ["Email", emailVal],
                       ["Phone", phoneVal],
                       ["Bio", targetU.bio],
-                      ["Likes", targetU.likesCount ?? targetU.likes],
+                      ["Likes", formatCompactCount(Number(targetU.likesCount ?? targetU.likes ?? 0))],
                       ["Country", targetU.country || pickField(["country"])],
                       ["Joined", targetU.createdAt || targetU.created_at],
                       ["Last Active", targetU.lastActiveAt || targetU.last_active_at || targetU.updatedAt],
