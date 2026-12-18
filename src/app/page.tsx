@@ -154,6 +154,8 @@ export default function BharatPipsApp() {
   const [compNameDraft, setCompNameDraft] = useState("");
   const [compEntryDraft, setCompEntryDraft] = useState("15");
   const [compCapitalDraft, setCompCapitalDraft] = useState("5000");
+  const [compMinEntriesDraft, setCompMinEntriesDraft] = useState("1");
+  const [compMaxEntriesDraft, setCompMaxEntriesDraft] = useState("500");
   const [compPublishMode, setCompPublishMode] = useState<"LIVE" | "HIDDEN">("LIVE");
   const [compRulesDraft, setCompRulesDraft] = useState({
     dailyDdOn: true, dailyDdPct: "5", dailyDdUsd: "250",
@@ -3155,6 +3157,10 @@ return (
                     <input value={compEntryDraft} onChange={(e) => setCompEntryDraft(e.target.value)} placeholder="Entry BP (e.g. 15)" className="px-3 py-2 rounded-lg font-mono" />
                     <input value={compCapitalDraft} onChange={(e) => setCompCapitalDraft(e.target.value)} placeholder="Capital ($)" className="px-3 py-2 rounded-lg font-mono" />
                   </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                    <input value={compMinEntriesDraft} onChange={(e) => setCompMinEntriesDraft(e.target.value)} placeholder="Min Entries (e.g. 1)" className="px-3 py-2 rounded-lg font-mono" />
+                    <input value={compMaxEntriesDraft} onChange={(e) => setCompMaxEntriesDraft(e.target.value)} placeholder="Max Entries (e.g. 500)" className="px-3 py-2 rounded-lg font-mono" />
+                  </div>
                   <select value={compPublishMode} onChange={(e) => setCompPublishMode(e.target.value as "LIVE" | "HIDDEN")} className="w-full px-3 py-2 rounded-lg text-xs">
                     <option value="LIVE">Publish Live on Website</option>
                     <option value="HIDDEN">Save Hidden</option>
@@ -3167,7 +3173,7 @@ return (
                     const capitalUsd = Number(compCapitalDraft) || 5000;
                     const token = await getBearer();
                     if (token) {
-                      const res = await fetch("/api/admin/ops", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ kind: "competition_upsert", competition: { id, title, entryBp, prizePoolBp: entryBp * 10, capitalUsd, status: "Live", visibility: compPublishMode as "LIVE" | "HIDDEN", rules: compRulesDraft } }) });
+                      const res = await fetch("/api/admin/ops", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ kind: "competition_upsert", competition: { id, title, entryBp, prizePoolBp: entryBp * 10, capitalUsd, minEntries: Math.max(1, Number(compMinEntriesDraft) || 1), maxEntries: Math.max(1, Number(compMaxEntriesDraft) || 500), status: "Live", visibility: compPublishMode as "LIVE" | "HIDDEN", rules: compRulesDraft } }) });
                       const json = await res.json();
                       if (!res.ok || !json || !json.ok) { notify((json && json.error) || "Competition save failed", "err"); return; }
                     }
