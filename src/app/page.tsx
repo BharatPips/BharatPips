@@ -1186,13 +1186,13 @@ return (
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-[11px] font-mono text-slate-400">{profileBioDraft.length}/300</span>
         <div className="flex items-center gap-2">
-          <button
+          {(String((state as any)?.currentUserId || (state as any)?.activeUserId || "").toUpperCase() === "BP001" || Boolean((state as any)?.isAdmin || (state as any)?.currentUser?.isAdmin)) ? (<button
             type="button"
             onClick={() => setProfileBioDraft("BharatPips Official Admin 🚀 | Yahan sirf real skill aur discipline chalta hai. Koi illegal cheez ya promo allowed nahi — poora app 100% fair, safe aur transparent hai. Live battles, verified BP ledger & instant support. Trade smart!")}
             className="px-2.5 py-1.5 rounded-lg bg-[#171e2e] border border-[#242d40] text-[11px] text-amber-300 hover:bg-[#1f283d]"
           >
             Admin Bio
-          </button>
+          </button>) : null}
           <button
             type="button"
             onClick={async () => {
@@ -3206,9 +3206,7 @@ return (
                   <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4">
                     <div className="text-xs text-slate-400">Total Registrations
         {String((matchedUser as any)?.bio || "").trim() ? (
-          <p data-bp-search-bio className="mt-2 text-xs text-slate-300 whitespace-pre-line break-words">
-            {String((matchedUser as any).bio)}
-          </p>
+          {String((matchedUser as any)?.bio || "").trim() ? (<p data-bp-search-bio className="mt-2.5 rounded-lg bg-[#0d1118] border border-[#242d40] px-3 py-2 text-xs text-slate-200 whitespace-pre-line break-words">{String((matchedUser as any).bio)}</p>) : null}
         ) : null}</div>
                     <div className="text-2xl font-bold text-white mt-1">{totalUsers}</div>
                   </div>
@@ -3370,10 +3368,7 @@ return (
                                 <div className="w-12 h-12 rounded-xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center font-mono text-sm font-bold text-emerald-300 shrink-0">
                                   {initials}
                                 
-        <div data-bp-inspect-bio className="mt-2 rounded-lg bg-[#0d1118] border border-[#242d40] px-3 py-2 text-xs text-slate-200 whitespace-pre-line break-words">
-          <span className="font-mono text-[10px] text-slate-400 block mb-0.5">Bio</span>
-          {String((targetU as any)?.bio || "").trim() || "No bio set"}
-        </div></div>
+        <div data-bp-inspect-bio className="mt-3 rounded-lg bg-[#0d1118] border border-[#242d40] px-3.5 py-2.5 text-xs text-slate-200 whitespace-pre-line break-words"><span className="font-mono text-[10px] uppercase tracking-wider text-slate-400 block mb-1">User Bio</span>{String((targetU as any)?.bio || "").trim() || "No bio set"}</div></div>
                               )}
                               <div className="min-w-0">
                                 <div className="flex flex-wrap items-center gap-2">
@@ -3450,73 +3445,7 @@ return (
                           </div>
 
                           
-                          <div className="rounded-xl bg-[#0d1118] border border-[#242d40] p-3 space-y-2">
-                            <div className="flex items-center justify-between text-xs">
-                              <span className="font-semibold text-white">User Bio (Max 300 chars, no gaali)</span>
-                              <span className="font-mono text-slate-400">{(bioDraft || targetU.bio || "").length}/300</span>
-                            </div>
-                            <textarea
-                              rows={3}
-                              maxLength={300}
-                              value={bioDraft !== "" ? bioDraft : String(targetU.bio || "")}
-                              onChange={(e) => setBioDraft(e.target.value.slice(0, 300))}
-                              placeholder="Apni pasand ka bio likho (max 300 letters)..."
-                              className="w-full px-3 py-2 rounded-lg text-xs"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => saveUserBio(targetU.userId, bioDraft !== "" ? bioDraft : String(targetU.bio || ""))}
-                              className="px-3.5 py-1.5 rounded-lg bg-sky-500 text-slate-950 text-xs font-semibold hover:bg-sky-400"
-                            >
-                              Save Bio
-                            </button>
-                          </div>
-<div className="space-y-2">
-                            <input
-                              value={kycAdminNote}
-                              onChange={(e) => setKycAdminNote(e.target.value)}
-                              placeholder="KYC review note / reason"
-                              className="w-full px-3 py-2 rounded-lg text-xs"
-                            />
-                            <div className="flex flex-wrap gap-2">
-                              <button
-                                type="button"
-                                onClick={async () => {
-                                  await adminSetKycStatus(targetU.userId, "Verified", kycAdminNote || "Approved by admin");
-                                  const token = await bpBearer();
-                                  if (token) {
-                                    await fetch("/api/admin/kyc", {
-                                      method: "POST",
-                                      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-                                      body: JSON.stringify({ targetUserId: targetU.userId, status: "Verified", adminNote: kycAdminNote || "Approved by admin" }),
-                                    });
-                                  }
-                                  notify(`${targetU.userId} KYC Verified`, "ok");
-                                }}
-                                className="px-3.5 py-2 rounded-lg bg-emerald-500 text-slate-950 text-xs font-semibold hover:bg-emerald-400"
-                              >
-                                Verify KYC
-                              </button>
-                              <button
-                                type="button"
-                                onClick={async () => {
-                                  await adminSetKycStatus(targetU.userId, "Needs Fix", kycAdminNote || "Rejected by admin");
-                                  const token = await bpBearer();
-                                  if (token) {
-                                    await fetch("/api/admin/kyc", {
-                                      method: "POST",
-                                      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-                                      body: JSON.stringify({ targetUserId: targetU.userId, status: "Rejected", adminNote: kycAdminNote || "Rejected by admin" }),
-                                    });
-                                  }
-                                  notify(`${targetU.userId} KYC Rejected`, "err");
-                                }}
-                                className="px-3.5 py-2 rounded-lg bg-rose-500 text-white text-xs font-semibold hover:bg-rose-400"
-                              >
-                                Reject KYC
-                              </button>
-                            </div>
-                          </div>
+                          
                         </div>
                       </div>
                     );
