@@ -1262,7 +1262,22 @@ return (
                             key={av.id}
                             type="button"
                             onClick={() =>
-                <div className="mt-3 rounded-xl bg-[#111622] border border-[#242d40] p-3.5 space-y-2.5">
+                onClick={() => setProfileAvatarInput(av.id)}
+                            className={`flex flex-col items-center p-1.5 rounded-lg border transition ${
+                              active
+                                ? "bg-emerald-500/20 border-[#E5C667] text-slate-100"
+                                : "bg-[#171e2e]/70 border-[#242d40]/90 text-slate-400 hover:border-slate-600"
+                            }`}
+                          >
+                            {av.renderArt("w-9 h-9")}
+                            <span className="text-[10px] truncate w-full text-center mt-1">
+                              {av.label} <span className="text-slate-400 font-mono num-tabular">{av.tag}</span>
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+<div className="mt-3 rounded-xl bg-[#111622] border border-[#242d40] p-3.5 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-white">Bio</span>
                     <button
@@ -1305,21 +1320,7 @@ return (
                       </div>
                     </div>
                   )}
-                </div> setProfileAvatarInput(av.id)}
-                            className={`flex flex-col items-center p-1.5 rounded-lg border transition ${
-                              active
-                                ? "bg-emerald-500/20 border-[#E5C667] text-slate-100"
-                                : "bg-[#171e2e]/70 border-[#242d40]/90 text-slate-400 hover:border-slate-600"
-                            }`}
-                          >
-                            {av.renderArt("w-9 h-9")}
-                            <span className="text-[10px] truncate w-full text-center mt-1">
-                              {av.label} <span className="text-slate-400 font-mono num-tabular">{av.tag}</span>
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
+                </div>
                   )}
                 </div>
 
