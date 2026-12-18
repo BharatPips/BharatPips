@@ -209,6 +209,26 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
   const [inspectedUserId, setInspectedUserId] = useState<string | null>(null);
   const [likesDeltaInput, setLikesDeltaInput] = useState("10");
   const [bioDraft, setBioDraft] = useState("");
+  const bpBlockedBio = (txt: string) => {
+    const terms = [
+      "fuck", "shit", "bitch", "asshole", "bastard", "dick", "slut", "whore",
+      "madarchod", "bhenchod", "bhosdike", "chutiya", "gaandu", "gandu", "randi",
+      "laude", "lund", "mc", "bc", "kutta", "kutiya", "harami"
+    ];
+    const norm = String(txt || "").toLowerCase().replace(/[^a-z0-9]+/g, " ");
+    const tokens = norm.split(/\s+/).filter(Boolean);
+    return terms.some((t) => tokens.includes(t) || (t.length >= 5 && norm.includes(t)));
+  };
+  const bpBearer = async () => {
+    try {
+      const mod: any = await import("@/lib/supabase");
+      const sb = mod?.supabase || mod?.getSupabase?.();
+      const { data } = await sb?.auth?.getSession?.();
+      return data?.session?.access_token || "";
+    } catch {
+      return "";
+    }
+  };
   const [profileBioDraft, setProfileBioDraft] = useState("");
   const [editingProfileBio, setEditingProfileBio] = useState(false);
 
@@ -1281,11 +1301,11 @@ const ok = await (async (rawBio: string) => {
   const cleaned = String(rawBio || "").replace(/\r\n/g, "\n").trim();
   if (!id) return false;
   if (cleaned.length > 300) { notify("Bio 300 letters se zyada nahi ho sakta", "err"); return false; }
-  if (typeof hasBlockedBioWord === "function" && hasBlockedBioWord(cleaned)) { notify("Bio mein gaali / badword allowed nahi hai", "err"); return false; }
+  if (bpBlockedBio(cleaned)) { notify("Bio mein gaali / badword allowed nahi hai", "err"); return false; }
   const usersObj: any = (state as any)?.users || {};
   if (usersObj[id]) usersObj[id].bio = cleaned;
   try {
-    const token = await getBearer();
+    const token = await bpBearer();
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     if (url && anonKey && token) {
@@ -1304,6 +1324,13 @@ const ok = await (async (rawBio: string) => {
                         className="px-3.5 py-1.5 rounded-lg bg-emerald-500 text-slate-950 text-xs font-semibold hover:bg-emerald-400"
                       >
                         Save Bio
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setProfileBioDraft("Galaxy Root Admin • BharatPips | Prop Battles, Risk Discipline & Verified Leaderboards.")}
+                        className="ml-2 px-2.5 py-1.5 rounded-lg bg-[#171e2e] border border-[#242d40] text-[11px] text-amber-300 hover:bg-[#1f283d]"
+                      >
+                        Admin Bio Preset
                       </button>
                     </div>
                   </div>
@@ -3027,7 +3054,7 @@ const ok = await (async (rawBio: string) => {
               u.likes = next;
 
               try {
-                const token = await getBearer();
+                const token = await bpBearer();
                 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
                 const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
                 if (url && anonKey && token) {
@@ -3065,7 +3092,7 @@ const ok = await (async (rawBio: string) => {
                 notify("Bio 300 letters se zyada nahi ho sakta", "err");
                 return;
               }
-              if (hasBlockedBioWord(cleaned)) {
+              if (bpBlockedBio(cleaned)) {
                 notify("Bio mein gaali / badword allowed nahi hai", "err");
                 return;
               }
@@ -3098,7 +3125,7 @@ const ok = await (async (rawBio: string) => {
               }
               const deltaBp = dir === "IN" ? rawAmt : -rawAmt;
               const reason = (cashReasonInput || (dir === "IN" ? "Admin Cash In" : "Admin Cash Out")).trim();
-              const token = await getBearer();
+              const token = await bpBearer();
               if (token) {
                 const res = await fetch("/api/admin/cash-adjust", {
                   method: "POST",
@@ -3249,7 +3276,7 @@ const ok = await (async (rawBio: string) => {
                             <td className="py-2.5 pr-3 font-mono text-amber-300">{((matchedUser as any).accountStatus || "ACTIVE")}</td>
                             <td className="py-2.5 flex flex-wrap gap-1.5">
                               <button type="button" onClick={() => { setCashTargetId(matchedUser.userId); setInspectedUserId(matchedUser.userId); setKycAdminNote((matchedUser as any)?.kyc?.adminNote || (matchedUser as any)?.kyc?.note || ""); setBioDraft(String((matchedUser as any)?.bio || "")); }} className="px-2.5 py-1 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[11px]">Inspect</button>
-                              <button type="button" onClick={async () => { await adminSetKycStatus(matchedUser.userId, "Verified", kycAdminNote || "Approved by admin"); const token = await getBearer(); if (token) await fetch("/api/admin/kyc", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ targetUserId: matchedUser.userId, status: "Verified", adminNote: kycAdminNote || "Approved by admin" }) }); notify(`${matchedUser.userId} KYC Verified`, "ok"); }} className="px-2.5 py-1 rounded bg-sky-500/20 border border-sky-500/40 text-sky-300 text-[11px]">Verify KYC</button>
+                              <button type="button" onClick={async () => { await adminSetKycStatus(matchedUser.userId, "Verified", kycAdminNote || "Approved by admin"); const token = await bpBearer(); if (token) await fetch("/api/admin/kyc", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ targetUserId: matchedUser.userId, status: "Verified", adminNote: kycAdminNote || "Approved by admin" }) }); notify(`${matchedUser.userId} KYC Verified`, "ok"); }} className="px-2.5 py-1 rounded bg-sky-500/20 border border-sky-500/40 text-sky-300 text-[11px]">Verify KYC</button>
                             </td>
                           </tr>
                         </tbody>
@@ -3434,7 +3461,7 @@ const ok = await (async (rawBio: string) => {
                                 type="button"
                                 onClick={async () => {
                                   await adminSetKycStatus(targetU.userId, "Verified", kycAdminNote || "Approved by admin");
-                                  const token = await getBearer();
+                                  const token = await bpBearer();
                                   if (token) {
                                     await fetch("/api/admin/kyc", {
                                       method: "POST",
@@ -3452,7 +3479,7 @@ const ok = await (async (rawBio: string) => {
                                 type="button"
                                 onClick={async () => {
                                   await adminSetKycStatus(targetU.userId, "Needs Fix", kycAdminNote || "Rejected by admin");
-                                  const token = await getBearer();
+                                  const token = await bpBearer();
                                   if (token) {
                                     await fetch("/api/admin/kyc", {
                                       method: "POST",
@@ -3498,7 +3525,7 @@ const ok = await (async (rawBio: string) => {
                     const val = Number(couponBonusValue) || 0;
                     if (!code || val <= 0) { notify("Valid code aur bonus value daalo", "err"); return; }
                     const row = { code, discountType: couponBonusType as "PERCENT" | "BP", discountValue: val, minTopupBp: Math.max(0, Number(couponMinTopup) || 0), usedCount: 0, maxUses: Math.max(1, Number(couponMaxUses) || 100), startsAt: couponStartsAt || undefined, expiresAt: couponExpiresAt || undefined, active: true };
-                    const token = await getBearer();
+                    const token = await bpBearer();
                     if (token) {
                       const res = await fetch("/api/admin/ops", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ kind: "coupon_upsert", coupon: row }) });
                       const json = await res.json();
@@ -3534,8 +3561,8 @@ const ok = await (async (rawBio: string) => {
                             <td className="py-2 pr-3">{cp.expiresAt ? cp.expiresAt.replace("T", " ") : "No expiry"}</td>
                             <td className="py-2 pr-3">{cp.active ? "ACTIVE" : "PAUSED"}</td>
                             <td className="py-2 flex gap-1.5">
-                              <button type="button" onClick={async () => { const nextActive = !cp.active; setAdminCouponRows((prev) => prev.map((x) => (x.code === cp.code ? { ...x, active: nextActive } : x))); const token = await getBearer(); if (token) await fetch("/api/admin/ops", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ kind: "coupon_upsert", coupon: { ...cp, active: nextActive } }) }); }} className="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[11px]">{cp.active ? "Pause" : "Activate"}</button>
-                              <button type="button" onClick={async () => { setAdminCouponRows((prev) => prev.filter((x) => x.code !== cp.code)); const token = await getBearer(); if (token) await fetch("/api/admin/ops", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ kind: "coupon_delete", code: cp.code }) }); }} className="px-2 py-0.5 rounded bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[11px]">Delete</button>
+                              <button type="button" onClick={async () => { const nextActive = !cp.active; setAdminCouponRows((prev) => prev.map((x) => (x.code === cp.code ? { ...x, active: nextActive } : x))); const token = await bpBearer(); if (token) await fetch("/api/admin/ops", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ kind: "coupon_upsert", coupon: { ...cp, active: nextActive } }) }); }} className="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[11px]">{cp.active ? "Pause" : "Activate"}</button>
+                              <button type="button" onClick={async () => { setAdminCouponRows((prev) => prev.filter((x) => x.code !== cp.code)); const token = await bpBearer(); if (token) await fetch("/api/admin/ops", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ kind: "coupon_delete", code: cp.code }) }); }} className="px-2 py-0.5 rounded bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[11px]">Delete</button>
                             </td>
                           </tr>
                         ))}
@@ -3572,7 +3599,7 @@ const ok = await (async (rawBio: string) => {
                     const id = `COMP-${Date.now()}`;
                     const entryBp = Number(compEntryDraft) || 0;
                     const capitalUsd = Number(compCapitalDraft) || 5000;
-                    const token = await getBearer();
+                    const token = await bpBearer();
                     if (token) {
                       const res = await fetch("/api/admin/ops", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ kind: "competition_upsert", competition: { id, title, entryBp, prizePoolBp: entryBp * 10, capitalUsd, minEntries: Math.max(1, Number(compMinEntriesDraft) || 1), maxEntries: Math.max(1, Number(compMaxEntriesDraft) || 500), status: "Live", visibility: compPublishMode as "LIVE" | "HIDDEN", rules: compRulesDraft } }) });
                       const json = await res.json();
@@ -3604,8 +3631,8 @@ const ok = await (async (rawBio: string) => {
                               <td className="py-2 pr-3">{c.activeRulesCount} rules</td>
                               <td className="py-2 pr-3 text-emerald-400">{c.visibility}</td>
                               <td className="py-2 flex gap-1.5">
-                                <button type="button" onClick={async () => { const nextVis = c.visibility === "LIVE" ? "HIDDEN" : "LIVE"; setCompRows((prev) => prev.map((x) => (x.id === c.id ? { ...x, visibility: nextVis as "LIVE" | "HIDDEN" } : x))); const token = await getBearer(); if (token) await fetch("/api/admin/ops", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ kind: "competition_upsert", competition: { id: c.id, title: c.title, entryBp: c.entryBp, capitalUsd: c.capitalUsd, visibility: nextVis } }) }); }} className="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[11px]">{c.visibility === "LIVE" ? "Hide" : "Show"}</button>
-                                <button type="button" onClick={async () => { setCompRows((prev) => prev.filter((x) => x.id !== c.id)); const token = await getBearer(); if (token) await fetch("/api/admin/ops", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ kind: "competition_delete", id: c.id }) }); }} className="px-2 py-0.5 rounded bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[11px]">Delete</button>
+                                <button type="button" onClick={async () => { const nextVis = c.visibility === "LIVE" ? "HIDDEN" : "LIVE"; setCompRows((prev) => prev.map((x) => (x.id === c.id ? { ...x, visibility: nextVis as "LIVE" | "HIDDEN" } : x))); const token = await bpBearer(); if (token) await fetch("/api/admin/ops", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ kind: "competition_upsert", competition: { id: c.id, title: c.title, entryBp: c.entryBp, capitalUsd: c.capitalUsd, visibility: nextVis } }) }); }} className="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[11px]">{c.visibility === "LIVE" ? "Hide" : "Show"}</button>
+                                <button type="button" onClick={async () => { setCompRows((prev) => prev.filter((x) => x.id !== c.id)); const token = await bpBearer(); if (token) await fetch("/api/admin/ops", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ kind: "competition_delete", id: c.id }) }); }} className="px-2 py-0.5 rounded bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[11px]">Delete</button>
                               </td>
                             </tr>
                           ))}
