@@ -209,6 +209,20 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
   const [inspectedUserId, setInspectedUserId] = useState<string | null>(null);
   const [likesDeltaInput, setLikesDeltaInput] = useState("10");
   const [bioDraft, setBioDraft] = useState("");
+  const bpSavePhoneLocal = (id: string, phone: string) => {
+  try {
+    if (typeof window === "undefined") return;
+    window.localStorage.setItem("bp_phone_" + String(id || "").toUpperCase(), String(phone || ""));
+  } catch {}
+};
+const bpLoadPhoneLocal = (id: string) => {
+  try {
+    if (typeof window === "undefined") return "";
+    return window.localStorage.getItem("bp_phone_" + String(id || "").toUpperCase()) || "";
+  } catch {
+    return "";
+  }
+};
   const bpSaveBioLocal = (id: string, bio: string) => {
   try {
     if (typeof window === "undefined") return;
@@ -308,7 +322,7 @@ const bpLoadBioLocal = (id: string) => {
         const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
         const token = typeof bpBearer === "function" ? await bpBearer() : "";
         if (!url || !anonKey) return;
-        const res = await fetch(`${url}/rest/v1/profiles?select=user_id,bio`, {
+        const res = await fetch(`${url}/rest/v1/profiles?select=user_id,bio,phone`, {
           headers: {
             apikey: anonKey,
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -321,6 +335,20 @@ const bpLoadBioLocal = (id: string) => {
           const id = String(r?.user_id || "").trim().toUpperCase();
           if (!id) continue;
           const dbBio = String(r?.bio || "").trim();
+          const dbPhone = String(r?.phone || "").trim();
+          const localPhone = typeof bpLoadPhoneLocal === "function" ? bpLoadPhoneLocal(id) : "";
+          const chosenPhone = dbPhone || localPhone;
+          if (chosenPhone) {
+            if (!usersObj[id]) usersObj[id] = { userId: id };
+            usersObj[id].phone = chosenPhone;
+            usersObj[id].phoneNumber = chosenPhone;
+            if (usersObj[id].kyc) {
+              usersObj[id].kyc.phone = chosenPhone;
+              usersObj[id].kyc.phoneNumber = chosenPhone;
+              usersObj[id].kyc.mobile = chosenPhone;
+            }
+            if (dbPhone && typeof bpSavePhoneLocal === "function") bpSavePhoneLocal(id, dbPhone);
+          }
           const localBio = bpLoadBioLocal(id);
           const chosen = dbBio || localBio;
           if (chosen) {
@@ -3000,10 +3028,61 @@ return (
                         onChange={(e) => {
                           const val = e.target.value.replace(/\D/g, "").slice(0, 10);
                           setKycForm((prev: any) => ({ ...prev, phoneNumber: val, mobile: val }));
+                          const curId = String((state as any)?.currentUserId || (state as any)?.activeUserId || Object.keys((state as any)?.users || {})[0] || "BP001").trim().toUpperCase();
+                          if (curId) {
+                            bpSavePhoneLocal(curId, val);
+                            const usersObj: any = (state as any)?.users || {};
+                            if (usersObj[curId]) {
+                              usersObj[curId].phone = val;
+                              usersObj[curId].phoneNumber = val;
+                              if (usersObj[curId].kyc) {
+                                usersObj[curId].kyc.phone = val;
+                                usersObj[curId].kyc.phoneNumber = val;
+                                usersObj[curId].kyc.mobile = val;
+                              }
+                            }
+                          }
                         }}
                         placeholder="10-digit Phone Number"
                         className="w-full px-3 py-2 rounded-lg text-xs"
                       />
+                      <button
+                        type="button"
+                        data-bp-save-phone
+                        onClick={async () => {
+                          const id = String((state as any)?.currentUserId || (state as any)?.activeUserId || Object.keys((state as any)?.users || {})[0] || "BP001").trim().toUpperCase();
+                          const val = String((kycForm as any)?.phoneNumber || (kycForm as any)?.mobile || "").replace(/\D/g, "").slice(0, 10);
+                          if (!id) return;
+                          if (val.length !== 10) { notify("10-digit valid phone number daalo", "err"); return; }
+                          bpSavePhoneLocal(id, val);
+                          const usersObj: any = (state as any)?.users || {};
+                          if (usersObj[id]) {
+                            usersObj[id].phone = val;
+                            usersObj[id].phoneNumber = val;
+                            if (usersObj[id].kyc) {
+                              usersObj[id].kyc.phone = val;
+                              usersObj[id].kyc.phoneNumber = val;
+                              usersObj[id].kyc.mobile = val;
+                            }
+                          }
+                          try {
+                            const token = await bpBearer();
+                            const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+                            const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+                            if (url && anonKey && token) {
+                              await fetch(`${url}/rest/v1/profiles?user_id=eq.${encodeURIComponent(id)}`, {
+                                method: "PATCH",
+                                headers: { "Content-Type": "application/json", apikey: anonKey, Authorization: `Bearer ${token}`, Prefer: "return=minimal" },
+                                body: JSON.stringify({ phone: val }),
+                              });
+                            }
+                          } catch {}
+                          notify("Phone number save ho gaya", "ok");
+                        }}
+                        className="mt-1.5 px-3 py-1 rounded-lg bg-emerald-500 text-slate-950 text-[11px] font-semibold hover:bg-emerald-400"
+                      >
+                        Save Phone
+                      </button>
                     </div>
               </div>
 
