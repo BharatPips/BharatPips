@@ -3036,44 +3036,6 @@ return (
               ]);
               notify(`${id} likes saved: ${formatCompactCount(next)}`, "ok");
             };
-            const persistProfileBio = async (targetId: string, rawBio: string) => {
-              const id = String(targetId || "").trim().toUpperCase();
-              const cleaned = String(rawBio || "").replace(/\r\n/g, "\n").trim();
-              if (cleaned.length > 300) {
-                notify("Bio 300 letters se zyada nahi ho sakta", "err");
-                return false;
-              }
-              if (typeof hasBlockedBioWord === "function" && hasBlockedBioWord(cleaned)) {
-                notify("Bio mein gaali / badword allowed nahi hai", "err");
-                return false;
-              }
-              const u: any = (state.users as any)?.[id];
-              if (!u) {
-                notify(`${id} profile nahi mila`, "err");
-                return false;
-              }
-              u.bio = cleaned;
-              try {
-                const token = await getBearer();
-                const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-                const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-                if (url && anonKey && token) {
-                  await fetch(`${url}/rest/v1/profiles?user_id=eq.${encodeURIComponent(id)}`, {
-                    method: "PATCH",
-                    headers: {
-                      "Content-Type": "application/json",
-                      apikey: anonKey,
-                      Authorization: `Bearer ${token}`,
-                      Prefer: "return=minimal",
-                    },
-                    body: JSON.stringify({ bio: cleaned }),
-                  });
-                }
-              } catch {}
-              /* synced via state.users */
-              notify("Bio save ho gaya", "ok");
-              return true;
-            };
             const saveUserBio = (targetId: string, rawBio: string) => {
               const id = String(targetId || "").trim().toUpperCase();
               const cleaned = String(rawBio || "").trim();
