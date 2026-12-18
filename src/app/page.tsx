@@ -3038,7 +3038,7 @@ return (
                             notify("Pehle User ID search karo", "err");
                             return;
                           }
-                          (foundUser as any).accountStatus || "Normal" = modStatus;
+                          (foundUser as any).accountStatus = modStatus;
                           setAuditLogs((prev) => [
                             { id: `AUD-${Date.now()}`, action: `STATUS_${modStatus.toUpperCase()}`, target: foundUser.userId, reason: modReason || "Root moderation", at: new Date().toISOString() },
                             ...prev,
