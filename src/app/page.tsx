@@ -3058,7 +3058,7 @@ return (
                             <td className="py-2.5 pr-3 text-slate-300">{((matchedUser as any).kyc?.email || (matchedUser as any).accountStatus) || "—"}</td>
                             <td className="py-2.5 pr-3 font-mono text-white">{Number(matchedUser.bpBalance || 0)} BP</td>
                             <td className="py-2.5 pr-3 font-mono text-sky-300">{(matchedUser.kyc && matchedUser.kyc.status) || "Unverified"}</td>
-                            <td className="py-2.5 pr-3 font-mono text-amber-300">{matchedUser.accountStatus || "ACTIVE"}</td>
+                            <td className="py-2.5 pr-3 font-mono text-amber-300">{((matchedUser as any).accountStatus || "ACTIVE")}</td>
                             <td className="py-2.5 flex flex-wrap gap-1.5">
                               <button type="button" onClick={() => setCashTargetId(matchedUser.userId)} className="px-2.5 py-1 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[11px]">Inspect</button>
                               <button type="button" onClick={async () => { await adminSetKycStatus(matchedUser.userId, "Verified", kycAdminNote || "Approved by admin"); const token = await getBearer(); if (token) await fetch("/api/admin/kyc", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ targetUserId: matchedUser.userId, status: "Verified", adminNote: kycAdminNote || "Approved by admin" }) }); notify(`${matchedUser.userId} KYC Verified`, "ok"); }} className="px-2.5 py-1 rounded bg-sky-500/20 border border-sky-500/40 text-sky-300 text-[11px]">Verify KYC</button>
@@ -3081,7 +3081,7 @@ return (
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
                     <input value={couponCodeDraft} onChange={(e) => setCouponCodeDraft(e.target.value.toUpperCase())} placeholder="Code (e.g. BHARAT20)" className="px-3 py-2 rounded-lg font-mono" />
-                    <select value={couponBonusType} onChange={(e) => setCouponBonusType(e.target.value)} className="px-3 py-2 rounded-lg">
+                    <select value={couponBonusType} onChange={(e) => setCouponBonusType(e.target.value as "PERCENT" | "BP")} className="px-3 py-2 rounded-lg">
                       <option value="PERCENT">Bonus %</option>
                       <option value="BP">Flat BP</option>
                     </select>
@@ -3155,7 +3155,7 @@ return (
                     <input value={compEntryDraft} onChange={(e) => setCompEntryDraft(e.target.value)} placeholder="Entry BP (e.g. 15)" className="px-3 py-2 rounded-lg font-mono" />
                     <input value={compCapitalDraft} onChange={(e) => setCompCapitalDraft(e.target.value)} placeholder="Capital ($)" className="px-3 py-2 rounded-lg font-mono" />
                   </div>
-                  <select value={compPublishMode} onChange={(e) => setCompPublishMode(e.target.value)} className="w-full px-3 py-2 rounded-lg text-xs">
+                  <select value={compPublishMode} onChange={(e) => setCompPublishMode(e.target.value as "LIVE" | "HIDDEN")} className="w-full px-3 py-2 rounded-lg text-xs">
                     <option value="LIVE">Publish Live on Website</option>
                     <option value="HIDDEN">Save Hidden</option>
                   </select>
