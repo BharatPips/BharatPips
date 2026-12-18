@@ -374,9 +374,6 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
         </div>
       </div>
     );
-          "Aapka account aur BP 100% safe hai. Hum jald wapas aayenge - future traders milte hain, aapka account aapka wait kar raha hai."
-  );
-  }
   return (
     <div className="min-h-screen bg-[#090c11] text-slate-100 flex items-center justify-center text-sm">
         Loading BharatPips...
