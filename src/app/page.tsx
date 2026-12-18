@@ -3155,7 +3155,7 @@ return (
               </div>
             );
           })()}
-        </main>>
+        </main>
       </div>
 
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[#0D1117]/95 backdrop-blur border-t border-[#242d40] flex justify-around py-2 text-[11px]">
