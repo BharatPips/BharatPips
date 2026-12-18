@@ -3204,10 +3204,7 @@ return (
               <div className="space-y-5">
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                   <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4">
-                    <div className="text-xs text-slate-400">Total Registrations
-        {String((matchedUser as any)?.bio || "").trim() ? (
-          {String((matchedUser as any)?.bio || "").trim() ? (<p data-bp-search-bio className="mt-2.5 rounded-lg bg-[#0d1118] border border-[#242d40] px-3 py-2 text-xs text-slate-200 whitespace-pre-line break-words">{String((matchedUser as any).bio)}</p>) : null}
-        ) : null}</div>
+                    <div className="text-xs text-slate-400">Total Registrations</div>
                     <div className="text-2xl font-bold text-white mt-1">{totalUsers}</div>
                   </div>
                   <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4">
