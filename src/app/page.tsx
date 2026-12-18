@@ -1148,6 +1148,85 @@ return (
                       style={{ width: `${clampedGoalPct}%` }}
                     />
                   </div>
+<div className="mt-3 rounded-xl bg-[#111622] border border-[#242d40] p-3.5 space-y-2">
+  <div className="flex items-center justify-between gap-2">
+    <span className="text-xs font-semibold text-white">Bio</span>
+    <button
+      type="button"
+      onClick={() => {
+        const curBio = String((state.users as any)?.[((state as any)?.currentUserId || (state as any)?.activeUserId || Object.keys((state as any)?.users || {})[0] || "BP001")]?.bio || "");
+        setProfileBioDraft(curBio);
+        setEditingProfileBio((v) => !v);
+      }}
+      className="text-[11px] font-mono text-sky-400 hover:underline"
+    >
+      {editingProfileBio
+        ? "Cancel"
+        : String((state.users as any)?.[((state as any)?.currentUserId || (state as any)?.activeUserId || Object.keys((state as any)?.users || {})[0] || "BP001")]?.bio || "").trim()
+          ? "Edit Bio"
+          : "Add Bio"}
+    </button>
+  </div>
+  {!editingProfileBio ? (
+    String((state.users as any)?.[((state as any)?.currentUserId || (state as any)?.activeUserId || Object.keys((state as any)?.users || {})[0] || "BP001")]?.bio || "").trim() ? (
+      <p className="text-xs text-slate-200 whitespace-pre-line break-words leading-relaxed">
+        {String((state.users as any)?.[((state as any)?.currentUserId || (state as any)?.activeUserId || Object.keys((state as any)?.users || {})[0] || "BP001")]?.bio || "")}
+      </p>
+    ) : null
+  ) : (
+    <div className="space-y-2">
+      <textarea
+        rows={3}
+        maxLength={300}
+        value={profileBioDraft}
+        onChange={(e) => setProfileBioDraft(e.target.value.slice(0, 300))}
+        placeholder="Apni pasand ka bio likho (max 300 letters)..."
+        className="w-full px-3 py-2 rounded-lg text-xs"
+      />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[11px] font-mono text-slate-400">{profileBioDraft.length}/300</span>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setProfileBioDraft("BharatPips Official Admin 🚀 | Yahan sirf real skill aur discipline chalta hai. Koi illegal cheez ya promo allowed nahi — poora app 100% fair, safe aur transparent hai. Live battles, verified BP ledger & instant support. Trade smart!")}
+            className="px-2.5 py-1.5 rounded-lg bg-[#171e2e] border border-[#242d40] text-[11px] text-amber-300 hover:bg-[#1f283d]"
+          >
+            Admin Bio
+          </button>
+          <button
+            type="button"
+            onClick={async () => {
+              const id = String(((state as any)?.currentUserId || (state as any)?.activeUserId || Object.keys((state as any)?.users || {})[0] || "BP001")).trim().toUpperCase();
+              const cleaned = String(profileBioDraft || "").replace(/\r\n/g, "\n").trim();
+              if (!id) return;
+              if (cleaned.length > 300) { notify("Bio 300 letters se zyada nahi ho sakta", "err"); return; }
+              if (typeof bpBlockedBio === "function" && bpBlockedBio(cleaned)) { notify("Bio mein gaali / badword allowed nahi hai", "err"); return; }
+              const usersObj: any = (state as any)?.users || {};
+              if (usersObj[id]) usersObj[id].bio = cleaned;
+              try {
+                const token = await bpBearer();
+                const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+                const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+                if (url && anonKey && token) {
+                  await fetch(`${url}/rest/v1/profiles?user_id=eq.${encodeURIComponent(id)}`, {
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json", apikey: anonKey, Authorization: `Bearer ${token}`, Prefer: "return=minimal" },
+                    body: JSON.stringify({ bio: cleaned }),
+                  });
+                }
+              } catch {}
+              notify("Bio save ho gaya", "ok");
+              setEditingProfileBio(false);
+            }}
+            className="px-3.5 py-1.5 rounded-lg bg-emerald-500 text-slate-950 text-xs font-semibold hover:bg-emerald-400"
+          >
+            Save Bio
+          </button>
+        </div>
+      </div>
+    </div>
+  )}
+</div>
                 </div>
               </div>
 
@@ -1269,79 +1348,7 @@ return (
                     <div className="flex items-center gap-2.5">
                       <TraderAvatarBadge avatarId={profileAvatarInput} size="sm" />
                       <div className="text-slate-100 font-medium">{pickedAvatar.label}</div>
-              <div className="rounded-xl bg-[#111622] border border-[#242d40] p-3.5 space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-white">Bio</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setProfileBioDraft(String((state.users as any)?.[(typeof inspectedUserId === "string" ? inspectedUserId : (inspectedUserId as any)?.userId || (state as any)?.currentUserId || "BP001")]?.bio || ""));
-                      setEditingProfileBio((v) => !v);
-                    }}
-                    className="text-[11px] font-mono text-sky-400 hover:underline"
-                  >
-                    {editingProfileBio ? "Cancel" : "Edit Bio"}
-                  </button>
-                </div>
-                {!editingProfileBio ? (
-                  <p className="text-xs text-slate-200 whitespace-pre-line break-words leading-relaxed">
-                    {(state.users as any)?.[(typeof inspectedUserId === "string" ? inspectedUserId : (inspectedUserId as any)?.userId || (state as any)?.currentUserId || "BP001")]?.bio ? String((state.users as any)[(typeof inspectedUserId === "string" ? inspectedUserId : (inspectedUserId as any)?.userId || (state as any)?.currentUserId || "BP001")].bio) : "Add a short bio (up to 300 letters)..."}
-                  </p>
-                ) : (
-                  <div className="space-y-2">
-                    <textarea
-                      rows={3}
-                      maxLength={300}
-                      value={profileBioDraft}
-                      onChange={(e) => setProfileBioDraft(e.target.value.slice(0, 300))}
-                      placeholder="Apni pasand ka bio likho (max 300 letters)..."
-                      className="w-full px-3 py-2 rounded-lg text-xs"
-                    />
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-mono text-slate-400">{profileBioDraft.length}/300</span>
-                      <button
-                        type="button"
-                        onClick={async () => {
-const ok = await (async (rawBio: string) => {
-  const id = String((state as any)?.currentUserId || (state as any)?.activeUserId || Object.keys((state as any)?.users || {})[0] || "BP001").trim().toUpperCase();
-  const cleaned = String(rawBio || "").replace(/\r\n/g, "\n").trim();
-  if (!id) return false;
-  if (cleaned.length > 300) { notify("Bio 300 letters se zyada nahi ho sakta", "err"); return false; }
-  if (bpBlockedBio(cleaned)) { notify("Bio mein gaali / badword allowed nahi hai", "err"); return false; }
-  const usersObj: any = (state as any)?.users || {};
-  if (usersObj[id]) usersObj[id].bio = cleaned;
-  try {
-    const token = await bpBearer();
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    if (url && anonKey && token) {
-      await fetch(`${url}/rest/v1/profiles?user_id=eq.${encodeURIComponent(id)}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json", apikey: anonKey, Authorization: `Bearer ${token}`, Prefer: "return=minimal" },
-        body: JSON.stringify({ bio: cleaned }),
-      });
-    }
-  } catch {}
-  notify("Bio save ho gaya", "ok");
-  return true;
-})(profileBioDraft);
-                          if (ok) setEditingProfileBio(false);
-                        }}
-                        className="px-3.5 py-1.5 rounded-lg bg-emerald-500 text-slate-950 text-xs font-semibold hover:bg-emerald-400"
-                      >
-                        Save Bio
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setProfileBioDraft("Galaxy Root Admin • BharatPips | Prop Battles, Risk Discipline & Verified Leaderboards.")}
-                        className="ml-2 px-2.5 py-1.5 rounded-lg bg-[#171e2e] border border-[#242d40] text-[11px] text-amber-300 hover:bg-[#1f283d]"
-                      >
-                        Admin Bio Preset
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
+              
                     </div>
                     <button
                       type="button"
@@ -3197,7 +3204,12 @@ const ok = await (async (rawBio: string) => {
               <div className="space-y-5">
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                   <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4">
-                    <div className="text-xs text-slate-400">Total Registrations</div>
+                    <div className="text-xs text-slate-400">Total Registrations
+        {String((matchedUser as any)?.bio || "").trim() ? (
+          <p data-bp-search-bio className="mt-2 text-xs text-slate-300 whitespace-pre-line break-words">
+            {String((matchedUser as any).bio)}
+          </p>
+        ) : null}</div>
                     <div className="text-2xl font-bold text-white mt-1">{totalUsers}</div>
                   </div>
                   <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4">
@@ -3357,7 +3369,11 @@ const ok = await (async (rawBio: string) => {
                               ) : (
                                 <div className="w-12 h-12 rounded-xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center font-mono text-sm font-bold text-emerald-300 shrink-0">
                                   {initials}
-                                </div>
+                                
+        <div data-bp-inspect-bio className="mt-2 rounded-lg bg-[#0d1118] border border-[#242d40] px-3 py-2 text-xs text-slate-200 whitespace-pre-line break-words">
+          <span className="font-mono text-[10px] text-slate-400 block mb-0.5">Bio</span>
+          {String((targetU as any)?.bio || "").trim() || "No bio set"}
+        </div></div>
                               )}
                               <div className="min-w-0">
                                 <div className="flex flex-wrap items-center gap-2">
