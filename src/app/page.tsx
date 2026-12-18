@@ -251,6 +251,7 @@ const bpLoadBioLocal = (id: string) => {
   };
   const [profileBioDraft, setProfileBioDraft] = useState("");
   const [editingProfileBio, setEditingProfileBio] = useState(false);
+  const [bioHydrateTick, setBioHydrateTick] = useState(0);
 
   const [chartArenaType, setChartArenaType] = useState<"competition" | "battle">("competition");
   const [selectedSymbol, setSelectedSymbol] = useState<string>("BTCUSDT");
@@ -328,7 +329,7 @@ const bpLoadBioLocal = (id: string) => {
             if (dbBio) bpSaveBioLocal(id, dbBio);
           }
         }
-        if (alive) setProfileBioDraft((d) => d);
+        if (alive) setBioHydrateTick((t) => t + 1);
       } catch {}
     })();
     return () => { alive = false; };
@@ -349,7 +350,7 @@ const bpLoadBioLocal = (id: string) => {
         panNumber: me.kyc.panNumber || "",
         email: me.kyc.email || authUser?.email || "",
         mobile: me.kyc.mobile || "",
-        cityState: me.kyc.cityState || "",
+        cityState: me.kyc.cityState || "", phoneNumber: "",
         instagramId: me.kyc.instagramId || "",
       });
     }
@@ -806,6 +807,7 @@ return (
       const res = await updateKycEditableDetails({
         fullName: kycForm.fullName,
         cityState: kycForm.cityState,
+      phoneNumber: kycForm.phoneNumber || "",
         instagramId: kycForm.instagramId,
       });
       if (res.ok) setEditingKycDetails(false);
@@ -3502,19 +3504,7 @@ return (
       {String((targetU as any)?.bio || "").trim() || "No bio set"}
     </div>
   </div>
-</div>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                              {profileExtras.map(([label, val]) => (
-                                <div key={String(label)} className="flex items-center justify-between gap-2 border-b border-[#242d40]/50 pb-1">
-                                  <span className="text-slate-400">{label}</span>
-                                  <span className="font-mono text-slate-100 text-right break-all">{String(val)}</span>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-
-                          <div className="rounded-xl bg-[#0d1118] border border-[#242d40] p-3 space-y-2">
-                            <div className="text-xs font-semibold text-white">All KYC Fields</div>
+</div><div className="text-xs font-semibold text-white">All KYC Fields</div>
                             {flatKyc.length === 0 ? (
                               <p className="text-xs text-slate-400">No KYC fields submitted.</p>
                             ) : (
