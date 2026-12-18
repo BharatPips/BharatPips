@@ -1261,8 +1261,7 @@ return (
                           <button
                             key={av.id}
                             type="button"
-                            onClick={() =>
-                onClick={() => setProfileAvatarInput(av.id)}
+                            onClick={() => setProfileAvatarInput(av.id)}
                             className={`flex flex-col items-center p-1.5 rounded-lg border transition ${
                               active
                                 ? "bg-emerald-500/20 border-[#E5C667] text-slate-100"
