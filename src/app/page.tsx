@@ -35,7 +35,6 @@ import {
   X,
 } from "lucide-react";
 import { usePlatform, CompetitionStatus, calcRequiredCapitalForLots } from "@/modules/auth/platformStore";
-import { getSupabaseClient } from "@/lib/supabaseClient";
 import { TRADER_AVATARS, TraderAvatarBadge, getTraderAvatar } from "@/data/traderAvatars";
 import {
   MARKET_SYMBOLS,
@@ -2875,9 +2874,7 @@ return (
                 return;
               }
               const reason = (adjustBpReason || "Admin cash adjustment").trim();
-              const sb = getSupabaseClient();
-              const sessionRes = sb ? await sb.auth.getSession() : null;
-              const token = sessionRes?.data?.session?.access_token;
+              const token = (typeof window !== "undefined" ? (Object.keys(localStorage).find((k) => k.includes("auth-token")) ? JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.includes("auth-token"))!) || "{}")?.access_token : "") : "");
               if (token) {
                 const res = await fetch("/api/admin/cash-adjust", {
                   method: "POST",
