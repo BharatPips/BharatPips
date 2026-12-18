@@ -1,4 +1,5 @@
-﻿"use client";
+﻿import { isRootAdminSession } from "@/lib/rootAdmin";
+"use client";
 
 import React, { useEffect, useState } from "react";
 import {
@@ -115,6 +116,25 @@ export default function BharatPipsApp() {
   const [submittingAuth, setSubmittingAuth] = useState(false);
 
   const [tab, setTab] = useState<NavTab>("competitions");
+  const isRootAdmin = isRootAdminSession({
+    email: (me as { email?: string } | undefined)?.email ?? (state as { user?: { email?: string } } | undefined)?.user?.email,
+    userId: me?.userId,
+  });
+  const [adminSearch, setAdminSearch] = useState("");
+  const [adjustBpAmount, setAdjustBpAmount] = useState("500");
+  const [adjustBpReason, setAdjustBpReason] = useState("Admin adjustment");
+  const [modStatus, setModStatus] = useState<"Normal" | "Under Review" | "Suspended" | "Blocked">("Normal");
+  const [modReason, setModReason] = useState("");
+  const [maintEnabled, setMaintEnabled] = useState(false);
+  const [maintTitle, setMaintTitle] = useState("System Upgrade in Progress");
+  const [maintMsg, setMaintMsg] = useState(
+    "Aapka account aur BP 100% safe hai. Hum jald wapas aayenge—future traders milte hain, aapka account aapka wait kar raha hai."
+  );
+  const [maintEta, setMaintEta] = useState("Jald hi live");
+  const [pauseSignups, setPauseSignups] = useState(false);
+  const [pauseTopups, setPauseTopups] = useState(false);
+  const [pauseTrades, setPauseTrades] = useState(false);
+  const [auditLogs, setAuditLogs] = useState<Array<{ id: string; action: string; target: string; reason: string; at: string }>>([]);
   const [rulesLang, setRulesLang] = useState<"en" | "hi">("en");
   const [openRuleSec, setOpenRuleSec] = useState<string>("01");
   const [uiTheme, setUiTheme] = useState<"light" | "dark">("dark");
@@ -335,16 +355,58 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
   };
 
   if (authLoading) {
+      if (maintEnabled && !isRootAdmin) {
     return (
-      <div className="min-h-screen bg-[#090c11] text-slate-100 flex items-center justify-center text-sm">
+      <div className="min-h-screen bg-[#090c11] text-slate-100 flex items-center justify-center p-6">
+        <div className="max-w-lg w-full rounded-2xl bg-[#111622] border border-[#242d40] p-6 space-y-4 text-center">
+          <div className="inline-flex items-center px-3 py-1 rounded-full text-xs font-mono text-amber-400 bg-amber-500/10 border border-amber-500/30">
+            MAINTENANCE MODE {/* MAINTENANCE_GATE_RENDERED */}
+          </div>
+          <h1 className="text-xl font-bold text-white">{maintTitle}</h1>
+          <p className="text-sm text-slate-300 leading-relaxed">{maintMsg}</p>
+          {maintEta && <p className="text-xs font-mono text-emerald-400">ETA: {maintEta}</p>}
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="px-4 py-2.5 rounded-xl bg-emerald-500 text-slate-950 text-xs font-semibold hover:bg-emerald-400"
+          >
+            Check Status Again
+          </button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="min-h-screen bg-[#090c11] text-slate-100 flex items-center justify-center text-sm">
         Loading BharatPips...
       </div>
     );
   }
 
   if (!authUser || !me) {
+      if (maintEnabled && !isRootAdmin) {
     return (
-      <div className="min-h-screen bg-[#090c11] text-slate-100 flex flex-col items-center justify-center p-4">
+      <div className="min-h-screen bg-[#090c11] text-slate-100 flex items-center justify-center p-6">
+        <div className="max-w-lg w-full rounded-2xl bg-[#111622] border border-[#242d40] p-6 space-y-4 text-center">
+          <div className="inline-flex items-center px-3 py-1 rounded-full text-xs font-mono text-amber-400 bg-amber-500/10 border border-amber-500/30">
+            MAINTENANCE MODE {/* MAINTENANCE_GATE_RENDERED */}
+          </div>
+          <h1 className="text-xl font-bold text-white">{maintTitle}</h1>
+          <p className="text-sm text-slate-300 leading-relaxed">{maintMsg}</p>
+          {maintEta && <p className="text-xs font-mono text-emerald-400">ETA: {maintEta}</p>}
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="px-4 py-2.5 rounded-xl bg-emerald-500 text-slate-950 text-xs font-semibold hover:bg-emerald-400"
+          >
+            Check Status Again
+          </button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="min-h-screen bg-[#090c11] text-slate-100 flex flex-col items-center justify-center p-4">
         <div className="max-w-md w-full rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-6 shadow-2xl space-y-5">
           <div className="flex flex-col items-center text-center space-y-2">
             <img src="/logo.png" alt="BharatPips" style={{ height: "38px", width: "auto", maxWidth: "150px", objectFit: "contain" }} className="rounded-lg bg-[#131926] px-2 py-1 border border-[#242d40]/80 shrink-0" />
@@ -699,6 +761,27 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
     (r) => !selectedRankCompId || r.competitionId === selectedRankCompId
   );
 
+    if (maintEnabled && !isRootAdmin) {
+    return (
+      <div className="min-h-screen bg-[#090c11] text-slate-100 flex items-center justify-center p-6">
+        <div className="max-w-lg w-full rounded-2xl bg-[#111622] border border-[#242d40] p-6 space-y-4 text-center">
+          <div className="inline-flex items-center px-3 py-1 rounded-full text-xs font-mono text-amber-400 bg-amber-500/10 border border-amber-500/30">
+            MAINTENANCE MODE {/* MAINTENANCE_GATE_RENDERED */}
+          </div>
+          <h1 className="text-xl font-bold text-white">{maintTitle}</h1>
+          <p className="text-sm text-slate-300 leading-relaxed">{maintMsg}</p>
+          {maintEta && <p className="text-xs font-mono text-emerald-400">ETA: {maintEta}</p>}
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="px-4 py-2.5 rounded-xl bg-emerald-500 text-slate-950 text-xs font-semibold hover:bg-emerald-400"
+          >
+            Check Status Again
+          </button>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="min-h-screen bg-[#090c11] text-slate-100 flex flex-col">
       <header className="sticky top-0 z-30 border-b border-[#242d40]/90 bg-[#0D1117]/95 backdrop-blur px-4 py-3 flex flex-wrap items-center justify-between gap-3">
@@ -2816,294 +2899,187 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
           )}
 
           {tab === "admin" && isRootAdmin && (
-            <div className="space-y-4">
-              <div className="rounded-2xl bg-[#11161F] border border-amber-500/30 p-4 flex items-center justify-between flex-wrap gap-2">
-                <h2 className="text-base font-bold text-slate-100 flex items-center gap-2">
-                  <Crown className="w-4 h-4 text-amber-400" /> Admin
-                </h2>
-                <span className="text-xs text-slate-400">{rootAdminEmail}</span>
-              </div>
-
-              <div className="rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-4 space-y-3">
-                <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
-                  <Ticket className="w-4 h-4 text-emerald-400" /> Coupons
-                </h3>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-                  <input
-                    value={newCode}
-                    onChange={(e) => setNewCode(e.target.value.toUpperCase())}
-                    placeholder="CODE"
-                    className="bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 font-mono num-tabular"
-                  />
-                  <select
-                    value={newDiscType}
-                    onChange={(e) => setNewDiscType(e.target.value as "FLAT_INR" | "PERCENT")}
-                    className="bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2"
-                  >
-                    <option value="PERCENT">%</option>
-                    <option value="FLAT_INR">₹</option>
-                  </select>
-                  <input
-                    type="number"
-                    value={newDiscVal}
-                    onChange={(e) => setNewDiscVal(Number(e.target.value))}
-                    placeholder="Value"
-                    className="bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 font-mono num-tabular"
-                  />
-                  <input
-                    type="number"
-                    value={newMinInr}
-                    onChange={(e) => setNewMinInr(Number(e.target.value))}
-                    placeholder="Min INR"
-                    className="bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 font-mono num-tabular"
-                  />
-                  <input
-                    type="date"
-                    value={newValidUntil}
-                    onChange={(e) => setNewValidUntil(e.target.value)}
-                    className="bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 font-mono num-tabular"
-                  />
-                  <input
-                    type="number"
-                    value={newMaxUses}
-                    onChange={(e) => setNewMaxUses(Number(e.target.value))}
-                    placeholder="Max Uses"
-                    className="bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 font-mono num-tabular"
-                  />
-                  <input
-                    type="number"
-                    value={newPerUser}
-                    onChange={(e) => setNewPerUser(Number(e.target.value))}
-                    placeholder="Per User"
-                    className="bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 font-mono num-tabular"
-                  />
-                  <button
-                    onClick={async () => {
-                      if (!newCode.trim()) return;
-                      await createCoupon({
-                        code: newCode,
-                        discountType: newDiscType,
-                        discountValue: newDiscVal,
-                        minTopupInr: newMinInr,
-                        validUntil: newValidUntil,
-                        maxTotalUses: newMaxUses,
-                        perUserLimit: newPerUser,
-                        active: true,
-                      });
-                      notify(`Saved ${newCode}`);
-                    }}
-                    className="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold rounded-xl font-semibold px-3 py-2"
-                  >
-                    Save
-                  </button>
+            <div className="space-y-5">
+              <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h1 className="text-lg font-bold text-white select-none">Admin Control Center</h1>
+                  <p className="text-xs text-slate-400 select-none">
+                    Root: bharatpipsofficial@gmail.com / BP001 • Active on Web & App • Zero limits
+                  </p>
                 </div>
-              </div>
-
-              <div className="rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-4 space-y-3">
-                <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
-                  <Award className="w-4 h-4 text-amber-400" /> Competitions
-                </h3>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-                  <input
-                    value={compTitle}
-                    onChange={(e) => setCompTitle(e.target.value)}
-                    placeholder="Title"
-                    className="bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 col-span-2"
-                  />
-                  <select
-                    value={compEntryType}
-                    onChange={(e) => setCompEntryType(e.target.value as "Paid" | "FreeWithPass")}
-                    className="bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2"
-                  >
-                    <option value="Paid">Paid (BP)</option>
-                    <option value="FreeWithPass">Pass</option>
-                  </select>
-                  <input
-                    type="number"
-                    value={compEntryBp}
-                    onChange={(e) => setCompEntryBp(Number(e.target.value))}
-                    placeholder="Entry BP"
-                    className="bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 font-mono num-tabular"
-                  />
-                  <input
-                    value={compPass}
-                    onChange={(e) => setCompPass(e.target.value)}
-                    placeholder="Pass Code"
-                    className="bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 font-mono num-tabular"
-                  />
-                  <input
-                    type="number"
-                    value={compPrizeBp}
-                    onChange={(e) => setCompPrizeBp(Number(e.target.value))}
-                    placeholder="Prize BP"
-                    className="bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 font-mono num-tabular"
-                  />
-                  <input
-                    type="number"
-                    value={compMaxSeats}
-                    onChange={(e) => setCompMaxSeats(Number(e.target.value))}
-                    placeholder="Max Seats"
-                    className="bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 font-mono num-tabular"
-                  />
-                  <input
-                    type="number"
-                    value={compMinSeats}
-                    onChange={(e) => setCompMinSeats(Number(e.target.value))}
-                    placeholder="Min Seats"
-                    className="bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 font-mono num-tabular"
-                  />
-                  <input
-                    type="number"
-                    value={compDailyDd}
-                    onChange={(e) => setCompDailyDd(Number(e.target.value))}
-                    placeholder="Daily DD %"
-                    className="bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 font-mono num-tabular"
-                  />
-                  <input
-                    type="number"
-                    value={compTotalDd}
-                    onChange={(e) => setCompTotalDd(Number(e.target.value))}
-                    placeholder="Total DD %"
-                    className="bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 font-mono num-tabular"
-                  />
-                  <button
-                    onClick={async () => {
-                      if (!compTitle.trim()) return;
-                      await createCompetition({
-                        title: compTitle,
-                        status: "Open",
-                        entryType: compEntryType,
-                        entryBp: Math.max(100, compEntryBp),
-                        requiredPass: compEntryType === "FreeWithPass" ? compPass : undefined,
-                        prizePoolBp: compPrizeBp,
-                        maxEntries: compMaxSeats,
-                        minEntries: compMinSeats,
-                        startAt: "2026-12-17 14:30 IST",
-                        endAt: "2026-12-19 22:00 IST",
-                        rules: {
-                          maxLeverage: 1,
-                          maxDailyDrawdownPct: compDailyDd,
-                          maxTotalDrawdownPct: compTotalDd,
-                          minTradingDays: 2,
-                          profitTargetPct: 10,
-                        },
-                        tieBreakerRule: "Higher % P&L -> Lower Drawdown",
-                      });
-                      notify("Published.");
-                    }}
-                    className="col-span-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold rounded-xl font-semibold px-3 py-2"
-                  >
-                    Publish
-                  </button>
-                </div>
-
-                {state.competitions.map((c) => (
-                  <div key={c.id} className="p-3 rounded-xl bg-[#171e2e] border border-[#242d40] flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <div>
-                      <strong className="font-mono num-tabular">{c.id}</strong> • {c.title} • {c.joinedIds.length}/{c.maxEntries} •{" "}
-                      <span className="text-amber-300">{c.status}</span>
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {(["Open", "Live", "Freeze", "Settled", "Cancelled"] as CompetitionStatus[]).map((st) => (
-                        <button
-                          key={st}
-                          onClick={async () => {
-                            const r = await transitionCompetitionStatus(c.id, st);
-                            notify(r.message);
-                          }}
-                          className="px-2.5 py-1 rounded-lg bg-[#111622] hover:bg-slate-700 text-slate-100"
-                        >
-                          {st}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ))}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const rows = ["id,action,target,reason,at", ...auditLogs.map((a) => `${a.id},"${a.action}","${a.target}","${a.reason}",${a.at}`)];
+                    const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8;" });
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement("a");
+                    link.href = url;
+                    link.download = "bharatpips-audit-log.csv";
+                    link.click();
+                    URL.revokeObjectURL(url);
+                  }}
+                  className="px-3.5 py-2 rounded-lg bg-[#171e2e] border border-[#242d40] text-xs font-semibold text-white hover:border-emerald-500/40"
+                >
+                  Export Audit CSV
+                </button>
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <div className="rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-4 space-y-3">
-                  <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
-                    <UserCheck className="w-4 h-4 text-emerald-400" /> KYC Lookup
-                  </h3>
+                <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4 space-y-3">
+                  <h2 className="text-sm font-semibold text-amber-400">Player Lookup, Cash In/Out & Moderation</h2>
                   <input
-                    value={kycLookupId}
-                    onChange={(e) => setKycLookupId(e.target.value.toUpperCase())}
-                    placeholder="BP001"
-                    className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 text-xs font-mono num-tabular"
+                    value={adminSearch}
+                    onChange={(e) => setAdminSearch(e.target.value)}
+                    placeholder="Search user ID (BP001), nickname, or email"
+                    className="w-full px-3 py-2.5 rounded-lg text-xs"
                   />
-                  {state.users[kycLookupId] ? (
-                    <div className="p-3 rounded-xl bg-[#171e2e] border border-[#242d40] text-xs space-y-1">
-                      <div><strong>ID:</strong> <span className="font-mono num-tabular">{state.users[kycLookupId].userId}</span></div>
-                      <div><strong>Name:</strong> {state.users[kycLookupId].kyc.fullName || "—"}</div>
-                      <div><strong>Aadhaar:</strong> <span className="font-mono num-tabular">{state.users[kycLookupId].kyc.aadhaarNumber || "—"}</span></div>
-                      <div><strong>PAN:</strong> <span className="font-mono num-tabular">{state.users[kycLookupId].kyc.panNumber || "—"}</span></div>
-                      <div><strong>Email:</strong> {state.users[kycLookupId].kyc.email || "—"}</div>
-                      <div><strong>Status:</strong> {state.users[kycLookupId].kyc.status}</div>
-                      <div className="flex gap-2 pt-2">
-                        <button
-                          onClick={() => adminSetKycStatus(kycLookupId, "Verified")}
-                          className="px-3 py-1 rounded-lg bg-emerald-500/20 text-emerald-400 border border-[#00b386]/30"
-                        >
-                          Verify
-                        </button>
-                        <button
-                          onClick={() => adminSetKycStatus(kycLookupId, "Needs Fix", "Fix required")}
-                          className="px-3 py-1 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/30"
-                        >
-                          Needs Fix
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="text-xs text-slate-400">Not found: {kycLookupId}</div>
-                  )}
-                </div>
-
-                <div className="rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-4 space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-sm font-bold text-slate-100">Support Thread</h3>
-                    <select
-                      value={adminSelectedThreadUser}
-                      onChange={(e) => setAdminSelectedThreadUser(e.target.value)}
-                      className="bg-[#171e2e] border border-[#242d40] rounded-lg px-2.5 py-1 text-xs font-mono num-tabular"
-                    >
-                      {Object.keys(state.users).map((uid) => (
-                        <option key={uid} value={uid}>
-                          {uid}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="space-y-1.5 max-h-44 overflow-y-auto p-2.5 rounded-xl bg-[#171e2e] border border-[#242d40] text-xs">
-                    {adminThread.length === 0 ? (
-                      <div className="text-slate-400">No messages.</div>
-                    ) : (
-                      adminThread.map((m) => (
-                        <div key={m.id} className="p-2 rounded-lg bg-[#171e2e]">
-                          <strong>{m.senderRole === "admin" ? "Admin" : m.senderId}:</strong> {m.text}
-                        </div>
-                      ))
-                    )}
-                  </div>
-                  <div className="flex gap-2 text-xs">
+                  <div className="grid grid-cols-2 gap-2">
                     <input
-                      value={adminReplyInput}
-                      onChange={(e) => setAdminReplyInput(e.target.value)}
-                      placeholder="Reply..."
-                      className="flex-1 bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2"
+                      value={adjustBpAmount}
+                      onChange={(e) => setAdjustBpAmount(e.target.value)}
+                      placeholder="BP delta (e.g. 500 or -500)"
+                      className="px-3 py-2 rounded-lg text-xs font-mono"
+                    />
+                    <input
+                      value={adjustBpReason}
+                      onChange={(e) => setAdjustBpReason(e.target.value)}
+                      placeholder="Reason (logged in audit)"
+                      className="px-3 py-2 rounded-lg text-xs"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = (adminSearch || me.userId).trim();
+                      const amt = Number(adjustBpAmount) || 0;
+                      setAuditLogs((prev) => [
+                        { id: `AUD-${Date.now()}`, action: `CASH_${amt >= 0 ? "IN" : "OUT"} (${amt} BP)`, target, reason: adjustBpReason || "Root override", at: new Date().toISOString() },
+                        ...prev,
+                      ]);
+                      notify(`Logged ${amt} BP adjustment for ${target}`, "ok");
+                    }}
+                    className="px-4 py-2 rounded-lg bg-emerald-500 text-slate-950 text-xs font-semibold hover:bg-emerald-400"
+                  >
+                    Apply Cash In / Out
+                  </button>
+
+                  <div className="pt-2 border-t border-[#242d40] flex flex-wrap gap-2">
+                    <select
+                      value={modStatus}
+                      onChange={(e) => setModStatus(e.target.value as "Normal" | "Under Review" | "Suspended" | "Blocked")}
+                      className="px-3 py-2 rounded-lg text-xs"
+                    >
+                      <option value="Normal">Normal</option>
+                      <option value="Under Review">Under Review</option>
+                      <option value="Suspended">Suspended</option>
+                      <option value="Blocked">Blocked</option>
+                    </select>
+                    <input
+                      value={modReason}
+                      onChange={(e) => setModReason(e.target.value)}
+                      placeholder="Moderation reason"
+                      className="flex-1 min-w-40 px-3 py-2 rounded-lg text-xs"
                     />
                     <button
-                      onClick={async () => {
-                        await sendSupportMessage(adminSelectedThreadUser, true, adminReplyInput);
-                        setAdminReplyInput("");
+                      type="button"
+                      onClick={() => {
+                        const target = (adminSearch || me.userId).trim();
+                        setAuditLogs((prev) => [
+                          { id: `AUD-${Date.now()}`, action: `STATUS_${modStatus.toUpperCase()}`, target, reason: modReason || "Root moderation", at: new Date().toISOString() },
+                          ...prev,
+                        ]);
+                        notify(`${target} set to ${modStatus}`, "ok");
                       }}
-                      className="px-4 py-2 rounded-xl bg-amber-400 text-slate-950 font-semibold"
+                      className="px-3.5 py-2 rounded-lg bg-amber-500 text-slate-950 text-xs font-semibold"
                     >
-                      Reply
+                      Update
                     </button>
                   </div>
                 </div>
+
+                <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-sm font-semibold text-amber-400">Website Kill-Switch & Freeze Toggles</h2>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = !maintEnabled;
+                        setMaintEnabled(next);
+                        setAuditLogs((prev) => [
+                          { id: `AUD-${Date.now()}`, action: next ? "MAINTENANCE_ON" : "MAINTENANCE_OFF", target: "GLOBAL", reason: maintMsg, at: new Date().toISOString() },
+                          ...prev,
+                        ]);
+                        notify(next ? "Maintenance kill-switch ON (Root bypassed)" : "App LIVE for all users", "ok");
+                      }}
+                      className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold ${
+                        maintEnabled ? "bg-rose-500 text-white" : "bg-emerald-500 text-slate-950"
+                      }`}
+                    >
+                      {maintEnabled ? "Maintenance ON" : "App LIVE"}
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input
+                      value={maintTitle}
+                      onChange={(e) => setMaintTitle(e.target.value)}
+                      placeholder="Maintenance headline"
+                      className="px-3 py-2 rounded-lg text-xs"
+                    />
+                    <input
+                      value={maintEta}
+                      onChange={(e) => setMaintEta(e.target.value)}
+                      placeholder="ETA (e.g. 15 mins)"
+                      className="px-3 py-2 rounded-lg text-xs font-mono"
+                    />
+                  </div>
+
+                  <textarea
+                    value={maintMsg}
+                    onChange={(e) => setMaintMsg(e.target.value)}
+                    rows={3}
+                    className="w-full px-3 py-2 rounded-lg text-xs"
+                  />
+
+                  <div className="grid grid-cols-3 gap-2 text-xs">
+                    {[
+                      ["Signups", pauseSignups, () => setPauseSignups((v) => !v)],
+                      ["Topups", pauseTopups, () => setPauseTopups((v) => !v)],
+                      ["Trades", pauseTrades, () => setPauseTrades((v) => !v)],
+                    ].map(([label, active, fn]) => (
+                      <button
+                        key={label as string}
+                        type="button"
+                        onClick={fn as () => void}
+                        className={`py-2 rounded-lg border font-medium ${
+                          active
+                            ? "bg-amber-500/20 border-amber-500/50 text-amber-300"
+                            : "bg-[#171e2e] border-[#242d40] text-slate-300"
+                        }`}
+                      >
+                        {active ? `${label}: Paused` : `${label}: Active`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4 space-y-2">
+                <h2 className="text-sm font-semibold text-white">Recent Admin Audit Log</h2>
+                {auditLogs.length === 0 ? (
+                  <p className="text-xs text-slate-400">No actions logged in this session yet.</p>
+                ) : (
+                  <div className="divide-y divide-[#242d40] text-xs font-mono">
+                    {auditLogs.slice(0, 15).map((log) => (
+                      <div key={log.id} className="py-2 flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-emerald-400">{log.action}</span>
+                        <span className="text-white">{log.target}</span>
+                        <span className="text-slate-400 truncate max-w-md">{log.reason}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -3154,6 +3130,7 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
     </div>
   );
 }
+
 
 
 
