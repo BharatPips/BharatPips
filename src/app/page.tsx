@@ -209,6 +209,45 @@ const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } 
   const [inspectedUserId, setInspectedUserId] = useState<string | null>(null);
   const [likesDeltaInput, setLikesDeltaInput] = useState("10");
   const [bioDraft, setBioDraft] = useState("");
+  const bpNextUserId = (existingIds: string[]) => {
+  let maxNum = 0;
+  for (const raw of existingIds || []) {
+    const m = String(raw || "").trim().toUpperCase().match(/^BP(\d+)$/);
+    if (m) {
+      const n = Number(m[1]);
+      if (Number.isFinite(n) && n > maxNum) maxNum = n;
+    }
+  }
+  const next = maxNum + 1;
+  const width = Math.max(3, String(next).length);
+  return "BP" + String(next).padStart(width, "0");
+};
+  const bpSaveGenderLocal = (id: string, gender: string) => {
+  try {
+    if (typeof window === "undefined") return;
+    const g = String(gender || "").toLowerCase();
+    if (g === "male" || g === "female") {
+      window.localStorage.setItem("bp_gender_" + String(id || "").toUpperCase(), g);
+    } else {
+      window.localStorage.removeItem("bp_gender_" + String(id || "").toUpperCase());
+    }
+  } catch {}
+};
+const bpLoadGenderLocal = (id: string) => {
+  try {
+    if (typeof window === "undefined") return "";
+    const g = (window.localStorage.getItem("bp_gender_" + String(id || "").toUpperCase()) || "").toLowerCase();
+    return g === "male" || g === "female" ? g : "";
+  } catch {
+    return "";
+  }
+};
+const bpGenderSymbol = (gender: unknown) => {
+  const g = String(gender || "").trim().toLowerCase();
+  if (g === "male" || g === "m") return "♂";
+  if (g === "female" || g === "f") return "♀";
+  return "";
+};
   const bpSavePhoneLocal = (id: string, phone: string) => {
   try {
     if (typeof window === "undefined") return;
@@ -322,7 +361,7 @@ const bpLoadBioLocal = (id: string) => {
         const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
         const token = typeof bpBearer === "function" ? await bpBearer() : "";
         if (!url || !anonKey) return;
-        const res = await fetch(`${url}/rest/v1/profiles?select=user_id,bio,phone`, {
+        const res = await fetch(`${url}/rest/v1/profiles?select=user_id,bio,gender,phone,gender`, {
           headers: {
             apikey: anonKey,
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -336,6 +375,14 @@ const bpLoadBioLocal = (id: string) => {
           if (!id) continue;
           const dbBio = String(r?.bio || "").trim();
           const dbPhone = String(r?.phone || "").trim();
+          const dbGender = String(r?.gender || "").trim().toLowerCase();
+          const localGender = typeof bpLoadGenderLocal === "function" ? bpLoadGenderLocal(id) : "";
+          const chosenGender = (dbGender === "male" || dbGender === "female") ? dbGender : localGender;
+          if (chosenGender) {
+            if (!usersObj[id]) usersObj[id] = { userId: id };
+            usersObj[id].gender = chosenGender;
+            if (dbGender === "male" || dbGender === "female") bpSaveGenderLocal(id, dbGender);
+          }
           const localPhone = typeof bpLoadPhoneLocal === "function" ? bpLoadPhoneLocal(id) : "";
           const chosenPhone = dbPhone || localPhone;
           if (chosenPhone) {
@@ -2832,6 +2879,62 @@ return (
                       >
                         <div className="flex items-center gap-3">
                           <span className="font-mono text-xs text-amber-400">{sec.id}</span>
+        <span data-bp-gender-badge className="inline-flex items-center gap-1 ml-1.5 align-middle">
+          {(() => {
+            const _id = String(((state as any)?.currentUserId || (state as any)?.activeUserId || Object.keys((state as any)?.users || {})[0] || "BP001")).trim().toUpperCase();
+            const _u: any = (state as any)?.users?.[_id] || {};
+            const _cur = String(_u?.gender || (typeof bpLoadGenderLocal === "function" ? bpLoadGenderLocal(_id) : "") || "").toLowerCase();
+            const _sym = bpGenderSymbol(_cur);
+            const saveG = async (nextG: "male" | "female") => {
+              const val = _cur === nextG ? "" : nextG;
+              if ((state as any)?.users?.[_id]) (state as any).users[_id].gender = val;
+              bpSaveGenderLocal(_id, val);
+              setBioHydrateTick((t) => t + 1);
+              try {
+                const token = await bpBearer();
+                const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+                const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+                if (url && anonKey && token) {
+                  await fetch(`${url}/rest/v1/profiles?user_id=eq.${encodeURIComponent(_id)}`, {
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json", apikey: anonKey, Authorization: `Bearer ${token}`, Prefer: "return=minimal" },
+                    body: JSON.stringify({ gender: val || null }),
+                  });
+                }
+              } catch {}
+            };
+            return (
+              <>
+                {_sym ? (
+                  <span
+                    title={_cur === "male" ? "Male" : "Female"}
+                    className={`inline-flex items-center justify-center h-6 w-6 rounded-md border text-xs font-bold ${_cur === "male" ? "bg-sky-500/15 border-sky-400/40 text-sky-300" : "bg-pink-500/15 border-pink-400/40 text-pink-300"}`}
+                  >
+                    {_sym}
+                  </span>
+                ) : null}
+                <button
+                  type="button"
+                  aria-label="Male"
+                  title="Male"
+                  onClick={() => saveG("male")}
+                  className={`inline-flex items-center justify-center h-6 w-6 rounded-md border text-xs ${_cur === "male" ? "bg-sky-500/25 border-sky-400 text-sky-200" : "bg-[#111622] border-[#242d40] text-slate-400 hover:text-sky-300"}`}
+                >
+                  ♂
+                </button>
+                <button
+                  type="button"
+                  aria-label="Female"
+                  title="Female"
+                  onClick={() => saveG("female")}
+                  className={`inline-flex items-center justify-center h-6 w-6 rounded-md border text-xs ${_cur === "female" ? "bg-pink-500/25 border-pink-400 text-pink-200" : "bg-[#111622] border-[#242d40] text-slate-400 hover:text-pink-300"}`}
+                >
+                  ♀
+                </button>
+              </>
+            );
+          })()}
+        </span>
                           <span className="text-sm font-semibold text-white">
                             {rulesLang === "en" ? sec.titleEn : sec.titleHi}
                           </span>
@@ -3238,7 +3341,7 @@ return (
               if (!targetId || rawAmt <= 0) {
                 notify("Target BP ID aur valid BP amount daalo", "err");
                 return;
-              }
+              }{(() => { const g = (matchedUser as any)?.gender || (typeof bpLoadGenderLocal === "function" ? bpLoadGenderLocal((matchedUser as any)?.userId || "") : ""); const sym = bpGenderSymbol(g); return sym ? <span data-bp-search-gender className={`ml-1.5 inline-flex items-center justify-center h-5 w-5 rounded border text-[11px] font-bold ${g === "male" ? "bg-sky-500/15 border-sky-400/40 text-sky-300" : "bg-pink-500/15 border-pink-400/40 text-pink-300"}`}>{sym}</span> : null; })()}
               const deltaBp = dir === "IN" ? rawAmt : -rawAmt;
               const reason = (cashReasonInput || (dir === "IN" ? "Admin Cash In" : "Admin Cash Out")).trim();
               const token = await bpBearer();
@@ -3460,7 +3563,7 @@ return (
                             <div className="flex items-center gap-3 min-w-0">
                               {avatarSrc && (String(avatarSrc).startsWith("http") || String(avatarSrc).startsWith("data:image")) ? (
                                 <img
-                                  src={String(avatarSrc)}
+                                  src={String(avatarSrc)}{(() => { const g = (targetU as any)?.gender || (typeof bpLoadGenderLocal === "function" ? bpLoadGenderLocal((targetU as any)?.userId || "") : ""); const sym = bpGenderSymbol(g); return sym ? <span data-bp-inspect-gender className={`ml-1.5 inline-flex items-center justify-center h-5 w-5 rounded border text-[11px] font-bold ${g === "male" ? "bg-sky-500/15 border-sky-400/40 text-sky-300" : "bg-pink-500/15 border-pink-400/40 text-pink-300"}`}>{sym}</span> : null; })()}
                                   alt={targetU.nickname || targetU.userId}
                                   className="w-12 h-12 rounded-xl object-cover border border-[#242d40] shrink-0"
                                 />
