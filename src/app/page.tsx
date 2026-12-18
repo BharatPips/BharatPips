@@ -3062,7 +3062,7 @@ return (
                             <td className="py-2.5 pr-3 font-mono text-sky-300">{(matchedUser.kyc && matchedUser.kyc.status) || "Unverified"}</td>
                             <td className="py-2.5 pr-3 font-mono text-amber-300">{((matchedUser as any).accountStatus || "ACTIVE")}</td>
                             <td className="py-2.5 flex flex-wrap gap-1.5">
-                              <button type="button" onClick={() => setCashTargetId(matchedUser.userId)} className="px-2.5 py-1 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[11px]">Inspect</button>
+                              <button type="button" onClick={() => { setCashTargetId(matchedUser.userId); setInspectedUserId(matchedUser.userId); setKycAdminNote((matchedUser as any)?.kyc?.adminNote || (matchedUser as any)?.kyc?.note || ""); }} className="px-2.5 py-1 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[11px]">Inspect</button>
                               <button type="button" onClick={async () => { await adminSetKycStatus(matchedUser.userId, "Verified", kycAdminNote || "Approved by admin"); const token = await getBearer(); if (token) await fetch("/api/admin/kyc", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ targetUserId: matchedUser.userId, status: "Verified", adminNote: kycAdminNote || "Approved by admin" }) }); notify(`${matchedUser.userId} KYC Verified`, "ok"); }} className="px-2.5 py-1 rounded bg-sky-500/20 border border-sky-500/40 text-sky-300 text-[11px]">Verify KYC</button>
                             </td>
                           </tr>
@@ -3071,6 +3071,140 @@ return (
                       <input value={kycAdminNote} onChange={(e) => setKycAdminNote(e.target.value)} placeholder="KYC review note / reason" className="w-full px-3 py-1.5 rounded-lg text-xs" />
                     </div>
                   )}
+                  {inspectedUserId && (() => {
+                    const targetU: any = (state.users as any)?.[inspectedUserId] || matchedUser;
+                    if (!targetU) return null;
+                    const kycObj: any = targetU.kyc || {};
+                    const extraEntries = Object.entries(kycObj).filter(
+                      ([k, v]) => v !== null && v !== undefined && v !== "" && typeof v !== "object"
+                    );
+                    const profileExtras = [
+                      ["Bio", targetU.bio],
+                      ["Likes", targetU.likesCount ?? targetU.likes],
+                      ["Country", targetU.country],
+                      ["Phone", targetU.phone || kycObj.phone],
+                      ["Joined", targetU.createdAt || targetU.created_at],
+                      ["Last Active", targetU.lastActiveAt || targetU.last_active_at || targetU.updatedAt],
+                    ].filter(([, v]) => v !== undefined && v !== null && String(v).trim() !== "");
+
+                    return (
+                      <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+                        <div className="w-full max-w-2xl rounded-2xl bg-[#111622] border border-[#242d40] p-5 space-y-4 max-h-[85vh] overflow-y-auto">
+                          <div className="flex items-start justify-between gap-3 border-b border-[#242d40] pb-3">
+                            <div>
+                              <div className="flex items-center gap-2">
+                                <span className="font-mono text-sm font-bold text-emerald-400">{targetU.userId}</span>
+                                <span className="text-base font-semibold text-white">{targetU.nickname || "—"}</span>
+                                <span className="px-2 py-0.5 rounded text-[11px] font-mono bg-[#171e2e] border border-[#242d40] text-amber-300">
+                                  {targetU.accountStatus || "ACTIVE"}
+                                </span>
+                              </div>
+                              <p className="text-xs text-slate-400 mt-0.5">{kycObj.email || targetU.email || "No email on profile"}</p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setInspectedUserId(null)}
+                              className="px-3 py-1 rounded-lg bg-[#171e2e] border border-[#242d40] text-xs text-slate-200 hover:bg-[#1f283d]"
+                            >
+                              Close
+                            </button>
+                          </div>
+
+                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
+                            <div className="rounded-xl bg-[#0d1118] border border-[#242d40] p-3">
+                              <div className="text-slate-400">BP Balance</div>
+                              <div className="text-base font-mono font-bold text-emerald-400 mt-0.5">{Number(targetU.bpBalance || 0)} BP</div>
+                            </div>
+                            <div className="rounded-xl bg-[#0d1118] border border-[#242d40] p-3">
+                              <div className="text-slate-400">KYC Status</div>
+                              <div className="text-base font-mono font-bold text-sky-300 mt-0.5">{kycObj.status || "Unverified"}</div>
+                            </div>
+                            <div className="rounded-xl bg-[#0d1118] border border-[#242d40] p-3">
+                              <div className="text-slate-400">User ID Key</div>
+                              <div className="text-xs font-mono text-slate-200 mt-1 break-all">{targetU.id || targetU.userId}</div>
+                            </div>
+                          </div>
+
+                          {profileExtras.length > 0 && (
+                            <div className="rounded-xl bg-[#0d1118] border border-[#242d40] p-3 space-y-2">
+                              <div className="text-xs font-semibold text-white">Profile Details</div>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                                {profileExtras.map(([label, val]) => (
+                                  <div key={String(label)} className="flex items-center justify-between gap-2 border-b border-[#242d40]/50 pb-1">
+                                    <span className="text-slate-400">{label}</span>
+                                    <span className="font-mono text-slate-100 text-right break-all">{String(val)}</span>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
+                          <div className="rounded-xl bg-[#0d1118] border border-[#242d40] p-3 space-y-2">
+                            <div className="text-xs font-semibold text-white">KYC Details</div>
+                            {extraEntries.length === 0 ? (
+                              <p className="text-xs text-slate-400">No extra KYC fields submitted.</p>
+                            ) : (
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                                {extraEntries.map(([k, v]) => (
+                                  <div key={k} className="flex items-center justify-between gap-2 border-b border-[#242d40]/50 pb-1">
+                                    <span className="text-slate-400 font-mono">{k}</span>
+                                    <span className="font-mono text-slate-100 text-right break-all">{String(v)}</span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="space-y-2">
+                            <input
+                              value={kycAdminNote}
+                              onChange={(e) => setKycAdminNote(e.target.value)}
+                              placeholder="KYC review note / reason"
+                              className="w-full px-3 py-2 rounded-lg text-xs"
+                            />
+                            <div className="flex flex-wrap gap-2">
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await adminSetKycStatus(targetU.userId, "Verified", kycAdminNote || "Approved by admin");
+                                  const token = await getBearer();
+                                  if (token) {
+                                    await fetch("/api/admin/kyc", {
+                                      method: "POST",
+                                      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+                                      body: JSON.stringify({ targetUserId: targetU.userId, status: "Verified", adminNote: kycAdminNote || "Approved by admin" }),
+                                    });
+                                  }
+                                  notify(`${targetU.userId} KYC Verified`, "ok");
+                                }}
+                                className="px-3.5 py-2 rounded-lg bg-emerald-500 text-slate-950 text-xs font-semibold hover:bg-emerald-400"
+                              >
+                                Verify KYC
+                              </button>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await adminSetKycStatus(targetU.userId, "Rejected", kycAdminNote || "Rejected by admin");
+                                  const token = await getBearer();
+                                  if (token) {
+                                    await fetch("/api/admin/kyc", {
+                                      method: "POST",
+                                      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+                                      body: JSON.stringify({ targetUserId: targetU.userId, status: "Rejected", adminNote: kycAdminNote || "Rejected by admin" }),
+                                    });
+                                  }
+                                  notify(`${targetU.userId} KYC Rejected`, "err");
+                                }}
+                                className="px-3.5 py-2 rounded-lg bg-rose-500 text-white text-xs font-semibold hover:bg-rose-400"
+                              >
+                                Reject KYC
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4 space-y-3">
