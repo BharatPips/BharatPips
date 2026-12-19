@@ -13,8 +13,8 @@ export async function POST(req: NextRequest) {
     data = Object.fromEntries(form.entries()) as Record<string, string>;
   }
 
-  const salt = process.env.PAYU_MERCHANT_SALT || "";
-  const key = data.key || process.env.PAYU_MERCHANT_KEY || "";
+  const salt = (process.env.PAYU_MERCHANT_SALT || "").trim();
+  const key = (data.key || process.env.PAYU_MERCHANT_KEY || "").trim();
   const txnid = data.txnid || "";
   const amount = data.amount || "";
   const productinfo = data.productinfo || "";
@@ -27,9 +27,9 @@ export async function POST(req: NextRequest) {
   const sbUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const sbKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-  // Verify reverse hash when PayU sends a hash
+  // Reverse hash: salt|status|udf5|udf4|udf3|udf2|udf1|email|firstname|productinfo|amount|txnid|key
   if (receivedHash && salt) {
-    const reverseStr = `${salt}|${data.status || ""}||||||||||${data.udf1 || ""}|${email}|${firstname}|${productinfo}|${amount}|${txnid}|${key}`;
+    const reverseStr = `${salt}|${data.status || ""}||||||${data.udf1 || ""}|${email}|${firstname}|${productinfo}|${amount}|${txnid}|${key}`;
     const expectedHash = crypto.createHash("sha512").update(reverseStr).digest("hex");
     if (receivedHash !== expectedHash) {
       return NextResponse.json({ error: "Invalid PayU hash" }, { status: 401 });

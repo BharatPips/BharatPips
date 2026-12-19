@@ -9,8 +9,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "userId required" }, { status: 400 });
     }
 
-    const key = process.env.PAYU_MERCHANT_KEY;
-    const salt = process.env.PAYU_MERCHANT_SALT;
+    const key = (process.env.PAYU_MERCHANT_KEY || "").trim();
+    const salt = (process.env.PAYU_MERCHANT_SALT || "").trim();
     if (!key || !salt) {
       return NextResponse.json({ error: "PAYU_MERCHANT_KEY / PAYU_MERCHANT_SALT missing" }, { status: 500 });
     }
@@ -19,11 +19,12 @@ export async function POST(req: NextRequest) {
     const txnid = `BP_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
     const amount = quote.finalTotalInr.toFixed(2);
     const productinfo = `BP_TOPUP_${quote.bpAmount}`;
-    const name = String(firstname || "Trader");
-    const mail = String(email || "trader@bharatpips.in");
+    const name = String(firstname || "Trader").trim();
+    const mail = String(email || "trader@bharatpips.in").trim();
     const udf1 = String(userId).trim().toUpperCase();
 
-    const hashStr = `${key}|${txnid}|${amount}|${productinfo}|${name}|${mail}|${udf1}||||||||||${salt}`;
+    // PayU v1 hash: key|txnid|amount|productinfo|firstname|email|udf1|udf2|udf3|udf4|udf5||||||salt
+    const hashStr = `${key}|${txnid}|${amount}|${productinfo}|${name}|${mail}|${udf1}|||||||||||${salt}`;
     const hash = crypto.createHash("sha512").update(hashStr).digest("hex");
 
     const actionUrl =
