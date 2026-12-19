@@ -182,22 +182,9 @@ export default function BharatPipsApp() {
     visibility: "LIVE" | "HIDDEN";
   }>>([]);
   const [hiddenCompIds, setHiddenCompIds] = useState<string[]>(() => {
-    const id = String(uid || "").trim().toUpperCase();
-    if (typeof window !== "undefined") {
-      try {
-        const map = JSON.parse(localStorage.getItem("bp_user_bios") || "{}");
-        if (map && typeof map === "object") {
-          const hit = map[id] ?? map[String(uid || "").trim()];
-          if (typeof hit === "string" && hit.trim()) return hit;
-        }
-      } catch {}
-    }
-    return String(fallback || "");
-  };
     if (typeof window === "undefined") return [];
     try { return JSON.parse(localStorage.getItem("bp_hidden_comp_ids") || "[]"); } catch { return []; }
   });
-  const [bpBioTick, setBpBioTick] = useState(0);
   const bpGetBio = (uid: any, fallback: any = "") => {
     const id = String(uid || "").trim().toUpperCase();
     if (typeof window !== "undefined") {
@@ -211,6 +198,7 @@ export default function BharatPipsApp() {
     }
     return String(fallback || "");
   };
+  const [bpBioTick, setBpBioTick] = useState(0);
   useEffect(() => {
     const onBio = () => setBpBioTick((t) => t + 1);
     window.addEventListener("bp-bio-updated", onBio);
