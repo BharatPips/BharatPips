@@ -3750,11 +3750,10 @@ return (
                       </div>
                     );
                   })()}
-                <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4 space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <CouponManagerCard />
+                <CouponManagerCard />
 
-<div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <h2 className="text-sm font-semibold text-white">Competition & Rules Builder</h2>
                     <div className="flex flex-wrap gap-1.5 text-[11px]">
                       <button type="button" onClick={() => applyPreset("standard")} className="px-2.5 py-1 rounded bg-[#171e2e] border border-[#242d40] text-slate-200">Standard Preset</button>
