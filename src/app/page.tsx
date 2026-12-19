@@ -2958,7 +2958,7 @@ return (
                 >
                   ♂
                 </span>
-                <button
+                <span role="button" tabIndex={0}
                   type="button"
                   aria-label="Female"
                   title="Female"
@@ -2966,7 +2966,7 @@ return (
                   className={`inline-flex items-center justify-center h-6 w-6 rounded-md border text-xs ${_cur === "female" ? "bg-pink-500/25 border-pink-400 text-pink-200" : "bg-[#111622] border-[#242d40] text-slate-400 hover:text-pink-300"}`}
                 >
                   ♀
-                </button>
+                </span>
               </>
             );
           })()}
