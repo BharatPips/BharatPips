@@ -1,4 +1,6 @@
 ﻿"use client";
+import { AdminCosmeticShowcase } from "@/components/AdminCosmeticShowcase";
+import type { AdminCosmeticId } from "@/lib/adminCosmetics";
 import { getActiveRuleLabels, type CompetitionRulesMap } from "@/lib/competition-rules";
 import { isRootAdminSession } from "@/lib/rootAdmin";
 import React, { useEffect, useState } from "react";
@@ -372,6 +374,7 @@ const bpLoadBioLocal = (id: string) => {
   };
   const [profileBioDraft, setProfileBioDraft] = useState("");
   const [editingProfileBio, setEditingProfileBio] = useState(false);
+  const [adminCosmeticId, setAdminCosmeticId] = useState<"galaxy-root" | "emerald-sovereign" | "obsidian-titan">(() => { try { return (localStorage.getItem("bp_admin_cosmetic") as any) || "galaxy-root"; } catch { return "galaxy-root"; } });
   const [bpToastOffsetX, setBpToastOffsetX] = useState(0);
   const [bpToastStartX, setBpToastStartX] = useState<number | null>(null);
   const [bioHydrateTick, setBioHydrateTick] = useState(0);
@@ -1448,7 +1451,16 @@ return (
               </div>
 
               <form onSubmit={handleProfileSave} className="rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-5 space-y-4">
-                <div className="mt-3 rounded-xl bg-[#111622] border border-[#242d40] p-3.5 space-y-2" data-bp-bio-card="1">
+                              <AdminCosmeticShowcase
+                targetUserId={String((state as any)?.currentUserId || (state as any)?.activeUserId || "BP001")}
+                targetRole={String((me as any)?.role || "admin")}
+                viewerUserId={String((state as any)?.currentUserId || (state as any)?.activeUserId || "BP001")}
+                viewerRole={String((me as any)?.role || "admin")}
+                selectedId={adminCosmeticId}
+                showPicker={true}
+                onSelect={(id: AdminCosmeticId) => { setAdminCosmeticId(id); try { localStorage.setItem("bp_admin_cosmetic", id); window.dispatchEvent(new Event("bp-cosmetic-updated")); } catch {} }}
+              />
+<div className="mt-3 rounded-xl bg-[#111622] border border-[#242d40] p-3.5 space-y-2" data-bp-bio-card="1">
   <div className="flex items-center justify-between gap-2">
     <span className="text-xs font-semibold text-white">Bio</span>
     <button type="button" onClick={() => { const uid = String((state as any)?.currentUserId || (state as any)?.activeUserId || "BP001").toUpperCase(); const cur = (() => { try { const m = JSON.parse(localStorage.getItem("bp_user_bios") || "{}"); return String(m?.[uid] || (state as any)?.users?.[uid]?.bio || ""); } catch { return ""; } })(); setProfileBioDraft(cur); setEditingProfileBio((v) => !v); }} className="text-[11px] font-mono text-sky-400 hover:underline">
