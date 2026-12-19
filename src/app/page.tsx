@@ -2664,26 +2664,7 @@ return (
 <div className="grid grid-cols-1 gap-4">
               
 
-              <div className="rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-5 space-y-3">
-                <h3 className="text-sm font-bold text-slate-100">Ledger ({me.userId})</h3>
-                <div className="space-y-2 max-h-72 overflow-y-auto">
-                  {(state.walletLedger[me.userId] || []).length === 0 ? (
-                    <div className="text-xs text-slate-400">No transactions.</div>
-                  ) : (
-                    (state.walletLedger[me.userId] || []).map((tx) => (
-                      <div key={tx.id} className="p-3 rounded-xl bg-[#171e2e]/90 border border-[#242d40] text-xs flex justify-between">
-                        <div>
-                          <div className="font-semibold text-slate-100">{tx.note}</div>
-                          <div className="text-[11px] text-slate-400">{tx.timestamp}</div>
-                        </div>
-                        <div className={`font-mono num-tabular font-bold tabular-nums ${tx.amountBp >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
-                          {tx.amountBp >= 0 ? `+${tx.amountBp} BP` : `${tx.amountBp} BP`}
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
+              
             </div>
 </>
           )}
