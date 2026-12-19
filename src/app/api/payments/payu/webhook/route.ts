@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
 
   // Reverse hash: salt|status|udf5|udf4|udf3|udf2|udf1|email|firstname|productinfo|amount|txnid|key
   if (receivedHash && salt) {
-    const reverseStr = `${salt}|${data.status || ""}||||||${data.udf1 || ""}|${email}|${firstname}|${productinfo}|${amount}|${txnid}|${key}`;
+    const reverseStr = `${salt}|${data.status || ""}|||||${data.udf1 || ""}|${email}|${firstname}|${productinfo}|${amount}|${txnid}|${key}`;
     const expectedHash = crypto.createHash("sha512").update(reverseStr).digest("hex");
     if (receivedHash !== expectedHash) {
       return NextResponse.json({ error: "Invalid PayU hash" }, { status: 401 });
