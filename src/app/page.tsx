@@ -3948,7 +3948,7 @@ return (
     const res = await fetch("/api/admin/ops", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ kind: "competition_close", competitionId: c.id }),
+      body: JSON.stringify({ kind: "competition_close", id: c.id, competitionId: c.id }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || data?.ok === false) { notify(data?.error || "Close failed", "err"); return; }
@@ -3969,7 +3969,7 @@ return (
     const res = await fetch("/api/admin/ops", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ kind: "competition_delete", competitionId: c.id }),
+      body: JSON.stringify({ kind: "competition_delete", id: c.id, competitionId: c.id }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || data?.ok === false) { notify(data?.error || "Remove failed", "err"); return; }
