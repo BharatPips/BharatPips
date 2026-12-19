@@ -1461,19 +1461,22 @@ return (
       {editingProfileBio ? "Cancel" : (() => { const uid = String((state as any)?.currentUserId || (state as any)?.activeUserId || "BP001").toUpperCase(); let cur = ""; try { const m = JSON.parse(localStorage.getItem("bp_user_bios") || "{}"); cur = String(m?.[uid] || (state as any)?.users?.[uid]?.bio || ""); } catch {} return cur.trim() ? "Edit Bio" : "Add Bio"; })()}
     </button>
   </div>
-    return cur.trim() ? (
-      bpIsAdminBioUser(uid, (state as any)?.users?.[uid]) ? (
-        <div className="relative overflow-hidden rounded-xl border border-amber-400/50 bg-gradient-to-br from-amber-500/15 via-[#171c2b] to-emerald-500/15 p-3.5 shadow-[0_0_28px_rgba(251,191,36,0.16)]">
-          <div className="flex items-center justify-between gap-2 mb-1.5">
-            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono uppercase tracking-wider bg-amber-400/20 text-amber-300 border border-amber-300/40">⚡ Root Admin Bio</span>
-            <span className="text-[10px] font-mono text-emerald-300">Unlimited</span>
-          </div>
-          <p className="text-xs sm:text-[13px] font-medium text-amber-50 whitespace-pre-line break-words leading-relaxed">{cur}</p>
+  {!editingProfileBio ? (() => {
+    const uid = String((state as any)?.currentUserId || (state as any)?.activeUserId || "BP001").toUpperCase();
+    const cur = bpGetBio(uid, (state as any)?.users?.[uid]?.bio || "");
+    if (!cur.trim()) return null;
+    return bpIsAdminBioUser(uid, (state as any)?.users?.[uid]) ? (
+      <div className="relative overflow-hidden rounded-xl border border-amber-400/50 bg-gradient-to-br from-amber-500/15 via-[#171c2b] to-emerald-500/15 p-3.5 shadow-[0_0_28px_rgba(251,191,36,0.16)]">
+        <div className="flex items-center justify-between gap-2 mb-1.5">
+          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono uppercase tracking-wider bg-amber-400/20 text-amber-300 border border-amber-300/40">⚡ Root Admin Bio</span>
+          <span className="text-[10px] font-mono text-emerald-300">Unlimited</span>
         </div>
-      ) : (
-        <p className="text-xs text-slate-200 whitespace-pre-line break-words leading-relaxed">{cur}</p>
-      )
-    ) : null; })() : (
+        <p className="text-xs sm:text-[13px] font-medium text-amber-50 whitespace-pre-line break-words leading-relaxed">{cur}</p>
+      </div>
+    ) : (
+      <p className="text-xs text-slate-200 whitespace-pre-line break-words leading-relaxed">{cur}</p>
+    );
+  })() : (
     <div className="space-y-2">
       <textarea rows={3} maxLength={bpIsAdminBioUser((state as any)?.currentUserId || (state as any)?.activeUserId, me) ? undefined : 300} value={profileBioDraft} onChange={(e) => { const isAdm = bpIsAdminBioUser((state as any)?.currentUserId || (state as any)?.activeUserId, me); setProfileBioDraft(isAdm ? e.target.value : e.target.value.slice(0, 300)); }} placeholder="Apni pasand ka bio likho (max 300 letters)..." className="w-full px-3 py-2 rounded-lg text-xs" />
       <div className="flex flex-wrap items-center justify-between gap-2">
