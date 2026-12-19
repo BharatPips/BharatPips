@@ -216,12 +216,6 @@ export default function BharatPipsApp() {
       return norm;
     } catch { return {}; }
   };
-  const bpGetBio = (uid: any, fallback: any = "") => {
-    const id = String(uid || "").trim().toUpperCase();
-    const map = bpReadBioMap();
-    if (id && typeof map[id] === "string" && map[id].trim()) return map[id];
-    return String(fallback || "");
-  };
   useEffect(() => {
     const onBio = () => setBpBioTick((t) => t + 1);
     window.addEventListener("bp-bio-updated", onBio);
@@ -1483,7 +1477,7 @@ return (
         <span className="text-[11px] font-mono text-slate-400">{bpIsAdminBioUser((state as any)?.currentUserId || (state as any)?.activeUserId, me) ? `${profileBioDraft.length} chars • Unlimited (Admin)` : `${profileBioDraft.length}/300`}</span>
         <div className="flex items-center gap-2">
           <button type="button" onClick={() => setProfileBioDraft(bpIsAdminBioUser((state as any)?.currentUserId || (state as any)?.activeUserId, me) ? "⚡ GALAXY ROOT ADMIN • BHARATPIPS COMMAND\nIndia's cleanest, zero-rigging trading battle arena.\n• KYC Vault & Risk Shield Architect\n• Live Ranks • Fair Rules • Instant Settlements\nChallenge the arena if you can hold drawdown." : "Verified trader @ BharatPips • Risk Shield active • Clean execution.")} className="px-2.5 py-1.5 rounded-lg bg-[#171e2e] border border-[#242d40] text-[11px] text-amber-300 hover:bg-[#1f283d]">Minimal Pro Bio</button>
-          <button type="button" onClick={async () => { const uid = String((state as any)?.currentUserId || (state as any)?.activeUserId || "BP001").trim().toUpperCase(); const cleaned = String(profileBioDraft || "").replace(/\r\n/g, "\n").trim(); if (!bpIsAdminBioUser(uid, (state as any)?.users?.[uid]) && cleaned.length > 300) { notify("Bio 300 letters se zyada nahi ho sakta", "err"); return; } if (typeof bpBlockedBio === "function" && bpBlockedBio(cleaned)) { notify("Bio mein gaali / badword allowed nahi hai", "err"); return; } try { const m = JSON.parse(localStorage.getItem("bp_user_bios") || "{}"); m[uid] = cleaned; localStorage.setItem("bp_user_bios", JSON.stringify(m)); window.dispatchEvent(new Event("bp-bio-updated")); } catch {} if ((state as any)?.users?.[uid]) (state as any).users[uid].bio = cleaned; try { const token = await bpBearer(); const url = process.env.NEXT_PUBLIC_SUPABASE_URL; const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY; if (url && anonKey && token) { await fetch(`${url}/rest/v1/profiles?user_id=eq.${encodeURIComponent(uid)}`, { method: "PATCH", headers: { "Content-Type": "application/json", apikey: anonKey, Authorization: `Bearer ${token}`, Prefer: "return=minimal" }, body: JSON.stringify({ bio: cleaned }) }); } } catch {} notify("Bio save ho gaya", "ok"); setEditingProfileBio(false); }} className="px-3.5 py-1.5 rounded-lg bg-emerald-500 text-slate-950 text-xs font-semibold hover:bg-emerald-400">Save Bio</button>
+          <button type="button" onClick={async () => { const String((state as any)?.currentUserId || (state as any)?.activeUserId || "BP001").trim().toUpperCase() = String((state as any)?.currentUserId || (state as any)?.activeUserId || "BP001").trim().toUpperCase(); const cleaned = String(profileBioDraft || "").replace(/\r\n/g, "\n").trim(); if (!bpIsAdminBioUser(String((state as any)?.currentUserId || (state as any)?.activeUserId || "BP001").trim().toUpperCase(), (state as any)?.users?.[String((state as any)?.currentUserId || (state as any)?.activeUserId || "BP001").trim().toUpperCase()]) && cleaned.length > 300) { notify("Bio 300 letters se zyada nahi ho sakta", "err"); return; } if (typeof bpBlockedBio === "function" && bpBlockedBio(cleaned)) { notify("Bio mein gaali / badword allowed nahi hai", "err"); return; } try { const m = JSON.parse(localStorage.getItem("bp_user_bios") || "{}"); m[String((state as any)?.currentUserId || (state as any)?.activeUserId || "BP001").trim().toUpperCase()] = cleaned; localStorage.setItem("bp_user_bios", JSON.stringify(m)); window.dispatchEvent(new Event("bp-bio-updated")); } catch {} if ((state as any)?.users?.[String((state as any)?.currentUserId || (state as any)?.activeUserId || "BP001").trim().toUpperCase()]) (state as any).users[String((state as any)?.currentUserId || (state as any)?.activeUserId || "BP001").trim().toUpperCase()].bio = cleaned; try { const token = await bpBearer(); const url = process.env.NEXT_PUBLIC_SUPABASE_URL; const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY; if (url && anonKey && token) { await fetch(`${url}/rest/v1/profiles?user_id=eq.${encodeURIComponent(String((state as any)?.currentUserId || (state as any)?.activeUserId || "BP001").trim().toUpperCase())}`, { method: "PATCH", headers: { "Content-Type": "application/json", apikey: anonKey, Authorization: `Bearer ${token}`, Prefer: "return=minimal" }, body: JSON.stringify({ bio: cleaned }) }); } } catch {} notify("Bio save ho gaya", "ok"); setEditingProfileBio(false); }} className="px-3.5 py-1.5 rounded-lg bg-emerald-500 text-slate-950 text-xs font-semibold hover:bg-emerald-400">Save Bio</button>
         </div>
       </div>
     </div>
@@ -3339,7 +3333,7 @@ return (
             const saveUserBio = (targetId: string, rawBio: string) => {
               const id = String(targetId || "").trim().toUpperCase();
               const cleaned = String(rawBio || "").trim();
-              if (!bpIsAdminBioUser(uid, (state as any)?.users?.[uid]) && cleaned.length > 300) {
+              if (!bpIsAdminBioUser(String((state as any)?.currentUserId || (state as any)?.activeUserId || "BP001").trim().toUpperCase(), (state as any)?.users?.[String((state as any)?.currentUserId || (state as any)?.activeUserId || "BP001").trim().toUpperCase()]) && cleaned.length > 300) {
                 notify("Bio 300 letters se zyada nahi ho sakta", "err");
                 return;
               }
