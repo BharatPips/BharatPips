@@ -212,6 +212,7 @@ export default function BharatPipsApp() {
     } catch {}
   }, []);
   useEffect(() => {
+  }, []);
   const isCompVisible = (c: { id?: string; competition_id?: string; status?: string; visibility?: string }) => { const cid = String(c?.id || c?.competition_id || ""); if (!cid) return false; if (hiddenCompIds.includes(cid)) return false; const st = String(c?.status || "").toLowerCase(); const vis = String(c?.visibility || "").toUpperCase(); return st !== "closed" && vis !== "HIDDEN"; };
   const [adminCoupons, setAdminCoupons] = useState<Array<{ code: string; bp: number; usesLeft: number; active: boolean }>>([
     { code: "WELCOME500", bp: 500, usesLeft: 100, active: true },
