@@ -1,5 +1,9 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+const supabaseServer = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+);
 
 async function getAdminClient(req: NextRequest) {
   const authHeader = req.headers.get("authorization") || "";
@@ -128,19 +132,19 @@ export async function POST(req: NextRequest) {
       });
       return NextResponse.json({ ok: true, id });
     }
-      if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+      // removed orphan error guard
       return NextResponse.json({ ok: true });
     if (kind === "competition_close") {
       const id = String(body.id || body.competitionId || "").trim();
       if (!id) return NextResponse.json({ ok: false, error: "Missing id" }, { status: 400 });
-      const { error } = await supabaseAdmin.from("competitions").update({ status: "Closed", visibility: "HIDDEN" }).eq("id", id);
+      const { error } = await supabaseServer.from("competitions").update({ status: "Closed", visibility: "HIDDEN" }).eq("id", id);
       if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
       return NextResponse.json({ ok: true, id, status: "Closed" });
     }
     if (kind === "competition_delete") {
       const id = String(body.id || body.competitionId || "").trim();
       if (!id) return NextResponse.json({ ok: false, error: "Missing id" }, { status: 400 });
-      const { error } = await supabaseAdmin.from("competitions").delete().eq("id", id);
+      const { error } = await supabaseServer.from("competitions").delete().eq("id", id);
       if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
       return NextResponse.json({ ok: true, id, deleted: true });
     }
