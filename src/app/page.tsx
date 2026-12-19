@@ -1313,7 +1313,6 @@ return (
                   </div>
                   </div>
                 </div>
-              </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="p-4 rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl">
