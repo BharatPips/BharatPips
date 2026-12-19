@@ -266,11 +266,7 @@ export function LightweightTradingChart({
       try {
         const __list = Array.isArray(candles) ? candles : [];
         const __last = __list.length ? __list[__list.length - 1] : null;
-        const __live = Number(
-          typeof props !== 'undefined' && typeof (props as any).livePrice === 'number' && Number.isFinite((props as any).livePrice)
-            ? (props as any).livePrice
-            : (__last ? __last.close : NaN)
-        );
+        const __live = Number(__last ? __last.close : NaN);
         const __plotRight = typeof plotW === 'number' ? plotW : Math.max(60, width - 76);
         const __vis = __list.slice(-80);
         const __rawMin = __vis.length ? Math.min(...__vis.map((c) => Number(c.low))) : __live;
