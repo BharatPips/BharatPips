@@ -1388,7 +1388,7 @@ return (
                     </div>
                     <div className="p-3 rounded-xl bg-[#171e2e]/80 border border-[#242d40]">
                       <div className="text-slate-400">Drawdown Alert</div>
-                      <div className="font-mono num-tabular font-bold text-amber-300 mt-1">{me.drawdownAlertPct}% • ₹{Math.round(((Number((currentUser as any)?.bpBalance || 11100) * Number(ddAlertPct || 5)) / 100)).toLocaleString("en-IN")}</div>
+                      <div className="font-mono num-tabular font-bold text-amber-300 mt-1">{me.drawdownAlertPct}% • ₹{Math.round(((Number(me.bpBalance || 11100) * Number(me.drawdownAlertPct || 5)) / 100)).toLocaleString("en-IN")}</div>
                     </div>
                     <div className="p-3 rounded-xl bg-[#171e2e]/80 border border-[#242d40]">
                       <div className="text-slate-400">Style</div>
