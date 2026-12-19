@@ -1514,32 +1514,40 @@ return (
                     </button>
                   </div>
 
-                  {avatarPickerOpen && (<>
-                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-1">
-                      {TRADER_AVATARS.map((av) => {
-                        const active = profileAvatarInput === av.id;
-                        return (
-                          <button
-                            key={av.id}
-                            type="button"
-                            onClick={() => setProfileAvatarInput(av.id)}
-                            className={`flex flex-col items-center p-1.5 rounded-lg border transition ${
-                              active
-                                ? "bg-emerald-500/20 border-[#E5C667] text-slate-100"
-                                : "bg-[#171e2e]/70 border-[#242d40]/90 text-slate-400 hover:border-slate-600"
-                            }`}
-                          >
-                            {av.renderArt("w-9 h-9")}
-                            <span className="text-[10px] truncate w-full text-center mt-1">
-                              {av.label} <span className="text-slate-400 font-mono num-tabular">{av.tag}</span>
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                    {isAdminCosmeticOwner(me?.userId || (state as any)?.currentUserId, (me as any)?.role) && (
-                      <AdminLogoSectionPicker viewerUserId={String(me?.userId || (state as any)?.currentUserId || "BP001")} viewerRole={String((me as any)?.role || "admin")} selectedId={adminLogoId} onSelect={(id) => setAdminLogoId(id)} />
-              </>)}
+                  {avatarPickerOpen && (
+                    <>
+                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-1">
+                        {TRADER_AVATARS.map((av) => {
+                          const active = profileAvatarInput === av.id;
+                          return (
+                            <button
+                              key={av.id}
+                              type="button"
+                              onClick={() => setProfileAvatarInput(av.id)}
+                              className={`flex flex-col items-center p-1.5 rounded-lg border transition ${
+                                active
+                                  ? "bg-emerald-500/20 border-[#E5C667] text-slate-100"
+                                  : "bg-[#171e2e]/70 border-[#242d40]/90 text-slate-400 hover:border-slate-600"
+                              }`}
+                            >
+                              {av.renderArt("w-9 h-9")}
+                              <span className="text-[10px] truncate w-full text-center mt-1">
+                                {av.label} <span className="text-slate-400 font-mono num-tabular">{av.tag}</span>
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {isAdminCosmeticOwner(me?.userId || (state as any)?.currentUserId, (me as any)?.role) && (
+                        <AdminLogoSectionPicker
+                          viewerUserId={String(me?.userId || (state as any)?.currentUserId || "BP001")}
+                          viewerRole={String((me as any)?.role || "admin")}
+                          selectedId={adminLogoId}
+                          onSelect={(id) => setAdminLogoId(id)}
+                        />
+                      )}
+                    </>
+                  )}
 
                 </div>
 
