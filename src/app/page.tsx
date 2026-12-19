@@ -174,6 +174,7 @@ export default function BharatPipsApp() {
     noNews: false, noWeekend: false,
   });
   const [compRows, setCompRows] = useState<Array<{
+  const isCompVisible = (c: { id?: string; competition_id?: string; status?: string; visibility?: string }) => { const cid = String(c?.id || c?.competition_id || ""); if (!cid) return false; if (hiddenCompIds.includes(cid)) return false; const st = String(c?.status || "").toLowerCase(); const vis = String(c?.visibility || "").toUpperCase(); return st !== "closed" && vis !== "HIDDEN"; };
     id: string;
     title: string;
     entryBp: number;
@@ -181,7 +182,13 @@ export default function BharatPipsApp() {
     activeRulesCount: number;
     visibility: "LIVE" | "HIDDEN";
   }>>([]);
-  const [hiddenCompIds, setHiddenCompIds] = useState<string[]>([]);
+  const [hiddenCompIds, setHiddenCompIds] = useState<string[]>(() => {
+  useEffect(() => {
+    try { localStorage.setItem("bp_hidden_comp_ids", JSON.stringify(hiddenCompIds)); } catch {}
+  }, [hiddenCompIds]);
+    if (typeof window === "undefined") return [];
+    try { return JSON.parse(localStorage.getItem("bp_hidden_comp_ids") || "[]"); } catch { return []; }
+  });
   const [adminCoupons, setAdminCoupons] = useState<Array<{ code: string; bp: number; usesLeft: number; active: boolean }>>([
     { code: "WELCOME500", bp: 500, usesLeft: 100, active: true },
   ]);
