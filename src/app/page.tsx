@@ -174,7 +174,6 @@ export default function BharatPipsApp() {
     noNews: false, noWeekend: false,
   });
   const [compRows, setCompRows] = useState<Array<{
-  const isCompVisible = (c: { id?: string; competition_id?: string; status?: string; visibility?: string }) => { const cid = String(c?.id || c?.competition_id || ""); if (!cid) return false; if (hiddenCompIds.includes(cid)) return false; const st = String(c?.status || "").toLowerCase(); const vis = String(c?.visibility || "").toUpperCase(); return st !== "closed" && vis !== "HIDDEN"; };
     id: string;
     title: string;
     entryBp: number;
@@ -182,6 +181,7 @@ export default function BharatPipsApp() {
     activeRulesCount: number;
     visibility: "LIVE" | "HIDDEN";
   }>>([]);
+  const isCompVisible = (c: { id?: string; competition_id?: string; status?: string; visibility?: string }) => { const cid = String(c?.id || c?.competition_id || ""); if (!cid) return false; if (hiddenCompIds.includes(cid)) return false; const st = String(c?.status || "").toLowerCase(); const vis = String(c?.visibility || "").toUpperCase(); return st !== "closed" && vis !== "HIDDEN"; };
   const [hiddenCompIds, setHiddenCompIds] = useState<string[]>(() => {
   useEffect(() => {
     try { localStorage.setItem("bp_hidden_comp_ids", JSON.stringify(hiddenCompIds)); } catch {}
