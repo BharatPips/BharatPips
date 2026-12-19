@@ -182,8 +182,6 @@ export default function BharatPipsApp() {
     visibility: "LIVE" | "HIDDEN";
   }>>([]);
   const [hiddenCompIds, setHiddenCompIds] = useState<string[]>(() => {
-  const [bpBioTick, setBpBioTick] = useState(0);
-  const bpGetBio = (uid: any, fallback: any = "") => {
     const id = String(uid || "").trim().toUpperCase();
     if (typeof window !== "undefined") {
       try {
@@ -199,10 +197,25 @@ export default function BharatPipsApp() {
     if (typeof window === "undefined") return [];
     try { return JSON.parse(localStorage.getItem("bp_hidden_comp_ids") || "[]"); } catch { return []; }
   });
+  const [bpBioTick, setBpBioTick] = useState(0);
+  const bpGetBio = (uid: any, fallback: any = "") => {
+    const id = String(uid || "").trim().toUpperCase();
+    if (typeof window !== "undefined") {
+      try {
+        const map = JSON.parse(localStorage.getItem("bp_user_bios") || "{}");
+        if (map && typeof map === "object") {
+          const hit = map[id] ?? map[String(uid || "").trim()];
+          if (typeof hit === "string" && hit.trim()) return hit;
+        }
+      } catch {}
+    }
+    return String(fallback || "");
+  };
   useEffect(() => {
-    try { localStorage.setItem("bp_hidden_comp_ids", JSON.stringify(hiddenCompIds)); } catch {}
-  }, [hiddenCompIds]);
-  const isCompVisible = (c: { id?: string; competition_id?: string; status?: string; visibility?: string }) => { const cid = String(c?.id || c?.competition_id || ""); if (!cid) return false; if (hiddenCompIds.includes(cid)) return false; const st = String(c?.status || "").toLowerCase(); const vis = String(c?.visibility || "").toUpperCase(); return st !== "closed" && vis !== "HIDDEN"; };
+    const onBio = () => setBpBioTick((t) => t + 1);
+    window.addEventListener("bp-bio-updated", onBio);
+    return () => window.removeEventListener("bp-bio-updated", onBio);
+  }, []);
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem("bp_user_bios") || "{}");
@@ -210,6 +223,8 @@ export default function BharatPipsApp() {
       try { const saved = JSON.parse(localStorage.getItem("bp_user_bios") || "{}"); if (saved && typeof saved === "object" && (state as any)?.users) { for (const [k, v] of Object.entries(saved)) { const bioVal = String(v || "").trim(); if ((state as any).users[k] && bioVal && !String((state as any).users[k].bio || "").trim()) { (state as any).users[k].bio = bioVal; } } } } catch {}
     } catch {}
   }, []);
+  useEffect(() => {
+  const isCompVisible = (c: { id?: string; competition_id?: string; status?: string; visibility?: string }) => { const cid = String(c?.id || c?.competition_id || ""); if (!cid) return false; if (hiddenCompIds.includes(cid)) return false; const st = String(c?.status || "").toLowerCase(); const vis = String(c?.visibility || "").toUpperCase(); return st !== "closed" && vis !== "HIDDEN"; };
   const [adminCoupons, setAdminCoupons] = useState<Array<{ code: string; bp: number; usesLeft: number; active: boolean }>>([
     { code: "WELCOME500", bp: 500, usesLeft: 100, active: true },
   ]);
