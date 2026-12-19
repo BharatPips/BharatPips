@@ -1,6 +1,5 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
 
-const USD_TO_INR = 92;
 const CHARGE_RATE = 0.04;
 
 export async function POST(req: NextRequest) {
@@ -11,7 +10,10 @@ export async function POST(req: NextRequest) {
     const userId = String(body.userId || "").trim().toUpperCase();
 
     if (!code || !Number.isFinite(bpAmount) || bpAmount <= 0) {
-      return NextResponse.json({ valid: false, error: "Valid coupon code aur BP amount daalein" }, { status: 400 });
+      return NextResponse.json(
+        { valid: false, error: "Valid coupon code aur BP amount daalein" },
+        { status: 400 }
+      );
     }
 
     const sbUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -44,7 +46,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ valid: false, error: "Coupon usage limit full ho gayi hai" }, { status: 400 });
     }
 
-    const baseInr = Number((bpAmount * USD_TO_INR).toFixed(2));
+    // 1 BP = Rs. 1
+    const baseInr = Number(bpAmount.toFixed(2));
     const minTopupInr = Number(coupon.min_topup_inr || 0);
     if (baseInr < minTopupInr) {
       return NextResponse.json(
