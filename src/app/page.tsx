@@ -3925,6 +3925,62 @@ return (
                     setCompNameDraft("");
                     notify(`Competition "${title}" published!`, "ok");
                   }} className="px-4 py-2 rounded-lg bg-emerald-500 text-slate-950 text-xs font-semibold hover:bg-emerald-400">Save & Publish Competition</button>
+                  <div className="rounded-lg bg-[#0B0F15] border border-[#242d40] p-3 space-y-2 mt-3">
+                    <div className="flex items-center justify-between">
+                      <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Live & Active Competitions</div>
+                      <span className="text-[10px] font-mono text-emerald-400">{(state.competitions || []).filter((c) => c.status === "Live").length} Live</span>
+                    </div>
+                    <div className="space-y-1.5 max-h-64 overflow-y-auto pr-1">
+                      {(state.competitions || []).map((c) => (
+                        <div key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-[#111622] border border-[#242d40] px-3 py-2 text-xs">
+                          <div className="min-w-0">
+                            <div className="font-semibold text-white truncate">{c.title}</div>
+                            <div className="text-[10px] font-mono text-slate-400">{c.id} • {c.entryBp} BP • {c.status || "Live"}</div>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {c.status !== "Closed" && (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const token = await bpBearer();
+                                  if (token) {
+                                    await fetch("/api/admin/ops", {
+                                      method: "POST",
+                                      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+                                      body: JSON.stringify({ kind: "competition_close", competitionId: c.id }),
+                                    });
+                                  }
+                                  setCompRows((prev) => prev.filter((r) => r.id !== c.id));
+                                  notify(`Competition "${c.title}" closed!`, "ok");
+                                }}
+                                className="px-2.5 py-1 rounded bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[11px] font-semibold hover:bg-amber-500/25"
+                              >
+                                Close
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const token = await bpBearer();
+                                if (token) {
+                                  await fetch("/api/admin/ops", {
+                                    method: "POST",
+                                    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+                                    body: JSON.stringify({ kind: "competition_delete", competitionId: c.id }),
+                                  });
+                                }
+                                setCompRows((prev) => prev.filter((r) => r.id !== c.id));
+                                notify(`Competition "${c.title}" removed!`, "ok");
+                              }}
+                              className="px-2.5 py-1 rounded bg-rose-500/15 border border-rose-500/40 text-rose-300 text-[11px] font-semibold hover:bg-rose-500/25"
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
                   {compRows.length > 0 && (
                     <div className="overflow-x-auto pt-2">
                       <table className="w-full text-left text-xs border-collapse font-mono">
