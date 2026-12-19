@@ -2661,34 +2661,8 @@ return (
 <div className="mb-4">
   <WalletTopupPayU userId={String(me?.userId || (state as any)?.currentUserId || "BP001")} email={(me as any)?.email} firstname={(me as any)?.name || (me as any)?.nickname} />
 </div>
-<div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <form onSubmit={handleTopup} className="rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-5 space-y-3">
-                <h2 className="text-base font-bold text-slate-100">Wallet Topup</h2>
-                <div>
-                  <label className="text-xs text-slate-100 block mb-1">Amount (INR ₹)</label>
-                  <input
-                    type="number"
-                    min={50}
-                    value={topupInr}
-                    onChange={(e) => setTopupInr(e.target.value)}
-                    className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 text-xs text-slate-100 font-mono num-tabular"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs text-slate-100 block mb-1">Coupon Code</label>
-                  <input
-                    value={couponInput}
-                    onChange={(e) => setCouponInput(e.target.value)}
-                    className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 text-xs text-slate-100 uppercase font-mono num-tabular"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold rounded-xl font-semibold text-xs hover:bg-emerald-400"
-                >
-                  Topup BP
-                </button>
-              </form>
+<div className="grid grid-cols-1 gap-4">
+              
 
               <div className="rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-5 space-y-3">
                 <h3 className="text-sm font-bold text-slate-100">Ledger ({me.userId})</h3>
