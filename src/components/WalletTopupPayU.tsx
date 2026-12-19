@@ -109,26 +109,26 @@ const [bpInput, setBpInput] = useState<string>("50");
   }
 
   async function handleApplyServerCoupon() {
-    const code = String(couponCode || coupon || '').trim().toUpperCase();
-    if (!code) { setCouponMsg('Coupon code daalein'); return; }
+    const code = String(couponMsg || "").trim().toUpperCase();
+    if (!code) { setCouponMsg("Coupon code daalein"); return; }
     setCouponBusy(true);
-    setCouponMsg('');
+    setCouponMsg("");
     try {
-      const res = await fetch('/api/coupons/validate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code, bpAmount: Number(bpAmount || 50) }),
+      const res = await fetch("/api/coupons/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, bpAmount: Number(bpInput || 50) }),
       });
       const data = await res.json();
       if (!res.ok || !data?.valid) {
         setServerQuote(null);
-        setCouponMsg(data?.error || 'Coupon apply nahi hua');
+        setCouponMsg(data?.error || "Coupon apply nahi hua");
       } else {
         setServerQuote(data.quote);
         setCouponMsg(`Applied ${data.coupon.code} (-Rs. ${Number(data.quote.discountInr || 0).toFixed(2)})`);
       }
     } catch (e: any) {
-      setCouponMsg(e?.message || 'Network error');
+      setCouponMsg(e?.message || "Network error");
     } finally {
       setCouponBusy(false);
     }
