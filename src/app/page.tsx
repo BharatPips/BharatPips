@@ -374,7 +374,8 @@ const bpLoadBioLocal = (id: string) => {
   };
   const [profileBioDraft, setProfileBioDraft] = useState("");
   const [editingProfileBio, setEditingProfileBio] = useState(false);
-  const [adminCosmeticId, setAdminCosmeticId] = useState<"galaxy-root" | "emerald-sovereign" | "obsidian-titan">(() => { try { return (localStorage.getItem("bp_admin_cosmetic") as any) || "galaxy-root"; } catch { return "galaxy-root"; } });
+  const [adminVaultOpen, setAdminVaultOpen] = useState(false);
+  const [adminCosmeticId, setAdminCosmeticId] = useState<string>(() => readAdminCosmeticId()); => { try { return (localStorage.getItem("bp_admin_cosmetic") as any) || "galaxy-root"; } catch { return "galaxy-root"; } });
   const [bpToastOffsetX, setBpToastOffsetX] = useState(0);
   const [bpToastStartX, setBpToastStartX] = useState<number | null>(null);
   const [bioHydrateTick, setBioHydrateTick] = useState(0);
