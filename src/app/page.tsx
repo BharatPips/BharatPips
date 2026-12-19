@@ -1356,13 +1356,7 @@ return (
       map[id] = cleaned;
       localStorage.setItem("bp_user_bios", JSON.stringify(map));
     } catch {}
-    setState((prev: any) => ({
-      ...prev,
-      users: {
-        ...(prev?.users || {}),
-        [id]: { ...(prev?.users?.[id] || {}), bio: cleaned },
-      },
-    }));
+    if ((state as any)?.users?.[id]) { (state as any).users[id].bio = cleaned; }
               bpSaveBioLocal(id, cleaned);
               try {
                 const token = await bpBearer();
