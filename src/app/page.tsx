@@ -1,6 +1,6 @@
 ﻿"use client";
-import { AdminCosmeticShowcase } from "@/components/AdminCosmeticShowcase";
-import type { AdminCosmeticId } from "@/lib/adminCosmetics";
+import { AdminAvatar3D, AdminVaultModal } from "@/components/AdminAvatar3D";
+import { getAdminCosmetic, isAdminCosmeticOwner, readAdminCosmeticId, writeAdminCosmeticId } from "@/lib/adminCosmetics";
 import { getActiveRuleLabels, type CompetitionRulesMap } from "@/lib/competition-rules";
 import { isRootAdminSession } from "@/lib/rootAdmin";
 import React, { useEffect, useState } from "react";
@@ -1451,15 +1451,6 @@ return (
               </div>
 
               <form onSubmit={handleProfileSave} className="rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-5 space-y-4">
-                              <AdminCosmeticShowcase
-                targetUserId={String((state as any)?.currentUserId || (state as any)?.activeUserId || "BP001")}
-                targetRole={String((me as any)?.role || "admin")}
-                viewerUserId={String((state as any)?.currentUserId || (state as any)?.activeUserId || "BP001")}
-                viewerRole={String((me as any)?.role || "admin")}
-                selectedId={adminCosmeticId}
-                showPicker={true}
-                onSelect={(id: AdminCosmeticId) => { setAdminCosmeticId(id); try { localStorage.setItem("bp_admin_cosmetic", id); window.dispatchEvent(new Event("bp-cosmetic-updated")); } catch {} }}
-              />
 <div className="mt-3 rounded-xl bg-[#111622] border border-[#242d40] p-3.5 space-y-2" data-bp-bio-card="1">
   <div className="flex items-center justify-between gap-2">
     <span className="text-xs font-semibold text-white">Bio</span>
@@ -4082,5 +4073,13 @@ return (
         </button>
       </nav>
     </div>
-  );
+        <AdminVaultModal
+        open={adminVaultOpen}
+        onClose={() => setAdminVaultOpen(false)}
+        viewerUserId={String((state as any)?.currentUserId || (state as any)?.activeUserId || "BP001")}
+        viewerRole={String((me as any)?.role || "admin")}
+        selectedId={adminCosmeticId}
+        onSelect={(id) => { setAdminCosmeticId(id); writeAdminCosmeticId(id); }}
+      />
+);
 }
