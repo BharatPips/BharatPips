@@ -182,6 +182,24 @@ export default function BharatPipsApp() {
     visibility: "LIVE" | "HIDDEN";
   }>>([]);
   const [hiddenCompIds, setHiddenCompIds] = useState<string[]>(() => {
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("bp_user_bios") || "{}");
+      if (!saved || typeof saved !== "object") return;
+      setState((prev: any) => {
+        const nextUsers = { ...(prev?.users || {}) };
+        let changed = false;
+        for (const [k, v] of Object.entries(saved)) {
+          const bioVal = String(v || "").trim();
+          if (nextUsers[k] && bioVal && !String(nextUsers[k].bio || "").trim()) {
+            nextUsers[k] = { ...nextUsers[k], bio: bioVal };
+            changed = true;
+          }
+        }
+        return changed ? { ...prev, users: nextUsers } : prev;
+      });
+    } catch {}
+  }, []);
     if (typeof window === "undefined") return [];
     try { return JSON.parse(localStorage.getItem("bp_hidden_comp_ids") || "[]"); } catch { return []; }
   });
@@ -1330,7 +1348,7 @@ return (
         <div className="flex items-center gap-2">
           {(String((state as any)?.currentUserId || (state as any)?.activeUserId || "").toUpperCase() === "BP001" || Boolean((state as any)?.isAdmin || (state as any)?.currentUser?.isAdmin)) ? (<button
             type="button"
-            onClick={() => setProfileBioDraft("BharatPips Official Admin 🚀 | Yahan sirf real skill aur discipline chalta hai. Koi illegal cheez ya promo allowed nahi — poora app 100% fair, safe aur transparent hai. Live battles, verified BP ledger & instant support. Trade smart!")}
+            onClick={() => setProfileBioDraft("Admin @ BharatPips | Building India's cleanest trading battle arena. Verified KYC • Fair Rules • Live Ranks.")}
             className="px-2.5 py-1.5 rounded-lg bg-[#171e2e] border border-[#242d40] text-[11px] text-amber-300 hover:bg-[#1f283d]"
           >
             Admin Bio
@@ -1344,7 +1362,18 @@ return (
               if (cleaned.length > 300) { notify("Bio 300 letters se zyada nahi ho sakta", "err"); return; }
               if (typeof bpBlockedBio === "function" && bpBlockedBio(cleaned)) { notify("Bio mein gaali / badword allowed nahi hai", "err"); return; }
               const usersObj: any = (state as any)?.users || {};
-              if (usersObj[id]) usersObj[id].bio = cleaned;
+              try {
+      const map = JSON.parse(localStorage.getItem("bp_user_bios") || "{}");
+      map[id] = cleaned;
+      localStorage.setItem("bp_user_bios", JSON.stringify(map));
+    } catch {}
+    setState((prev: any) => ({
+      ...prev,
+      users: {
+        ...(prev?.users || {}),
+        [id]: { ...(prev?.users?.[id] || {}), bio: cleaned },
+      },
+    }));
               bpSaveBioLocal(id, cleaned);
               try {
                 const token = await bpBearer();
