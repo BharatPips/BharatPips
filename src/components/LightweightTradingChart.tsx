@@ -262,40 +262,47 @@ export function LightweightTradingChart({
 
       ctx.fillStyle = "#1E293B";
       ctx.fillRect(plotW + 2, hoverInfo.y - 9, 68, 18);
-      // bharatpips-live-price-line: TradingView-style horizontal live price line & badge
+      // bharatpips-live-price-line: white dashed line synced with live running price
       try {
         const __list = Array.isArray(candles) ? candles : [];
         const __last = __list.length ? __list[__list.length - 1] : null;
-        const __live = Number(__last ? __last.close : NaN);
-        const __minP = __list.length ? Math.min(...__list.map((c) => Number(c.low))) : __live;
-        const __maxP = __list.length ? Math.max(...__list.map((c) => Number(c.high))) : __live;
-        const __padTop = 14;
-        const __plotH = Math.max(40, height - 36);
-        const __plotRight = typeof plotW === 'number' ? plotW : Math.max(60, width - 72);
-        if (Number.isFinite(__live) && Number.isFinite(__minP) && Number.isFinite(__maxP)) {
-          const __ratio = (__maxP - __live) / Math.max(1e-9, __maxP - __minP);
-          const __yLive = __padTop + __ratio * __plotH;
-          const __isBull = __last ? Number(__last.close) >= Number(__last.open) : true;
-          const __color = __isBull ? '#10b981' : '#f43f5e';
+        const __live = Number(
+          typeof props !== 'undefined' && typeof (props as any).livePrice === 'number' && Number.isFinite((props as any).livePrice)
+            ? (props as any).livePrice
+            : (__last ? __last.close : NaN)
+        );
+        const __plotRight = typeof plotW === 'number' ? plotW : Math.max(60, width - 76);
+        const __vis = __list.slice(-80);
+        const __rawMin = __vis.length ? Math.min(...__vis.map((c) => Number(c.low))) : __live;
+        const __rawMax = __vis.length ? Math.max(...__vis.map((c) => Number(c.high))) : __live;
+        const __pad = Math.max((__rawMax - __rawMin) * 0.08, 1);
+        const __minP = __rawMin - __pad;
+        const __maxP = __rawMax + __pad;
+        const __topP = 16;
+        const __botP = 28;
+        const __plotH = Math.max(40, height - __topP - __botP);
+        const __yLive = Number.isFinite(__live) ? __topP + ((__maxP - __live) / Math.max(1e-9, __maxP - __minP)) * __plotH : NaN;
+        if (Number.isFinite(__live) && Number.isFinite(__yLive)) {
+          const __yClamped = Math.max(10, Math.min(height - 10, __yLive));
           ctx.save();
-          ctx.setLineDash([3, 3]);
+          ctx.setLineDash([6, 4]);
           ctx.lineWidth = 1.4;
-          ctx.strokeStyle = __color;
+          ctx.strokeStyle = '#ffffff';
           ctx.beginPath();
-          ctx.moveTo(0, __yLive);
-          ctx.lineTo(__plotRight, __yLive);
+          ctx.moveTo(0, __yClamped);
+          ctx.lineTo(__plotRight, __yClamped);
           ctx.stroke();
           ctx.setLineDash([]);
 
           const __txt = __live.toFixed(2);
-          ctx.font = '600 11px ui-monospace, SFMono-Regular, Menlo, monospace';
-          const __bw = Math.max(68, ctx.measureText(__txt).width + 12);
-          ctx.fillStyle = __color;
-          ctx.fillRect(__plotRight + 2, __yLive - 10, __bw, 20);
+          ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+          const __bw = Math.max(70, ctx.measureText(__txt).width + 12);
           ctx.fillStyle = '#ffffff';
+          ctx.fillRect(__plotRight + 2, __yClamped - 10, __bw, 20);
+          ctx.fillStyle = '#0b101b';
           ctx.textAlign = 'left';
           ctx.textBaseline = 'middle';
-          ctx.fillText(__txt, __plotRight + 7, __yLive);
+          ctx.fillText(__txt, __plotRight + 7, __yClamped);
           ctx.restore();
         }
       } catch {}
