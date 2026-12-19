@@ -2959,7 +2959,6 @@ return (
                   ♂
                 </span>
                 <span role="button" tabIndex={0}
-                  type="button"
                   aria-label="Female"
                   title="Female"
                   onClick={() => saveG("female")}
