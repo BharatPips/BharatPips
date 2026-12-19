@@ -1541,7 +1541,6 @@ return (
                 <AdminLogoSectionPicker viewerUserId={String(me?.userId || (state as any)?.currentUserId || "BP001")} viewerRole={String((me as any)?.role || "admin")} selectedId={adminLogoId} onSelect={(id) => setAdminLogoId(id)} />
               )}
 
-                  )}
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
