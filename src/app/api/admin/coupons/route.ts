@@ -1,93 +1,116 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
 
-function sbHeaders() {
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+function getSbConfig() {
+  const sbUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const sbKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!sbUrl || !sbKey) return null;
   return {
-    "Content-Type": "application/json",
-    apikey: key,
-    Authorization: `Bearer ${key}`,
+    sbUrl,
+    headers: {
+      apikey: sbKey,
+      Authorization: `Bearer ${sbKey}`,
+      "Content-Type": "application/json",
+      Prefer: "return=representation,resolution=merge-duplicates",
+    },
   };
 }
 
 export async function GET() {
-  const sbUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  if (!sbUrl || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
-    return NextResponse.json({ error: "Supabase env missing" }, { status: 500 });
+  const cfg = getSbConfig();
+  if (!cfg) {
+    return NextResponse.json({ coupons: [], error: "Supabase config missing" }, { status: 500 });
   }
-  const res = await fetch(`${sbUrl}/rest/v1/coupons?order=created_at.desc`, {
-    headers: sbHeaders(),
+
+  const res = await fetch(`${cfg.sbUrl}/rest/v1/coupons?select=*&order=created_at.desc`, {
+    headers: cfg.headers,
     cache: "no-store",
   });
-  const rows = await res.json();
-  return NextResponse.json({ coupons: Array.isArray(rows) ? rows : [] });
+  const rows = await res.json().catch(() => []);
+  if (!res.ok) {
+    return NextResponse.json({ coupons: [], error: rows?.message || "Failed to load coupons" }, { status: res.status });
+  }
+  return NextResponse.json({ coupons: Array.isArray(rows) ? rows : [] }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(req: NextRequest) {
-  const sbUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  if (!sbUrl || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
-    return NextResponse.json({ error: "Supabase env missing" }, { status: 500 });
+  const cfg = getSbConfig();
+  if (!cfg) {
+    return NextResponse.json({ error: "Supabase config missing" }, { status: 500 });
   }
 
-  const body = await req.json();
+  const body = await req.json().catch(() => ({}));
   const code = String(body.code || "").trim().toUpperCase();
-  const discountType = body.discount_type === "PERCENT" ? "PERCENT" : "FLAT_INR";
-  const discountValue = Number(body.discount_value);
-  const minTopupInr = Math.max(0, Number(body.min_topup_inr || 0));
-  const maxUses = Math.max(1, Math.round(Number(body.max_uses || 1)));
-  const perUserLimit = Math.max(1, Math.round(Number(body.per_user_limit || 1)));
-  const expiresAt = body.expires_at ? new Date(body.expires_at).toISOString() : null;
-  const isActive = body.is_active !== false;
-
-  if (!code || !Number.isFinite(discountValue) || discountValue <= 0) {
-    return NextResponse.json({ error: "Valid code aur discount_value zaroori hai" }, { status: 400 });
-  }
-  if (discountType === "PERCENT" && discountValue > 90) {
-    return NextResponse.json({ error: "% discount 90 se zyada nahi ho sakta" }, { status: 400 });
+  if (!code) {
+    return NextResponse.json({ error: "Coupon code zaroori hai" }, { status: 400 });
   }
 
-  const res = await fetch(`${sbUrl}/rest/v1/coupons`, {
+  const rawType = String(body.discount_type || body.type || "PERCENT").toUpperCase();
+  const discount_type = rawType === "FLAT_INR" || rawType === "RS" || rawType === "INR" ? "FLAT_INR" : "PERCENT";
+  const discount_value = Math.max(0, Number(body.discount_value ?? body.value ?? 0));
+  const min_topup_inr = Math.max(0, Number(body.min_topup_inr ?? body.minTopupInr ?? 0));
+  const max_uses = Math.max(1, Math.floor(Number(body.max_uses ?? body.maxUses ?? 100)));
+  const per_user_limit = Math.max(1, Math.floor(Number(body.per_user_limit ?? body.perUserLimit ?? 1)));
+  const max_discount_inr =
+    body.max_discount_inr === null || body.max_discount_inr === undefined || body.max_discount_inr === ""
+      ? null
+      : Math.max(0, Number(body.max_discount_inr));
+  const expires_at = body.expires_at ? new Date(String(body.expires_at)).toISOString() : null;
+  const is_active = body.is_active === undefined ? true : Boolean(body.is_active);
+
+  const payload = {
+    code,
+    discount_type,
+    discount_value,
+    max_discount_inr,
+    min_topup_inr,
+    max_uses,
+    per_user_limit,
+    expires_at,
+    is_active,
+    updated_at: new Date().toISOString(),
+  };
+
+  const res = await fetch(`${cfg.sbUrl}/rest/v1/coupons?on_conflict=code`, {
     method: "POST",
-    headers: { ...sbHeaders(), Prefer: "return=representation" },
-    body: JSON.stringify({
-      code,
-      discount_type: discountType,
-      discount_value: discountValue,
-      max_discount_inr: body.max_discount_inr ? Number(body.max_discount_inr) : null,
-      min_topup_inr: minTopupInr,
-      max_uses: maxUses,
-      per_user_limit: perUserLimit,
-      expires_at: expiresAt,
-      is_active: isActive,
-    }),
+    headers: cfg.headers,
+    body: JSON.stringify(payload),
+    cache: "no-store",
   });
-
-  const data = await res.json();
+  const data = await res.json().catch(() => null);
   if (!res.ok) {
-    return NextResponse.json({ error: data?.message || "Coupon create nahi hua" }, { status: res.status });
+    return NextResponse.json({ error: data?.message || "Failed to save coupon" }, { status: res.status });
   }
-  return NextResponse.json({ coupon: Array.isArray(data) ? data[0] : data }, { status: 201 });
+  const coupon = Array.isArray(data) ? data[0] : data;
+  return NextResponse.json({ coupon });
 }
 
-export async function PATCH(req: NextRequest) {
-  const sbUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  if (!sbUrl || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
-    return NextResponse.json({ error: "Supabase env missing" }, { status: 500 });
+export async function DELETE(req: NextRequest) {
+  const cfg = getSbConfig();
+  if (!cfg) {
+    return NextResponse.json({ error: "Supabase config missing" }, { status: 500 });
   }
 
-  const { id, is_active } = await req.json();
-  if (!id || typeof is_active !== "boolean") {
-    return NextResponse.json({ error: "id aur boolean is_active zaroori hai" }, { status: 400 });
+  const { searchParams } = new URL(req.url);
+  const id = searchParams.get("id");
+  const code = searchParams.get("code");
+  const filter = id
+    ? `id=eq.${encodeURIComponent(id)}`
+    : code
+    ? `code=eq.${encodeURIComponent(code.trim().toUpperCase())}`
+    : "";
+
+  if (!filter) {
+    return NextResponse.json({ error: "id ya code zaroori hai" }, { status: 400 });
   }
 
-  const res = await fetch(`${sbUrl}/rest/v1/coupons?id=eq.${encodeURIComponent(id)}`, {
-    method: "PATCH",
-    headers: { ...sbHeaders(), Prefer: "return=representation" },
-    body: JSON.stringify({ is_active, updated_at: new Date().toISOString() }),
+  const res = await fetch(`${cfg.sbUrl}/rest/v1/coupons?${filter}`, {
+    method: "DELETE",
+    headers: cfg.headers,
+    cache: "no-store",
   });
-
-  const data = await res.json();
   if (!res.ok) {
-    return NextResponse.json({ error: data?.message || "Update failed" }, { status: res.status });
+    const err = await res.json().catch(() => ({}));
+    return NextResponse.json({ error: err?.message || "Delete failed" }, { status: res.status });
   }
-  return NextResponse.json({ coupon: Array.isArray(data) ? data[0] : data });
+  return NextResponse.json({ ok: true });
 }
