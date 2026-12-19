@@ -130,7 +130,6 @@ export async function POST(req: NextRequest) {
     }
       if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
       return NextResponse.json({ ok: true });
-    }
     if (kind === "competition_close") {
       const id = String(body.id || body.competitionId || "").trim();
       if (!id) return NextResponse.json({ ok: false, error: "Missing id" }, { status: 400 });
