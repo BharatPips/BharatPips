@@ -49,6 +49,7 @@ import {
 import { LightweightTradingChart } from "@/components/LightweightTradingChart";
 import { WalletTopupPayU } from "@/components/WalletTopupPayU";
 import { DrawdownAlertModal } from "@/components/DrawdownAlertModal";
+import { CouponManagerCard } from "@/components/CouponManagerCard";
 
 type NavTab =
   | "profile"
@@ -3751,76 +3752,9 @@ return (
                   })()}
                 <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4 space-y-3">
                   <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <h2 className="text-sm font-semibold text-white">Coupon Code Manager (Detailed Rules • Admin-Created Only)</h2>
-                      <p className="text-[11px] text-slate-400">Optional in user topups; only active admin-created coupons within usage limit & expiry date are accepted.</p>
-                    </div>
-                    <span className="px-2.5 py-0.5 rounded bg-[#171e2e] border border-[#242d40] text-[11px] font-mono text-slate-300">COUPONS</span>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
-                    <input value={couponCodeDraft} onChange={(e) => setCouponCodeDraft(e.target.value.toUpperCase())} placeholder="Code (e.g. BHARAT20)" className="px-3 py-2 rounded-lg font-mono" />
-                    <select value={couponBonusType} onChange={(e) => setCouponBonusType(e.target.value as "PERCENT" | "BP")} className="px-3 py-2 rounded-lg">
-                      <option value="PERCENT">Bonus %</option>
-                      <option value="BP">Flat BP</option>
-                    </select>
-                    <input value={couponBonusValue} onChange={(e) => setCouponBonusValue(e.target.value)} placeholder="Bonus Value (% or BP)" className="px-3 py-2 rounded-lg font-mono" />
-                    <input value={couponMinTopup} onChange={(e) => setCouponMinTopup(e.target.value)} placeholder="Min Topup BP (0 = Any)" className="px-3 py-2 rounded-lg font-mono" />
-                    <input value={couponMaxUses} onChange={(e) => setCouponMaxUses(e.target.value)} placeholder="Max Total Users Limit" className="px-3 py-2 rounded-lg font-mono" />
-                    <input type="datetime-local" value={couponExpiresAt} onChange={(e) => setCouponExpiresAt(e.target.value)} className="px-3 py-2 rounded-lg font-mono" />
-                  </div>
-                  <button type="button" onClick={async () => {
-                    const code = couponCodeDraft.trim().toUpperCase();
-                    const val = Number(couponBonusValue) || 0;
-                    if (!code || val <= 0) { notify("Valid code aur bonus value daalo", "err"); return; }
-                    const row = { code, discountType: couponBonusType as "PERCENT" | "BP", discountValue: val, minTopupBp: Math.max(0, Number(couponMinTopup) || 0), usedCount: 0, maxUses: Math.max(1, Number(couponMaxUses) || 100), startsAt: couponStartsAt || undefined, expiresAt: couponExpiresAt || undefined, active: true };
-                    const token = await bpBearer();
-                    if (token) {
-                      const res = await fetch("/api/admin/ops", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ kind: "coupon_upsert", coupon: row }) });
-                      const json = await res.json();
-                      if (!res.ok || !json || !json.ok) { notify((json && json.error) || "Coupon save failed", "err"); return; }
-                    }
-                    setAdminCouponRows((prev) => [row, ...prev.filter((x) => x.code !== code)]);
-                    setCouponCodeDraft("");
-                    setCouponBonusValue("");
-                    notify(`Coupon ${code} saved`, "ok");
-                  }} className="px-4 py-2 rounded-lg bg-emerald-500 text-slate-950 text-xs font-semibold hover:bg-emerald-400">Create Coupon</button>
-                  <div className="overflow-x-auto pt-1">
-                    <table className="w-full text-left text-xs border-collapse font-mono">
-                      <thead>
-                        <tr className="border-b border-[#242d40] text-[11px] text-slate-400">
-                          <th className="py-2 pr-3">CODE</th>
-                          <th className="py-2 pr-3">BONUS</th>
-                          <th className="py-2 pr-3">MIN TOPUP</th>
-                          <th className="py-2 pr-3">USED / MAX</th>
-                          <th className="py-2 pr-3">VALID UNTIL</th>
-                          <th className="py-2 pr-3">STATUS</th>
-                          <th className="py-2">ACTIONS</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {adminCouponRows.length === 0 ? (
-                          <tr><td colSpan={7} className="py-3 text-slate-400 font-sans">No coupons created yet</td></tr>
-                        ) : adminCouponRows.map((cp) => (
-                          <tr key={cp.code} className="border-b border-[#242d40]/60">
-                            <td className="py-2 pr-3 text-emerald-300">{cp.code}</td>
-                            <td className="py-2 pr-3">{cp.discountType === "PERCENT" ? `${cp.discountValue}%` : `${cp.discountValue} BP`}</td>
-                            <td className="py-2 pr-3">{cp.minTopupBp} BP</td>
-                            <td className="py-2 pr-3">{cp.usedCount} / {cp.maxUses}</td>
-                            <td className="py-2 pr-3">{cp.expiresAt ? cp.expiresAt.replace("T", " ") : "No expiry"}</td>
-                            <td className="py-2 pr-3">{cp.active ? "ACTIVE" : "PAUSED"}</td>
-                            <td className="py-2 flex gap-1.5">
-                              <button type="button" onClick={async () => { const nextActive = !cp.active; setAdminCouponRows((prev) => prev.map((x) => (x.code === cp.code ? { ...x, active: nextActive } : x))); const token = await bpBearer(); if (token) await fetch("/api/admin/ops", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ kind: "coupon_upsert", coupon: { ...cp, active: nextActive } }) }); }} className="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[11px]">{cp.active ? "Pause" : "Activate"}</button>
-                              <button type="button" onClick={async () => { setAdminCouponRows((prev) => prev.filter((x) => x.code !== cp.code)); const token = await bpBearer(); if (token) await fetch("/api/admin/ops", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ kind: "coupon_delete", code: cp.code }) }); }} className="px-2 py-0.5 rounded bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[11px]">Delete</button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
+                    <CouponManagerCard />
 
-                <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4 space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+<div className="flex flex-wrap items-center justify-between gap-2">
                     <h2 className="text-sm font-semibold text-white">Competition & Rules Builder</h2>
                     <div className="flex flex-wrap gap-1.5 text-[11px]">
                       <button type="button" onClick={() => applyPreset("standard")} className="px-2.5 py-1 rounded bg-[#171e2e] border border-[#242d40] text-slate-200">Standard Preset</button>
