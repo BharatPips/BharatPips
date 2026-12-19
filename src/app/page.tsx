@@ -2942,15 +2942,13 @@ return (
                     {_sym}
                   </span>
                 ) : null}
-                <button
-                  type="button"
-                  aria-label="Male"
+                <span role="button" tabIndex={0} aria-label="Male"
                   title="Male"
                   onClick={() => saveG("male")}
                   className={`inline-flex items-center justify-center h-6 w-6 rounded-md border text-xs ${_cur === "male" ? "bg-sky-500/25 border-sky-400 text-sky-200" : "bg-[#111622] border-[#242d40] text-slate-400 hover:text-sky-300"}`}
                 >
                   ♂
-                </button>
+                </span>
                 <button
                   type="button"
                   aria-label="Female"
