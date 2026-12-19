@@ -1562,7 +1562,6 @@ return (
                 </div>
               </form>
             </div>
-          )}
 
           {tab === "trade" && (
             <div className="space-y-4">
