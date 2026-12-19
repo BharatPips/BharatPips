@@ -375,8 +375,6 @@ const bpLoadBioLocal = (id: string) => {
   const [profileBioDraft, setProfileBioDraft] = useState("");
   const [editingProfileBio, setEditingProfileBio] = useState(false);
   const [adminVaultOpen, setAdminVaultOpen] = useState(false);
-  const activeAdminCosmetic = getAdminCosmetic(adminCosmeticId);
-  const isCurrentAdmin = isAdminCosmeticOwner(String((state as any)?.currentUserId || (state as any)?.activeUserId || "BP001"), String((me as any)?.role || "admin"));
   const [adminCosmeticId, setAdminCosmeticId] = useState<string>(() => readAdminCosmeticId());
   const [bpToastOffsetX, setBpToastOffsetX] = useState(0);
   const [bpToastStartX, setBpToastStartX] = useState<number | null>(null);
@@ -397,6 +395,8 @@ const bpLoadBioLocal = (id: string) => {
   const [couponInput, setCouponInput] = useState<string>("");
 
   const me = state.users[state.currentUserId];
+  const isCurrentAdmin = isAdminCosmeticOwner(String((state as any)?.currentUserId || (state as any)?.activeUserId || "BP001"), String((me as any)?.role || "admin"));
+  const activeAdminCosmetic = getAdminCosmetic(adminCosmeticId);
   const effectiveRootAdmin =
     Boolean(isRootAdmin) ||
     isRootAdminSession({
