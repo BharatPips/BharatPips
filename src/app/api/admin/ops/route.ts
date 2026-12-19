@@ -131,7 +131,7 @@ export async function POST(req: NextRequest) {
     if (kind === "competition_delete") {
       const id = String(body?.id || "").trim();
       if (!id) return NextResponse.json({ ok: false, error: "Missing id" }, { status: 400 });
-      const { error } = await sb.from("competitions").delete().eq("id", id);
+      const { error } = await sb.from("competitions").delete().or(`id.eq.${id},competition_id.eq.${id}`);
       if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
       await sb.from("admin_audit_logs").insert({
         actor_email: email,
