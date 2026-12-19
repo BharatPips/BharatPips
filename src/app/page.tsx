@@ -174,6 +174,7 @@ export default function BharatPipsApp() {
     noNews: false, noWeekend: false,
   });
   const [compRows, setCompRows] = useState<Array<{
+  const [hiddenCompIds, setHiddenCompIds] = useState<string[]>([]);
     id: string;
     title: string;
     entryBp: number;
@@ -1964,7 +1965,7 @@ return (
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {state.competitions.map((comp) => {
+                  {state.competitions.filter((comp) => !hiddenCompIds.includes(comp.id) && String(comp.status) !== "Closed").map((comp) => {
                     const joined = comp.joinedIds.includes(me.userId);
                     const waitlisted = comp.waitlistIds.includes(me.userId);
                     const myAcc = state.tradingAccounts.find(
@@ -3931,7 +3932,7 @@ return (
                       <span className="text-[10px] font-mono text-emerald-400">{(state.competitions || []).filter((c) => c.status === "Live").length} Live</span>
                     </div>
                     <div className="space-y-1.5 max-h-64 overflow-y-auto pr-1">
-                      {(state.competitions || []).map((c) => (
+                      {(state.competitions || []).filter((c) => !hiddenCompIds.includes(c.id) && String(c.status) !== "Closed").map((c) => (
                         <div key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-[#111622] border border-[#242d40] px-3 py-2 text-xs">
                           <div className="min-w-0">
                             <div className="font-semibold text-white truncate">{c.title}</div>
@@ -3942,17 +3943,19 @@ return (
                               <button
                                 type="button"
                                 onClick={async () => {
-                                  const token = await bpBearer();
-                                  if (token) {
-                                    await fetch("/api/admin/ops", {
-                                      method: "POST",
-                                      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-                                      body: JSON.stringify({ kind: "competition_close", competitionId: c.id }),
-                                    });
-                                  }
-                                  setCompRows((prev) => prev.filter((r) => r.id !== c.id));
-                                  notify(`Competition "${c.title}" closed!`, "ok");
-                                }}
+    const token = await bpBearer();
+    if (!token) { notify("Admin session missing", "err"); return; }
+    const res = await fetch("/api/admin/ops", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ kind: "competition_close", competitionId: c.id }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data?.ok === false) { notify(data?.error || "Close failed", "err"); return; }
+    setHiddenCompIds((prev) => (prev.includes(c.id) ? prev : [...prev, c.id]));
+    setCompRows((prev) => prev.filter((r) => r.id !== c.id));
+    notify(`Competition "${c.title}" closed!`, "ok");
+  }}
                                 className="px-2.5 py-1 rounded bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[11px] font-semibold hover:bg-amber-500/25"
                               >
                                 Close
@@ -3961,17 +3964,19 @@ return (
                             <button
                               type="button"
                               onClick={async () => {
-                                const token = await bpBearer();
-                                if (token) {
-                                  await fetch("/api/admin/ops", {
-                                    method: "POST",
-                                    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-                                    body: JSON.stringify({ kind: "competition_delete", competitionId: c.id }),
-                                  });
-                                }
-                                setCompRows((prev) => prev.filter((r) => r.id !== c.id));
-                                notify(`Competition "${c.title}" removed!`, "ok");
-                              }}
+    const token = await bpBearer();
+    if (!token) { notify("Admin session missing", "err"); return; }
+    const res = await fetch("/api/admin/ops", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ kind: "competition_delete", competitionId: c.id }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data?.ok === false) { notify(data?.error || "Remove failed", "err"); return; }
+    setHiddenCompIds((prev) => (prev.includes(c.id) ? prev : [...prev, c.id]));
+    setCompRows((prev) => prev.filter((r) => r.id !== c.id));
+    notify(`Competition "${c.title}" removed!`, "ok");
+  }}
                               className="px-2.5 py-1 rounded bg-rose-500/15 border border-rose-500/40 text-rose-300 text-[11px] font-semibold hover:bg-rose-500/25"
                             >
                               Remove
