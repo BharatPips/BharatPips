@@ -48,6 +48,7 @@ import {
 } from "@/data/marketFeed";
 import { LightweightTradingChart } from "@/components/LightweightTradingChart";
 import { WalletTopupPayU } from "@/components/WalletTopupPayU";
+import { DrawdownAlertModal } from "@/components/DrawdownAlertModal";
 
 type NavTab =
   | "profile"
@@ -108,7 +109,9 @@ export default function BharatPipsApp() {
     getRemainingUserMessages4h,
   } = usePlatform();
 
-  const [authScreen, setAuthScreen] = useState<"login" | "register" | "forgot">("login");
+  const [ddPopupModal, setDdPopupModal] = React.useState<{ open: boolean; title: string; message: string; current: number; limit: number } | null>(null);
+const [ddDismissedKey, setDdDismissedKey] = React.useState<string>("");
+const [authScreen, setAuthScreen] = useState<"login" | "register" | "forgot">("login");
   const [authEmail, setAuthEmail] = useState("");
   const [authPass, setAuthPass] = useState("");
   const [otpInput, setOtpInput] = useState("");
@@ -1426,10 +1429,7 @@ return (
                       </div>
                       <div className="font-mono num-tabular font-bold text-slate-100 mt-1">{me.wins}W / {me.losses}L</div>
                     </div>
-                    <div className="p-3 rounded-xl bg-[#171e2e]/80 border border-[#242d40]">
-                      <div className="text-slate-400">Drawdown Alert</div>
-                      <div className="font-mono num-tabular font-bold text-amber-300 mt-1">{me.drawdownAlertPct}% • ₹{Math.round(((Number(me.bpBalance || 11100) * Number(me.drawdownAlertPct || 5)) / 100)).toLocaleString("en-IN")}</div>
-                    </div>
+                    
                     <div className="p-3 rounded-xl bg-[#171e2e]/80 border border-[#242d40]">
                       <div className="text-slate-400">Style</div>
                       <div className="font-bold text-emerald-400 mt-1">{me.tradingStyle}</div>
@@ -1757,7 +1757,7 @@ return (
                   candles={candles}
                   slPrice={slInput.trim() ? Number(slInput) : null}
                   tpPrice={tpInput.trim() ? Number(tpInput) : null}
-                  onChangeSlTp={(nextSl, nextTp) => {
+                  onChangeSlTp={(nextSl: number | null, nextTp: number | null) => {
                     setSlInput(nextSl !== null ? String(nextSl) : "");
                     setTpInput(nextTp !== null ? String(nextTp) : "");
                   }}
@@ -2927,7 +2927,20 @@ return (
                 >
                   ♀
                 </span>
-              </>
+              
+
+      <DrawdownAlertModal
+        open={Boolean(ddPopupModal?.open)}
+        title={ddPopupModal?.title}
+        message={ddPopupModal?.message}
+        currentDrawdownPct={ddPopupModal?.current || 0}
+        limitPct={ddPopupModal?.limit || 0}
+        onClose={() => {
+          if (ddPopupModal) setDdDismissedKey(`${ddPopupModal.title}_${ddPopupModal.limit}`);
+          setDdPopupModal(null);
+        }}
+      />
+</>
             );
           })()}
         </span>
