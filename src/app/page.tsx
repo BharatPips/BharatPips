@@ -1537,6 +1537,9 @@ return (
                         );
                       })}
                     </div>
+              {isAdminCosmeticOwner(me?.userId || (state as any)?.currentUserId, (me as any)?.role) && (
+                <AdminLogoSectionPicker viewerUserId={String(me?.userId || (state as any)?.currentUserId || "BP001")} viewerRole={String((me as any)?.role || "admin")} selectedId={adminLogoId} onSelect={(id) => setAdminLogoId(id)} />
+              )}
 
                   )}
                 </div>
