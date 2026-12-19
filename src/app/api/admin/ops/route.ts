@@ -56,7 +56,6 @@ export async function POST(req: NextRequest) {
         code: String(c.code || "").trim().toUpperCase(),
         discount_type: discountType,
         discount_value: discountValue,
-        discount_value: discountType === "BP" ? discountValue : 0,
         min_topup_bp: minTopup,
         min_topup_inr: minTopup,
         max_uses: maxUses,
