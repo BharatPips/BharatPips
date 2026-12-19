@@ -1311,15 +1311,7 @@ return (
                     </span>
                     <span className="font-mono num-tabular text-emerald-400 font-semibold tabular-nums">{clampedGoalPct}%</span>
                   </div>
-                  <div className="h-1.5 w-full rounded-full bg-[#111622] overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-emerald-500 transition-all duration-300"
-                      style={{ width: `${clampedGoalPct}%` }}
-                    />
                   </div>
-
-  )}
-</div>
                 </div>
               </div>
 
