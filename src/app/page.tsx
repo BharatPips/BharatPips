@@ -318,8 +318,8 @@ const bpLoadGenderLocal = (id: string) => {
 };
 const bpGenderSymbol = (gender: unknown) => {
   const g = String(gender || "").trim().toLowerCase();
-  if (g === "male" || g === "m") return "♂";
-  if (g === "female" || g === "f") return "♀";
+  if (g === "male" || g === "m") return "";
+  if (g === "female" || g === "f") return "";
   return "";
 };
   const bpSavePhoneLocal = (id: string, phone: string) => {
@@ -1027,20 +1027,7 @@ return (
           <img src="/logo.png" alt="BharatPips" style={{ height: "38px", width: "auto", maxWidth: "150px", objectFit: "contain" }} className="rounded-lg bg-[#131926] px-2 py-1 border border-[#242d40]/80 shrink-0" />
           <TraderAvatarBadge avatarId={me.avatarId} size="sm" />
           <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-[#00b386]/30 font-mono num-tabular font-semibold">
-                #{me.userId}
-              </span>
-              <span
-                className={`text-[11px] px-2 py-0.5 rounded-full border ${
-                  me?.kyc?.status === "Verified"
-                    ? "bg-emerald-500/15 text-emerald-400 border-[#00b386]/30"
-                    : "bg-amber-500/15 text-amber-300 border-amber-500/30"
-                }`}
-              >
-                KYC: {me?.kyc?.status}
-              </span>
-            </div>
+            
             <p className="text-xs text-slate-400 mt-0.5">{authUser.email}</p>
           </div>
         </div>
@@ -1126,12 +1113,7 @@ return (
                 <TraderAvatarBadge avatarId={inspectedTrader.avatarId} size="lg" />
                 <div>
                   <h3 className="text-base font-bold text-slate-100">{inspectedTrader.nickname}</h3>
-                  <div className="flex items-center gap-2 mt-0.5">
-                    <span className="text-xs font-mono num-tabular text-emerald-400">#{inspectedTrader.userId}</span>
-                    <span className="text-[11px] px-2 py-0.5 rounded bg-[#171e2e] border border-[#242d40] text-emerald-400">
-                      {inspectedTrader.tradingStyle}
-                    </span>
-                  </div>
+                  
                 </div>
               </div>
               <button
@@ -1347,13 +1329,7 @@ return (
                 </div>
 
                 <div className="p-3 rounded-xl bg-[#171e2e] border border-[#242d40]/80 space-y-1.5">
-                  <div className="flex items-center justify-between text-xs gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-slate-100">
-                      <Target className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                      <span>{me.goalTitle || "Trading Goal"}</span>
-                    </span>
-                    <span className="font-mono num-tabular text-emerald-400 font-semibold tabular-nums">{clampedGoalPct}%</span>
-                  </div>
+                  
                   </div>
                 </div>
 
@@ -1455,409 +1431,11 @@ return (
 
               <form onSubmit={handleProfileSave} className="rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-5 space-y-4">
 <div className="mt-3 rounded-xl bg-[#111622] border border-[#242d40] p-3.5 space-y-2" data-bp-bio-card="1">
-  <div className="flex items-center justify-between gap-2">
-    <span className="text-xs font-semibold text-white">Bio</span>
-    <button type="button" onClick={() => { const uid = String((state as any)?.currentUserId || (state as any)?.activeUserId || "BP001").toUpperCase(); const cur = (() => { try { const m = JSON.parse(localStorage.getItem("bp_user_bios") || "{}"); return String(m?.[uid] || (state as any)?.users?.[uid]?.bio || ""); } catch { return ""; } })(); setProfileBioDraft(cur); setEditingProfileBio((v) => !v); }} className="text-[11px] font-mono text-sky-400 hover:underline">
-      {editingProfileBio ? "Cancel" : (() => { const uid = String((state as any)?.currentUserId || (state as any)?.activeUserId || "BP001").toUpperCase(); let cur = ""; try { const m = JSON.parse(localStorage.getItem("bp_user_bios") || "{}"); cur = String(m?.[uid] || (state as any)?.users?.[uid]?.bio || ""); } catch {} return cur.trim() ? "Edit Bio" : "Add Bio"; })()}
-    </button>
-  </div>
-  {!editingProfileBio ? (() => {
-    const uid = String((state as any)?.currentUserId || (state as any)?.activeUserId || "BP001").toUpperCase();
-    const cur = bpGetBio(uid, (state as any)?.users?.[uid]?.bio || "");
-    if (!cur.trim()) return null;
-    return bpIsAdminBioUser(uid, (state as any)?.users?.[uid]) ? (
-      <div className="relative overflow-hidden rounded-xl border border-amber-400/50 bg-gradient-to-br from-amber-500/15 via-[#171c2b] to-emerald-500/15 p-3.5 shadow-[0_0_28px_rgba(251,191,36,0.16)]">
-        <p className="text-xs sm:text-[13px] font-medium text-amber-50 whitespace-pre-line break-words leading-relaxed">{cur}</p>
-      </div>
-    ) : (
-      <p className="text-xs text-slate-200 whitespace-pre-line break-words leading-relaxed">{cur}</p>
-    );
-  })() : (
-    <div className="space-y-2">
-      <textarea rows={3} maxLength={bpIsAdminBioUser((state as any)?.currentUserId || (state as any)?.activeUserId, me) ? undefined : 300} value={profileBioDraft} onChange={(e) => { const isAdm = bpIsAdminBioUser((state as any)?.currentUserId || (state as any)?.activeUserId, me); setProfileBioDraft(isAdm ? e.target.value : e.target.value.slice(0, 300)); }} placeholder="Apni pasand ka bio likho (max 300 letters)..." className="w-full px-3 py-2 rounded-lg text-xs" />
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[11px] font-mono text-slate-400">{bpIsAdminBioUser((state as any)?.currentUserId || (state as any)?.activeUserId, me) ? `${profileBioDraft.length} chars • Unlimited (Admin)` : `${profileBioDraft.length}/300`}</span>
-        <div className="flex items-center gap-2">
-          <button type="button" onClick={() => setProfileBioDraft(bpIsAdminBioUser((state as any)?.currentUserId || (state as any)?.activeUserId, me) ? "⚡ GALAXY ROOT ADMIN • BHARATPIPS COMMAND\nIndia's cleanest, zero-rigging trading battle arena.\n• KYC Vault & Risk Shield Architect\n• Live Ranks • Fair Rules • Instant Settlements\nChallenge the arena if you can hold drawdown." : "Verified trader @ BharatPips • Risk Shield active • Clean execution.")} className="px-2.5 py-1.5 rounded-lg bg-[#171e2e] border border-[#242d40] text-[11px] text-amber-300 hover:bg-[#1f283d]">Minimal Pro Bio</button>
-              
-          <button type="button" onClick={async () => { const uid = String((state as any)?.currentUserId || (state as any)?.activeUserId || "BP001").trim().toUpperCase(); const cleaned = String(profileBioDraft || "").replace(/\r\n/g, "\n").trim(); if (!bpIsAdminBioUser(String((state as any)?.currentUserId || (state as any)?.activeUserId || "BP001").trim().toUpperCase(), (state as any)?.users?.[String((state as any)?.currentUserId || (state as any)?.activeUserId || "BP001").trim().toUpperCase()]) && cleaned.length > 300) { notify("Bio 300 letters se zyada nahi ho sakta", "err"); return; } if (typeof bpBlockedBio === "function" && bpBlockedBio(cleaned)) { notify("Bio mein gaali / badword allowed nahi hai", "err"); return; } try { const m = JSON.parse(localStorage.getItem("bp_user_bios") || "{}"); m[String((state as any)?.currentUserId || (state as any)?.activeUserId || "BP001").trim().toUpperCase()] = cleaned; localStorage.setItem("bp_user_bios", JSON.stringify(m)); window.dispatchEvent(new Event("bp-bio-updated")); } catch {} if ((state as any)?.users?.[String((state as any)?.currentUserId || (state as any)?.activeUserId || "BP001").trim().toUpperCase()]) (state as any).users[String((state as any)?.currentUserId || (state as any)?.activeUserId || "BP001").trim().toUpperCase()].bio = cleaned; try { const token = await bpBearer(); const url = process.env.NEXT_PUBLIC_SUPABASE_URL; const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY; if (url && anonKey && token) { await fetch(`${url}/rest/v1/profiles?user_id=eq.${encodeURIComponent(String((state as any)?.currentUserId || (state as any)?.activeUserId || "BP001").trim().toUpperCase())}`, { method: "PATCH", headers: { "Content-Type": "application/json", apikey: anonKey, Authorization: `Bearer ${token}`, Prefer: "return=minimal" }, body: JSON.stringify({ bio: cleaned, admin_logo: adminLogoId }) }); } } catch {} notify("Bio save ho gaya", "ok"); setEditingProfileBio(false); }} className="px-3.5 py-1.5 rounded-lg bg-emerald-500 text-slate-950 text-xs font-semibold hover:bg-emerald-400">Save Bio</button>
-        </div>
-      </div>
-    </div>
-  )}
-</div>
-<div className="flex items-center justify-between flex-wrap gap-2">
-                  <h2 className="text-sm font-bold text-slate-100 flex items-center gap-1.5">
-                    <Sparkles className="w-4 h-4 text-emerald-400" /> Profile Settings (#{me.userId})
-                  </h2>
-                  <button
-                    type="submit"
-                    disabled={savingProfile}
-                    className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold rounded-xl font-semibold text-xs hover:bg-emerald-400 disabled:opacity-60 transition"
-                  >
-                    {savingProfile ? "Saving..." : "Save Profile"}
-                  </button>
+  
                 </div>
 
-                <div className="rounded-xl bg-[#171e2e] border border-[#242d40] p-3 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <div className="flex items-center gap-2.5">
-                      <TraderAvatarBadge avatarId={profileAvatarInput} size="sm" />
-                      <div className="text-slate-100 font-medium">{pickedAvatar.label}</div>
-              
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setAvatarPickerOpen(!avatarPickerOpen)}
-                      className="px-2.5 py-1 rounded-lg bg-[#171e2e] border border-[#242d40] text-slate-100 hover:text-slate-100 text-xs"
-                    >
-                      {avatarPickerOpen ? "Hide" : "Emblems"}
-                    </button>
-                  </div>
-
-                  {avatarPickerOpen && (
-                    <>
-                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-1">
-                        {TRADER_AVATARS.map((av) => {
-                          const active = profileAvatarInput === av.id;
-                          return (
-                            <button
-                              key={av.id}
-                              type="button"
-                              onClick={() => setProfileAvatarInput(av.id)}
-                              className={`flex flex-col items-center p-1.5 rounded-lg border transition ${
-                                active
-                                  ? "bg-emerald-500/20 border-[#E5C667] text-slate-100"
-                                  : "bg-[#171e2e]/70 border-[#242d40]/90 text-slate-400 hover:border-slate-600"
-                              }`}
-                            >
-                              {av.renderArt("w-9 h-9")}
-                              <span className="text-[10px] truncate w-full text-center mt-1">
-                                {av.label} <span className="text-slate-400 font-mono num-tabular">{av.tag}</span>
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                      {isAdminCosmeticOwner(me?.userId || (state as any)?.currentUserId, (me as any)?.role) && (
-                        <AdminLogoSectionPicker
-                          viewerUserId={String(me?.userId || (state as any)?.currentUserId || "BP001")}
-                          viewerRole={String((me as any)?.role || "admin")}
-                          selectedId={adminLogoId}
-                          onSelect={async (id) => {   setAdminLogoId(id);   writeAdminLogoId(id);   try {     const token = typeof bpBearer === 'function' ? await bpBearer() : null;     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;     const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;     const uid = String(me?.userId || (state as any)?.currentUserId || 'BP001').trim().toUpperCase();     if (url && anonKey && token) {       await fetch(`${url}/rest/v1/profiles?user_id=eq.${encodeURIComponent(uid)}`, {         method: 'PATCH',         headers: { 'Content-Type': 'application/json', apikey: anonKey, Authorization: `Bearer ${token}`, Prefer: 'return=minimal' },         body: JSON.stringify({ admin_logo: id }),       });     }   } catch {} }}
-                        />
-                      )}
-                    </>
-                  )}
-
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
-                  <div>
-                    <label className="text-slate-100 block mb-1">Nickname</label>
-                    <input
-                      value={profileNickInput}
-                      onChange={(e) => setProfileNickInput(e.target.value)}
-                      className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 text-slate-100"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-slate-100 block mb-1">Trading Style</label>
-                    <select
-                      value={profileStyleInput}
-                      onChange={(e) => setProfileStyleInput(e.target.value)}
-                      className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 text-slate-100"
-                    >
-                      <option value="Intraday">Intraday</option>
-                      <option value="Scalper">Scalper</option>
-                      <option value="Swing">Swing Trader</option>
-                      <option value="Price Action">Price Action</option>
-                      <option value="Risk First">Risk First</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="text-slate-100 block mb-1">Drawdown Alert (%)</label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={50}
-                      step="0.5"
-                      value={profileDdAlertInput}
-                      onChange={(e) => setProfileDdAlertInput(Number(e.target.value))}
-                      className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 text-slate-100 font-mono num-tabular"
-                    />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <label className="text-slate-100 block mb-1">Trading Goal</label>
-                    <input
-                      value={profileGoalInput}
-                      onChange={(e) => setProfileGoalInput(e.target.value)}
-                      placeholder="Trading Goal"
-                      className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 text-slate-100"
-                    />
-                  </div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   
-                </div>
-
-                <div className="flex items-center justify-between p-3 rounded-xl bg-[#171e2e]/70 border border-[#242d40] text-xs">
-                  <span className="text-slate-100">Public Report Visibility</span>
-                  <button
-                    type="button"
-                    onClick={() => setProfilePublicReportsInput(!profilePublicReportsInput)}
-                    className={`px-3 py-1 rounded-lg font-semibold transition ${
-                      profilePublicReportsInput
-                        ? "bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold rounded-xl"
-                        : "bg-[#111622] text-slate-100 border border-[#242d40]"
-                    }`}
-                  >
-                    {profilePublicReportsInput ? "Public" : "Private"}
-                  </button>
-                </div>
-              </form>
-            </div>
-          )}
-
-          {tab === "trade" && (
-            <div className="space-y-4">
-              <div className="rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex rounded-xl bg-[#171e2e] p-1 border border-[#242d40] text-xs">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setChartArenaType("competition");
-                        const firstComp = myAccounts.find((a) => a.accountType === "competition");
-                        if (firstComp) selectTradingAccount(firstComp.id);
-                      }}
-                      className={`px-3 py-1.5 rounded-lg font-semibold transition ${
-                        chartArenaType === "competition"
-                          ? "bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold rounded-xl"
-                          : "text-slate-400 hover:text-slate-100"
-                      }`}
-                    >
-                      Competition
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setChartArenaType("battle");
-                        const firstBat = myAccounts.find(
-                          (a) => a.accountType === "battle" && activeBattleRoomIds.has(a.referenceId)
-                        );
-                        if (firstBat) selectTradingAccount(firstBat.id);
-                      }}
-                      className={`px-3 py-1.5 rounded-lg font-semibold transition ${
-                        chartArenaType === "battle"
-                          ? "bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold rounded-xl"
-                          : "text-slate-400 hover:text-slate-100"
-                      }`}
-                    >
-                      Battle ({activeBattlesCount}/2)
-                    </button>
-                  </div>
-
-                  <div className="flex items-center gap-3 text-xs font-mono num-tabular tabular-nums">
-                    <span className="text-slate-100">
-                      Balance: <strong className="text-slate-100">{activeAcc ? activeAcc.balance.toFixed(2) : "0.00"}</strong>
-                    </span>
-                    <span className="text-slate-100">
-                      Equity: <strong className="text-amber-300">{activeAcc ? computedEquity.toFixed(2) : "0.00"}</strong>
-                    </span>
-                    <span className={liveFloatingPnl >= 0 ? "text-emerald-400 font-bold" : "text-rose-400 font-bold"}>
-                      Live P&L: {liveFloatingPnl >= 0 ? `+${liveFloatingPnl.toFixed(2)}` : liveFloatingPnl.toFixed(2)}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-xs font-semibold text-slate-100">Account:</span>
-                    {arenaAccounts.length === 0 ? (
-                      <button
-                        type="button"
-                        onClick={() => setTab(chartArenaType === "battle" ? "battles" : "competitions")}
-                        className="px-3 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold rounded-xl font-semibold text-xs"
-                      >
-                        {chartArenaType === "battle" ? "Join or Start a Battle" : "Join Competition"}
-                      </button>
-                    ) : (
-                      <select
-                        value={activeAcc?.id || ""}
-                        onChange={(e) => selectTradingAccount(e.target.value)}
-                        className="bg-[#171e2e] border border-[#242d40] rounded-lg px-2.5 py-1 text-xs font-mono num-tabular text-slate-100"
-                      >
-                        {arenaAccounts.map((a) => (
-                          <option key={a.id} value={a.id}>
-                            {a.id} • {a.title} ({a.status})
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                  </div>
-
-                  {chartArenaType === "battle" && activeAcc?.referenceId && (
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        const res = await leaveBattleRoom(activeAcc.referenceId);
-                        notify(res.message, res.ok ? "ok" : "err");
-                      }}
-                      className="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-300 border border-rose-500/35 text-xs font-semibold hover:bg-rose-500/25"
-                    >
-                      Leave Battle
-                    </button>
-                  )}
-                </div>
-
-                {activeAcc?.status === "Breached" && (
-                  <div className="p-3 rounded-xl bg-rose-950/60 border border-rose-500/40 text-xs text-rose-200">
-                    <strong>BREACHED:</strong> {activeAcc.breachReason || "Rule violated"}
-                  </div>
-                )}
-              </div>
-
-              <div className="rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    {MARKET_SYMBOLS.map((m) => (
-                      <button
-                        key={m.symbol}
-                        type="button"
-                        onClick={() => setSelectedSymbol(m.symbol)}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-mono num-tabular transition ${
-                          selectedSymbol === m.symbol
-                            ? "bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold rounded-xl font-semibold"
-                            : "bg-[#171e2e] text-slate-100 border border-[#242d40]"
-                        }`}
-                      >
-                        {m.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="flex items-center gap-1">
-                    {(["1m", "5m", "15m", "1h", "4h", "1d"] as TimeframeKey[]).map((tf) => (
-                      <button
-                        key={tf}
-                        type="button"
-                        onClick={() => setTimeframe(tf)}
-                        className={`px-2 py-1 rounded-md text-xs font-mono num-tabular transition ${
-                          timeframe === tf
-                            ? "bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold rounded-xl font-semibold"
-                            : "bg-[#171e2e] text-slate-400 hover:text-slate-100"
-                        }`}
-                      >
-                        {tf}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <LightweightTradingChart
-                  candles={candles}
-                  slPrice={slInput.trim() ? Number(slInput) : null}
-                  tpPrice={tpInput.trim() ? Number(tpInput) : null}
-                  onChangeSlTp={(nextSl: number | null, nextTp: number | null) => {
-                    setSlInput(nextSl !== null ? String(nextSl) : "");
-                    setTpInput(nextTp !== null ? String(nextTp) : "");
-                  }}
-                  previewSide={previewSide}
-                  previewLots={orderLots}
-                  contractSize={activeSymbolSpec.contractSize}
-                  openPositions={runningPositions.map((p) => {
-                    const spec = MARKET_SYMBOLS.find((m) => m.symbol === p.symbol) || MARKET_SYMBOLS[0];
-                    const curPx = p.symbol === selectedSymbol ? liveMarketPrice : p.entryPrice;
-                    return {
-                      id: p.id,
-                      side: p.side,
-                      lots: p.lots,
-                      entryPrice: p.entryPrice,
-                      livePnl: calcPositionPnl(p.side, p.lots, p.entryPrice, curPx, spec.contractSize, p.swapCost),
-                    };
-                  })}
-                />
-
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs pt-1">
-                  <div>
-                    <label className="text-slate-400 block mb-1">Lot Size</label>
-                    <input
-                      type="number"
-                      min={0.01}
-                      max={50}
-                      step={0.01}
-                      value={orderLots}
-                      onChange={(e) => setOrderLots(Number(e.target.value))}
-                      className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 font-mono num-tabular text-slate-100"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-slate-400 block mb-1">Stop Loss (SL)</label>
-                    <input
-                      type="number"
-                      step="any"
-                      value={slInput}
-                      onChange={(e) => setSlInput(e.target.value)}
-                      placeholder="Optional"
-                      className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 font-mono num-tabular text-slate-100"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-slate-400 block mb-1">Take Profit (TP)</label>
-                    <input
-                      type="number"
-                      step="any"
-                      value={tpInput}
-                      onChange={(e) => setTpInput(e.target.value)}
-                      placeholder="Optional"
-                      className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 font-mono num-tabular text-slate-100"
-                    />
-                  </div>
-                  <div className="flex items-end gap-2">
-                    <button
-                      type="button"
-                      disabled={
-                        !activeAcc ||
-                        activeAcc.status === "Breached" ||
-                        calcRequiredCapitalForLots(orderLots, liveMarketPrice) > (activeAcc?.balance || 0)
-                      }
-                      onClick={() => { triggerHaptic([12, 20, 12]); handlePlaceOrder("BUY"); }}
-                      className="flex-1 py-2 px-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold rounded-xl font-bold text-[11px] hover:bg-emerald-400 disabled:opacity-50 leading-tight"
-                    >
-                      <div>BUY (Ask)</div>
-                      <div className="font-mono num-tabular text-[10px]">
-                        {askPrice.toFixed(2)}
-                      </div>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={
-                        !activeAcc ||
-                        activeAcc.status === "Breached" ||
-                        calcRequiredCapitalForLots(orderLots, liveMarketPrice) > (activeAcc?.balance || 0)
-                      }
-                      onClick={() => { triggerHaptic([12, 20, 12]); handlePlaceOrder("SELL"); }}
-                      className="flex-1 py-2 px-2 rounded-xl bg-rose-500 text-slate-100 font-bold text-[11px] hover:bg-rose-400 disabled:opacity-50 leading-tight"
-                    >
-                      <div>SELL (Bid)</div>
-                      <div className="font-mono num-tabular text-[10px]">{liveMarketPrice.toFixed(2)}</div>
-                    </button>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between text-[11px] font-mono num-tabular text-slate-400 pt-1">
-                  <span>
-                    Required Capital ({orderLots || 0} lot):{" "}
-                    <strong className="text-amber-300">
-                      {calcRequiredCapitalForLots(orderLots, liveMarketPrice).toFixed(2)}
-                    </strong>
-                  </span>
-                  <span>
-                    Swap ({orderLots || 0} lot):{" "}
-                    <strong className="text-slate-100">
-                      {(Number.isFinite(previewSwapVal) ? previewSwapVal : 0).toFixed(2)}
-                    </strong>
-                  </span>
-                </div>
               </div>
 
               <div className="rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-4 space-y-3">
@@ -1907,106 +1485,7 @@ return (
                               <span className="font-mono num-tabular">{p.entryPrice}</span> • Swap:{" "}
                               <span className="font-mono num-tabular">{p.swapCost}</span>
                             </div>
-                            <div className="flex items-center gap-2.5">
-                              <span className={`font-mono num-tabular font-bold tabular-nums ${pnlVal >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
-                                {pnlVal >= 0 ? `+${pnlVal.toFixed(2)}` : pnlVal.toFixed(2)}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={async () => {
-                                  const res = await closeTradePosition(p.id, curPx, "Closed by Trader");
-                                  notify(res.message);
-                                }}
-                                className="px-2.5 py-1 rounded-lg bg-[#111622] border border-slate-600 text-slate-100 hover:bg-slate-700"
-                              >
-                                Close
-                              </button>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )
-                ) : closedPositions.length === 0 ? (
-                  <div className="text-xs text-slate-400">No closed trades.</div>
-                ) : (
-                  <div className="space-y-2">
-                    {closedPositions.map((p) => (
-                      <div
-                        key={p.id}
-                        className="p-3 rounded-xl bg-[#171e2e]/90 border border-[#242d40] flex flex-wrap items-center justify-between gap-2 text-xs"
-                      >
-                        <div>
-                          <span className={`font-mono num-tabular font-bold ${p.side === "BUY" ? "text-emerald-400" : "text-rose-400"}`}>
-                            {p.side}
-                          </span>{" "}
-                          <strong className="font-mono num-tabular">{p.lots} lot {p.symbol}</strong> • Entry{" "}
-                          <span className="font-mono num-tabular">{p.entryPrice}</span> → Exit{" "}
-                          <span className="font-mono num-tabular">{p.closePrice ?? p.entryPrice}</span>
-                          {p.closeReason && <span className="text-slate-400 ml-1.5">({p.closeReason})</span>}
-                        </div>
-                        <span className={`font-mono num-tabular font-bold tabular-nums ${p.pnl >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
-                          {p.pnl >= 0 ? `+${p.pnl.toFixed(2)}` : p.pnl.toFixed(2)}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {tab === "competitions" && (
-            <div className="space-y-6">
-              <div className="flex items-center justify-between gap-4">
-                <div>
-                  <h1 className="text-xl font-bold text-slate-100 tracking-tight select-none">
-                    Competitions
-                  </h1>
-                  <p className="text-xs text-slate-400 mt-1 select-none">
-                    Entry {state.competitions[0]?.entryType === "Paid" ? `${Math.max(100, state.competitions[0]?.entryBp || 100)} BP` : "100 BP"}
-                  </p>
-                </div>
-                <span className="text-xs font-mono text-amber-400 bg-[#171e2e] border border-[#242d40] px-3 py-2 rounded-lg select-none">
-                  {me.bpBalance.toLocaleString()} BP
-                </span>
-              </div>
-
-              {state.competitions.length === 0 ? (
-                <div className="rounded-xl bg-[#11161F] border border-[#242d40] p-6 text-center space-y-3">
-                  <p className="text-sm text-slate-100 select-none">No active competitions right now.</p>
-                  <button
-                    type="button"
-                    onClick={() => setTab("battles")}
-                    className="min-h-12 px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold rounded-xl font-semibold text-sm hover:bg-emerald-400"
-                  >
-                    Go to Battles
-                  </button>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {state.competitions.filter((comp) => !hiddenCompIds.includes(comp.id) && String(comp.status) !== "Closed").map((comp) => {
-                    const joined = comp.joinedIds.includes(me.userId);
-                    const waitlisted = comp.waitlistIds.includes(me.userId);
-                    const myAcc = state.tradingAccounts.find(
-                      (a) => a.referenceId === comp.id && a.userId === me.userId
-                    );
-                    const feeDisplay = comp.entryType === "Paid" ? Math.max(100, comp.entryBp) : 100;
-
-                    return (
-                      <div
-                        key={comp.id}
-                        className="rounded-xl bg-[#11161F] border border-[#242d40] p-4 flex flex-col justify-between gap-4"
-                      >
-                        <div className="space-y-3">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-mono text-slate-400 select-none">
-                              {comp.id}
-                            </span>
-                            <span className="text-xs font-medium text-amber-400 bg-[#171e2e] border border-[#242d40] px-2.5 py-1 rounded-md select-none">
-                              {comp.status}
-                            </span>
-                          </div>
+                            
 
                           <h2 className="text-base font-semibold text-slate-100 select-none">
                             {comp.title}
@@ -2375,21 +1854,7 @@ return (
                           <div key={room.roomId} className="rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-4 space-y-3">
                             <div className="flex items-start justify-between flex-wrap gap-2">
                               <div>
-                                <div className="flex items-center gap-2 flex-wrap">
-                                  <span className="text-xs font-mono num-tabular font-bold text-emerald-400">{room.roomId}</span>
-                                  <span
-                                    className={`text-[11px] px-2 py-0.5 rounded-full border ${
-                                      room.status === "Live"
-                                        ? "bg-emerald-500/15 text-emerald-400 border-[#00b386]/30"
-                                        : "bg-amber-500/15 text-amber-300 border-amber-500/30"
-                                    }`}
-                                  >
-                                    {room.status}
-                                  </span>
-                                  <span className="text-[11px] font-mono num-tabular text-slate-400">
-                                    {room.players.length}/{room.maxPlayers} Slots • {room.durationLabel}
-                                  </span>
-                                </div>
+                                
                                 <h4 className="text-sm font-bold text-slate-100 mt-0.5">{room.title}</h4>
                               </div>
 
@@ -2712,7 +2177,7 @@ return (
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="rounded-xl bg-[#111622] border border-[#242d40] px-4 py-3">
                   <div className="text-[11px] text-slate-400 select-none">Max Active Battles</div>
-                  <div className="text-sm font-mono font-semibold text-white mt-1 select-none">2</div>
+                  <div className="text-sm font-sans font-semibold text-white mt-1 select-none">2</div>
                 </div>
                 <div className="rounded-xl bg-[#111622] border border-[#242d40] px-4 py-3">
                   <div className="text-[11px] text-slate-400 select-none">Room Size</div>
@@ -2917,7 +2382,7 @@ return (
                   onClick={() => saveG("male")}
                   className={`inline-flex items-center justify-center h-6 w-6 rounded-md border text-xs ${_cur === "male" ? "bg-sky-500/25 border-sky-400 text-sky-200" : "bg-[#111622] border-[#242d40] text-slate-400 hover:text-sky-300"}`}
                 >
-                  ♂
+                  
                 </span>
                 <span role="button" tabIndex={0}
                   aria-label="Female"
@@ -2925,7 +2390,7 @@ return (
                   onClick={() => saveG("female")}
                   className={`inline-flex items-center justify-center h-6 w-6 rounded-md border text-xs ${_cur === "female" ? "bg-pink-500/25 border-pink-400 text-pink-200" : "bg-[#111622] border-[#242d40] text-slate-400 hover:text-pink-300"}`}
                 >
-                  ♀
+                  
                 </span>
               
 
@@ -3655,13 +3120,7 @@ return (
         </div>
                               )}
                               <div className="min-w-0">
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <span className="font-mono text-sm font-bold text-emerald-400">{targetU.userId}</span> {(() => { const _g = String((targetU as any)?.gender || (typeof bpLoadGenderLocal === "function" ? bpLoadGenderLocal((targetU as any)?.userId || "") : "") || "").toLowerCase(); const _sym = typeof bpGenderSymbol === "function" ? bpGenderSymbol(_g) : ""; return _sym ? <span data-bp-inspect-gender className={`ml-1.5 inline-flex items-center justify-center h-5 w-5 rounded border text-[11px] font-bold ${_g === "male" ? "bg-sky-500/15 border-sky-400/40 text-sky-300" : "bg-pink-500/15 border-pink-400/40 text-pink-300"}`}>{_sym}</span> : null; })()}
-                                  <span className="text-base font-semibold text-white truncate">{targetU.nickname || "—"}</span>
-                                  <span className="px-2 py-0.5 rounded text-[11px] font-mono bg-[#171e2e] border border-[#242d40] text-amber-300">
-                                    {targetU.accountStatus || "ACTIVE"}
-                                  </span>
-                                </div>
+                                
                                 <p className="text-xs text-slate-400 truncate mt-0.5">{emailVal}</p>
                               </div>
                             </div>
@@ -3737,10 +3196,7 @@ return (
                             ) : (
                               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                                 {flatKyc.map(([k, v]) => (
-                                  <div key={k} className="flex items-center justify-between gap-2 border-b border-[#242d40]/50 pb-1">
-                                    <span className="text-slate-400 font-mono">{k}</span>
-                                    <span className="font-mono text-slate-100 text-right break-all">{v}</span>
-                                  </div>
+                                  
                                 ))}
                               </div>
                             )}
