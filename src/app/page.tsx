@@ -186,18 +186,7 @@ export default function BharatPipsApp() {
     try {
       const saved = JSON.parse(localStorage.getItem("bp_user_bios") || "{}");
       if (!saved || typeof saved !== "object") return;
-      setState((prev: any) => {
-        const nextUsers = { ...(prev?.users || {}) };
-        let changed = false;
-        for (const [k, v] of Object.entries(saved)) {
-          const bioVal = String(v || "").trim();
-          if (nextUsers[k] && bioVal && !String(nextUsers[k].bio || "").trim()) {
-            nextUsers[k] = { ...nextUsers[k], bio: bioVal };
-            changed = true;
-          }
-        }
-        return changed ? { ...prev, users: nextUsers } : prev;
-      });
+      try { const saved = JSON.parse(localStorage.getItem("bp_user_bios") || "{}"); if (saved && typeof saved === "object" && (state as any)?.users) { for (const [k, v] of Object.entries(saved)) { const bioVal = String(v || "").trim(); if ((state as any).users[k] && bioVal && !String((state as any).users[k].bio || "").trim()) { (state as any).users[k].bio = bioVal; } } } } catch {}
     } catch {}
   }, []);
     if (typeof window === "undefined") return [];
