@@ -266,38 +266,37 @@ export function LightweightTradingChart({
       try {
         const __list = Array.isArray(candles) ? candles : [];
         const __last = __list.length ? __list[__list.length - 1] : null;
-        const __live = Number(
-          typeof livePrice === 'number' && Number.isFinite(livePrice) && livePrice > 0
-            ? livePrice
-            : (__last && (__last.close ?? __last.c))
-        );
-        if (Number.isFinite(__live)) {
-          const __minP = Number(minPrice ?? __last?.low ?? __live); const __maxP = Number(maxPrice ?? __last?.high ?? __live); const __topP = Number(padTop ?? 12); const __hPlot = Number(plotH ?? (height - 32)); const __yLive = __topP + ((__maxP - __live) / Math.max(1e-9, __maxP - __minP)) * __hPlot;
-          const __plotRight = typeof plotW === 'number' ? plotW : Math.max(60, width - 72);
-          if (Number.isFinite(__yLive)) {
-            const __isBull = __last ? Number(__last.close ?? __last.c) >= Number(__last.open ?? __last.o) : true;
-            const __color = __isBull ? '#10b981' : '#f43f5e';
-            ctx.save();
-            ctx.setLineDash([3, 3]);
-            ctx.lineWidth = 1.4;
-            ctx.strokeStyle = __color;
-            ctx.beginPath();
-            ctx.moveTo(0, __yLive);
-            ctx.lineTo(__plotRight, __yLive);
-            ctx.stroke();
-            ctx.setLineDash([]);
+        const __live = Number(__last ? __last.close : NaN);
+        const __minP = __list.length ? Math.min(...__list.map((c) => Number(c.low))) : __live;
+        const __maxP = __list.length ? Math.max(...__list.map((c) => Number(c.high))) : __live;
+        const __padTop = 14;
+        const __plotH = Math.max(40, height - 36);
+        const __plotRight = typeof plotW === 'number' ? plotW : Math.max(60, width - 72);
+        if (Number.isFinite(__live) && Number.isFinite(__minP) && Number.isFinite(__maxP)) {
+          const __ratio = (__maxP - __live) / Math.max(1e-9, __maxP - __minP);
+          const __yLive = __padTop + __ratio * __plotH;
+          const __isBull = __last ? Number(__last.close) >= Number(__last.open) : true;
+          const __color = __isBull ? '#10b981' : '#f43f5e';
+          ctx.save();
+          ctx.setLineDash([3, 3]);
+          ctx.lineWidth = 1.4;
+          ctx.strokeStyle = __color;
+          ctx.beginPath();
+          ctx.moveTo(0, __yLive);
+          ctx.lineTo(__plotRight, __yLive);
+          ctx.stroke();
+          ctx.setLineDash([]);
 
-            const __txt = __live.toFixed(2);
-            ctx.font = '600 11px ui-monospace, SFMono-Regular, Menlo, monospace';
-            const __bw = Math.max(68, ctx.measureText(__txt).width + 12);
-            ctx.fillStyle = __color;
-            ctx.fillRect(__plotRight + 2, __yLive - 10, __bw, 20);
-            ctx.fillStyle = '#ffffff';
-            ctx.textAlign = 'left';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(__txt, __plotRight + 7, __yLive);
-            ctx.restore();
-          }
+          const __txt = __live.toFixed(2);
+          ctx.font = '600 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+          const __bw = Math.max(68, ctx.measureText(__txt).width + 12);
+          ctx.fillStyle = __color;
+          ctx.fillRect(__plotRight + 2, __yLive - 10, __bw, 20);
+          ctx.fillStyle = '#ffffff';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(__txt, __plotRight + 7, __yLive);
+          ctx.restore();
         }
       } catch {}
 
