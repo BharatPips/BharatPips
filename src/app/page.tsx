@@ -1368,7 +1368,7 @@ return (
               try {
       const map = JSON.parse(localStorage.getItem("bp_user_bios") || "{}");
       map[id] = cleaned;
-      localStorage.setItem("bp_user_bios", JSON.stringify(map)); setBpBioTick((t) => t + 1);
+      localStorage.setItem("bp_user_bios", JSON.stringify(map)); window.dispatchEvent(new Event("bp-bio-updated"));
     } catch {}
     if ((state as any)?.users?.[id]) { (state as any).users[id].bio = cleaned; }
               bpSaveBioLocal(id, cleaned);
