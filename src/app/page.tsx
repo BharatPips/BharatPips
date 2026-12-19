@@ -182,9 +182,9 @@ export default function BharatPipsApp() {
     visibility: "LIVE" | "HIDDEN";
   }>>([]);
   const [adminCoupons, setAdminCoupons] = useState<Array<{ code: string; bp: number; usesLeft: number; active: boolean }>>([
-  const [hiddenCompIds, setHiddenCompIds] = useState<string[]>([]);
     { code: "WELCOME500", bp: 500, usesLeft: 100, active: true },
   ]);
+  const [hiddenCompIds, setHiddenCompIds] = useState<string[]>([]);
   const [couponCodeInput, setCouponCodeInput] = useState("");
   const [couponBpInput, setCouponBpInput] = useState("250");
   const [couponUsesInput, setCouponUsesInput] = useState("50");
