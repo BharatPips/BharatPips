@@ -1,5 +1,5 @@
 ﻿"use client";
-import { AdminAvatar3D, AdminBanner3D, AdminVaultModal } from "@/components/AdminAvatar3D";
+import { AdminAvatar3D, AdminLogoSectionPicker } from "@/components/AdminAvatar3D";
 import { getAdminBanner, getAdminLogo, isAdminCosmeticOwner, readAdminBannerId, readAdminLogoId, writeAdminCosmeticSelection } from "@/lib/adminCosmetics";
 import { getActiveRuleLabels, type CompetitionRulesMap } from "@/lib/competition-rules";
 import { isRootAdminSession } from "@/lib/rootAdmin";
@@ -374,9 +374,7 @@ const bpLoadBioLocal = (id: string) => {
   };
   const [profileBioDraft, setProfileBioDraft] = useState("");
   const [editingProfileBio, setEditingProfileBio] = useState(false);
-  const [adminVaultOpen, setAdminVaultOpen] = useState(false);
-  const [adminLogoId, setAdminLogoId] = useState<string>(() => readAdminLogoId());
-  const [adminBannerId, setAdminBannerId] = useState<string>(() => readAdminBannerId());
+      const [adminLogoId, setAdminLogoId] = useState<string>(() => readAdminLogoId());
   const [bpToastOffsetX, setBpToastOffsetX] = useState(0);
   const [bpToastStartX, setBpToastStartX] = useState<number | null>(null);
   const [bioHydrateTick, setBioHydrateTick] = useState(0);
@@ -397,9 +395,8 @@ const bpLoadBioLocal = (id: string) => {
 
   const me = state.users[state.currentUserId];
   const isCurrentAdmin = isAdminCosmeticOwner(String((state as any)?.currentUserId || (state as any)?.activeUserId || "BP001"), String((me as any)?.role || "admin"));
-  const activeAdminLogo = getAdminLogo(adminLogoId);
-  const activeAdminBanner = getAdminBanner(adminBannerId);
-  const effectiveRootAdmin =
+    const activeAdminLogo = getAdminLogo(adminLogoId);
+    const effectiveRootAdmin =
     Boolean(isRootAdmin) ||
     isRootAdminSession({
       email: (me as { email?: string } | undefined)?.email ?? (state as { user?: { email?: string } } | undefined)?.user?.email,
@@ -4076,16 +4073,6 @@ return (
           <span>Settings</span>
         </button>
       </nav>
-    <AdminVaultModal
-        open={adminVaultOpen}
-        onClose={() => setAdminVaultOpen(false)}
-        viewerUserId={String((state as any)?.currentUserId || (state as any)?.activeUserId || "BP001")}
-        viewerRole={String((me as any)?.role || "admin")}
-        username={String((me as any)?.nickname || (me as any)?.name || "bharatpipsofficial")}
-        selectedLogoId={adminLogoId}
-        selectedBannerId={adminBannerId}
-        onApply={(logoId, bannerId) => { setAdminLogoId(logoId); setAdminBannerId(bannerId); writeAdminCosmeticSelection(logoId, bannerId); }}
-      />
     </div>
 );
 }
