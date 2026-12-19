@@ -29,6 +29,21 @@ async function getAdminClient(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+    if (kind === "competition_close") {
+      const id = String(body.id || body.competitionId || "").trim();
+      if (!id) return NextResponse.json({ ok: false, error: "Missing id" }, { status: 400 });
+      const { error } = await supabaseAdmin.from("competitions").update({ status: "Closed", visibility: "HIDDEN" }).eq("id", id);
+      if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+      return NextResponse.json({ ok: true, id, status: "Closed" });
+    }
+    if (kind === "competition_delete") {
+      const id = String(body.id || body.competitionId || "").trim();
+      if (!id) return NextResponse.json({ ok: false, error: "Missing id" }, { status: 400 });
+      const { error } = await supabaseAdmin.from("competitions").delete().eq("id", id);
+      if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+      return NextResponse.json({ ok: true, id, deleted: true });
+    }
+
   try {
     const auth = await getAdminClient(req);
     if ("error" in auth) {
@@ -126,69 +141,6 @@ export async function POST(req: NextRequest) {
         meta: payload,
       });
       return NextResponse.json({ ok: true, id });
-    }
-
-    if (kind === "competition_delete") {
-      const id = String(body?.id || "").trim();
-      if (!id) return NextResponse.json({ ok: false, error: "Missing id" }, { status: 400 });
-      const { error } = await sb.from("competitions").delete().or(`id.eq.${id},competition_id.eq.${id}`);
-      if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
-      await sb.from("admin_audit_logs").insert({
-        actor_email: email,
-        action: "COMP_DELETE",
-        target: id,
-        reason: "Deleted competition",
-        meta: { id },
-      });
-      return NextResponse.json({ ok: true });
-    }
-
-    if (kind === "app_config_save") {
-      const cfg = body.config || {};
-      const maintOn = Boolean(cfg.maintEnabled ?? cfg.maintenanceEnabled);
-      const maintTitle = String(cfg.maintTitle ?? cfg.maintenanceTitle ?? "System Upgrade in Progress");
-      const maintEta = String(cfg.maintEta ?? cfg.maintenanceEta ?? "Jald hi live");
-      const maintMsg = String(cfg.maintMsg ?? cfg.maintenanceMessage ?? "");
-
-      const { error } = await sb.from("app_config").upsert(
-        {
-          id: "global",
-          maintenance_enabled: maintOn,
-          maintenance_title: maintTitle,
-          maintenance_eta: maintEta,
-          maintenance_message: maintMsg,
-          maint_enabled: maintOn,
-          maint_title: maintTitle,
-          maint_eta: maintEta,
-          maint_msg: maintMsg,
-          pause_signups: Boolean(cfg.pauseSignups),
-          pause_topups: Boolean(cfg.pauseTopups),
-          pause_trades: Boolean(cfg.pauseTrades),
-          updated_by: email,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "id" }
-      );
-
-    if (kind === "competition_close") {
-      const id = String(body.id || body.competitionId || "").trim();
-      if (!id) return NextResponse.json({ ok: false, error: "Missing id" }, { status: 400 });
-      const { error } = await supabaseAdmin
-        .from("competitions")
-        .update({ status: "Closed", visibility: "HIDDEN" })
-        .eq("id", id);
-      if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
-      return NextResponse.json({ ok: true, id, status: "Closed" });
-    }
-    if (kind === "competition_delete") {
-      const id = String(body.id || body.competitionId || "").trim();
-      if (!id) return NextResponse.json({ ok: false, error: "Missing id" }, { status: 400 });
-      const { error } = await supabaseAdmin
-        .from("competitions")
-        .delete()
-        .eq("id", id);
-      if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
-      return NextResponse.json({ ok: true, id, deleted: true });
     }
       if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
       return NextResponse.json({ ok: true });
