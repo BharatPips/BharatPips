@@ -1461,10 +1461,6 @@ return (
     if (!cur.trim()) return null;
     return bpIsAdminBioUser(uid, (state as any)?.users?.[uid]) ? (
       <div className="relative overflow-hidden rounded-xl border border-amber-400/50 bg-gradient-to-br from-amber-500/15 via-[#171c2b] to-emerald-500/15 p-3.5 shadow-[0_0_28px_rgba(251,191,36,0.16)]">
-        <div className="flex items-center justify-between gap-2 mb-1.5">
-          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono uppercase tracking-wider bg-amber-400/20 text-amber-300 border border-amber-300/40">⚡ Root Admin Bio</span>
-          <span className="text-[10px] font-mono text-emerald-300">Unlimited</span>
-        </div>
         <p className="text-xs sm:text-[13px] font-medium text-amber-50 whitespace-pre-line break-words leading-relaxed">{cur}</p>
       </div>
     ) : (
