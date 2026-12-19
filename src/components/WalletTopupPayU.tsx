@@ -34,7 +34,10 @@ export function WalletTopupPayU({
   phone?: string;
   firstname?: string;
 }) {
-  const [bpInput, setBpInput] = useState<string>("50");
+  const [couponMsg, setCouponMsg] = useState<string>("");
+const [couponBusy, setCouponBusy] = useState<boolean>(false);
+const [serverQuote, setServerQuote] = useState<any>(null);
+const [bpInput, setBpInput] = useState<string>("50");
   const [couponInput, setCouponInput] = useState<string>("");
   const [appliedCoupon, setAppliedCoupon] = useState<string>("");
   const [submitting, setSubmitting] = useState(false);
@@ -105,6 +108,31 @@ export function WalletTopupPayU({
     }
   }
 
+  async function handleApplyServerCoupon() {
+    const code = String(couponCode || coupon || '').trim().toUpperCase();
+    if (!code) { setCouponMsg('Coupon code daalein'); return; }
+    setCouponBusy(true);
+    setCouponMsg('');
+    try {
+      const res = await fetch('/api/coupons/validate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code, bpAmount: Number(bpAmount || 50) }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.valid) {
+        setServerQuote(null);
+        setCouponMsg(data?.error || 'Coupon apply nahi hua');
+      } else {
+        setServerQuote(data.quote);
+        setCouponMsg(`Applied ${data.coupon.code} (-Rs. ${Number(data.quote.discountInr || 0).toFixed(2)})`);
+      }
+    } catch (e: any) {
+      setCouponMsg(e?.message || 'Network error');
+    } finally {
+      setCouponBusy(false);
+    }
+  }
   return (
     <div className="space-y-4">
       <div className="rounded-2xl border border-[#242d40] bg-[#0e1422] p-4 space-y-4">
@@ -167,6 +195,7 @@ export function WalletTopupPayU({
             <span>Total Payable</span>
             <span className="font-mono">Rs. {quote.finalTotalInr.toFixed(2)}</span>
           </div>
+{couponMsg && <p className="mt-2 text-xs text-amber-300">{couponMsg}</p>}
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
