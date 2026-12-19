@@ -73,7 +73,7 @@ export async function POST(req: NextRequest) {
       }
 
       const { error } = await sb.from("coupons").upsert(payload, { onConflict: "code" });
-      if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+      if (error) return NextResponse.json({ ok: false, error: (error as { message?: string }).message || "Database operation failed" }, { status: 400 });
 
       await sb.from("admin_audit_logs").insert({
         actor_email: email,
@@ -89,7 +89,7 @@ export async function POST(req: NextRequest) {
       const code = String(body?.code || "").trim().toUpperCase();
       if (!code) return NextResponse.json({ ok: false, error: "Missing code" }, { status: 400 });
       const { error } = await sb.from("coupons").delete().eq("code", code);
-      if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+      if (error) return NextResponse.json({ ok: false, error: (error as { message?: string }).message || "Database operation failed" }, { status: 400 });
       await sb.from("admin_audit_logs").insert({
         actor_email: email,
         action: "COUPON_DELETE",
@@ -121,7 +121,7 @@ export async function POST(req: NextRequest) {
       if (!payload.title) return NextResponse.json({ ok: false, error: "Title required" }, { status: 400 });
 
       const { error } = await sb.from("competitions").upsert(payload, { onConflict: "id" });
-      if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+      if (error) return NextResponse.json({ ok: false, error: (error as { message?: string }).message || "Database operation failed" }, { status: 400 });
 
       await sb.from("admin_audit_logs").insert({
         actor_email: email,
@@ -138,14 +138,14 @@ export async function POST(req: NextRequest) {
       const id = String(body.id || body.competitionId || "").trim();
       if (!id) return NextResponse.json({ ok: false, error: "Missing id" }, { status: 400 });
       const { error } = await supabaseServer.from("competitions").update({ status: "Closed", visibility: "HIDDEN" }).eq("id", id);
-      if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+      if (error) return NextResponse.json({ ok: false, error: (error as { message?: string }).message || "Database operation failed" }, { status: 400 });
       return NextResponse.json({ ok: true, id, status: "Closed" });
     }
     if (kind === "competition_delete") {
       const id = String(body.id || body.competitionId || "").trim();
       if (!id) return NextResponse.json({ ok: false, error: "Missing id" }, { status: 400 });
       const { error } = await supabaseServer.from("competitions").delete().eq("id", id);
-      if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+      if (error) return NextResponse.json({ ok: false, error: (error as { message?: string }).message || "Database operation failed" }, { status: 400 });
       return NextResponse.json({ ok: true, id, deleted: true });
     }
     return NextResponse.json({ ok: false, error: "Unsupported kind" }, { status: 400 });
