@@ -29,20 +29,6 @@ async function getAdminClient(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-    if (kind === "competition_close") {
-      const id = String(body.id || body.competitionId || "").trim();
-      if (!id) return NextResponse.json({ ok: false, error: "Missing id" }, { status: 400 });
-      const { error } = await supabaseAdmin.from("competitions").update({ status: "Closed", visibility: "HIDDEN" }).eq("id", id);
-      if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
-      return NextResponse.json({ ok: true, id, status: "Closed" });
-    }
-    if (kind === "competition_delete") {
-      const id = String(body.id || body.competitionId || "").trim();
-      if (!id) return NextResponse.json({ ok: false, error: "Missing id" }, { status: 400 });
-      const { error } = await supabaseAdmin.from("competitions").delete().eq("id", id);
-      if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
-      return NextResponse.json({ ok: true, id, deleted: true });
-    }
 
   try {
     const auth = await getAdminClient(req);
@@ -145,7 +131,20 @@ export async function POST(req: NextRequest) {
       if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
       return NextResponse.json({ ok: true });
     }
-
+    if (kind === "competition_close") {
+      const id = String(body.id || body.competitionId || "").trim();
+      if (!id) return NextResponse.json({ ok: false, error: "Missing id" }, { status: 400 });
+      const { error } = await supabaseAdmin.from("competitions").update({ status: "Closed", visibility: "HIDDEN" }).eq("id", id);
+      if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+      return NextResponse.json({ ok: true, id, status: "Closed" });
+    }
+    if (kind === "competition_delete") {
+      const id = String(body.id || body.competitionId || "").trim();
+      if (!id) return NextResponse.json({ ok: false, error: "Missing id" }, { status: 400 });
+      const { error } = await supabaseAdmin.from("competitions").delete().eq("id", id);
+      if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+      return NextResponse.json({ ok: true, id, deleted: true });
+    }
     return NextResponse.json({ ok: false, error: "Unsupported kind" }, { status: 400 });
   } catch (err) {
     return NextResponse.json(
