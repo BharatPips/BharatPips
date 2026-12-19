@@ -2657,7 +2657,8 @@ return (
           )}
 
           {tab === "wallet" && (
-            <div className="mb-4">
+            <>
+<div className="mb-4">
   <WalletTopupPayU userId={String(me?.userId || (state as any)?.currentUserId || "BP001")} email={(me as any)?.email} firstname={(me as any)?.name || (me as any)?.nickname} />
 </div>
 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -2710,6 +2711,7 @@ return (
                 </div>
               </div>
             </div>
+</>
           )}
 
           {tab === "rules" && (
