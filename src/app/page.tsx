@@ -174,7 +174,6 @@ export default function BharatPipsApp() {
     noNews: false, noWeekend: false,
   });
   const [compRows, setCompRows] = useState<Array<{
-  const [hiddenCompIds, setHiddenCompIds] = useState<string[]>([]);
     id: string;
     title: string;
     entryBp: number;
@@ -183,6 +182,7 @@ export default function BharatPipsApp() {
     visibility: "LIVE" | "HIDDEN";
   }>>([]);
   const [adminCoupons, setAdminCoupons] = useState<Array<{ code: string; bp: number; usesLeft: number; active: boolean }>>([
+  const [hiddenCompIds, setHiddenCompIds] = useState<string[]>([]);
     { code: "WELCOME500", bp: 500, usesLeft: 100, active: true },
   ]);
   const [couponCodeInput, setCouponCodeInput] = useState("");
