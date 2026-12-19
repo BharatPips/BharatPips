@@ -3938,7 +3938,7 @@ return (
                             <div className="text-[10px] font-mono text-slate-400">{c.id} • {c.entryBp} BP • {c.status || "Live"}</div>
                           </div>
                           <div className="flex items-center gap-1.5 shrink-0">
-                            {c.status !== "Closed" && (
+                            {String(c.status) !== "Closed" && (
                               <button
                                 type="button"
                                 onClick={async () => {
