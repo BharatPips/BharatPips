@@ -1514,7 +1514,7 @@ return (
                     </button>
                   </div>
 
-                  {avatarPickerOpen && (
+                  {avatarPickerOpen && (<>
                     <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-1">
                       {TRADER_AVATARS.map((av) => {
                         const active = profileAvatarInput === av.id;
@@ -1537,9 +1537,9 @@ return (
                         );
                       })}
                     </div>
-              {isAdminCosmeticOwner(me?.userId || (state as any)?.currentUserId, (me as any)?.role) && (
-                <AdminLogoSectionPicker viewerUserId={String(me?.userId || (state as any)?.currentUserId || "BP001")} viewerRole={String((me as any)?.role || "admin")} selectedId={adminLogoId} onSelect={(id) => setAdminLogoId(id)} />
-              )}
+                    {isAdminCosmeticOwner(me?.userId || (state as any)?.currentUserId, (me as any)?.role) && (
+                      <AdminLogoSectionPicker viewerUserId={String(me?.userId || (state as any)?.currentUserId || "BP001")} viewerRole={String((me as any)?.role || "admin")} selectedId={adminLogoId} onSelect={(id) => setAdminLogoId(id)} />
+              </>)}
 
                 </div>
 
