@@ -182,6 +182,20 @@ export default function BharatPipsApp() {
     visibility: "LIVE" | "HIDDEN";
   }>>([]);
   const [hiddenCompIds, setHiddenCompIds] = useState<string[]>(() => {
+  const [bpBioTick, setBpBioTick] = useState(0);
+  const bpGetBio = (uid: any, fallback: any = "") => {
+    const id = String(uid || "").trim().toUpperCase();
+    if (typeof window !== "undefined") {
+      try {
+        const map = JSON.parse(localStorage.getItem("bp_user_bios") || "{}");
+        if (map && typeof map === "object") {
+          const hit = map[id] ?? map[String(uid || "").trim()];
+          if (typeof hit === "string" && hit.trim()) return hit;
+        }
+      } catch {}
+    }
+    return String(fallback || "");
+  };
     if (typeof window === "undefined") return [];
     try { return JSON.parse(localStorage.getItem("bp_hidden_comp_ids") || "[]"); } catch { return []; }
   });
@@ -1354,7 +1368,7 @@ return (
               try {
       const map = JSON.parse(localStorage.getItem("bp_user_bios") || "{}");
       map[id] = cleaned;
-      localStorage.setItem("bp_user_bios", JSON.stringify(map));
+      localStorage.setItem("bp_user_bios", JSON.stringify(map)); setBpBioTick((t) => t + 1);
     } catch {}
     if ((state as any)?.users?.[id]) { (state as any).users[id].bio = cleaned; }
               bpSaveBioLocal(id, cleaned);
