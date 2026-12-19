@@ -262,6 +262,45 @@ export function LightweightTradingChart({
 
       ctx.fillStyle = "#1E293B";
       ctx.fillRect(plotW + 2, hoverInfo.y - 9, 68, 18);
+      // bharatpips-live-price-line: TradingView-style horizontal live price line & badge
+      try {
+        const __list = Array.isArray(candles) ? candles : [];
+        const __last = __list.length ? __list[__list.length - 1] : null;
+        const __live = Number(
+          typeof livePrice === 'number' && Number.isFinite(livePrice) && livePrice > 0
+            ? livePrice
+            : (__last && (__last.close ?? __last.c))
+        );
+        if (Number.isFinite(__live)) {
+          const __minP = Number(minPrice ?? __last?.low ?? __live); const __maxP = Number(maxPrice ?? __last?.high ?? __live); const __topP = Number(padTop ?? 12); const __hPlot = Number(plotH ?? (height - 32)); const __yLive = __topP + ((__maxP - __live) / Math.max(1e-9, __maxP - __minP)) * __hPlot;
+          const __plotRight = typeof plotW === 'number' ? plotW : Math.max(60, width - 72);
+          if (Number.isFinite(__yLive)) {
+            const __isBull = __last ? Number(__last.close ?? __last.c) >= Number(__last.open ?? __last.o) : true;
+            const __color = __isBull ? '#10b981' : '#f43f5e';
+            ctx.save();
+            ctx.setLineDash([3, 3]);
+            ctx.lineWidth = 1.4;
+            ctx.strokeStyle = __color;
+            ctx.beginPath();
+            ctx.moveTo(0, __yLive);
+            ctx.lineTo(__plotRight, __yLive);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            const __txt = __live.toFixed(2);
+            ctx.font = '600 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+            const __bw = Math.max(68, ctx.measureText(__txt).width + 12);
+            ctx.fillStyle = __color;
+            ctx.fillRect(__plotRight + 2, __yLive - 10, __bw, 20);
+            ctx.fillStyle = '#ffffff';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(__txt, __plotRight + 7, __yLive);
+            ctx.restore();
+          }
+        }
+      } catch {}
+
       ctx.fillStyle = "#F8FAFC";
       ctx.font = "bold 10px monospace";
       ctx.fillText(hoverInfo.price.toFixed(2), plotW + 6, hoverInfo.y + 3);
