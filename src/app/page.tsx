@@ -4072,14 +4072,14 @@ return (
           <span>Settings</span>
         </button>
       </nav>
+    <AdminVaultModal
+    open={adminVaultOpen}
+    onClose={() => setAdminVaultOpen(false)}
+    viewerUserId={String((state as any)?.currentUserId || (state as any)?.activeUserId || "BP001")}
+    viewerRole={String((me as any)?.role || "admin")}
+    selectedId={adminCosmeticId}
+    onSelect={(id) => { setAdminCosmeticId(id); writeAdminCosmeticId(id); }}
+    />
     </div>
-        <AdminVaultModal
-        open={adminVaultOpen}
-        onClose={() => setAdminVaultOpen(false)}
-        viewerUserId={String((state as any)?.currentUserId || (state as any)?.activeUserId || "BP001")}
-        viewerRole={String((me as any)?.role || "admin")}
-        selectedId={adminCosmeticId}
-        onSelect={(id) => { setAdminCosmeticId(id); writeAdminCosmeticId(id); }}
-      />
 );
 }
