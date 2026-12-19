@@ -1473,7 +1473,7 @@ return (
       ) : (
         <p className="text-xs text-slate-200 whitespace-pre-line break-words leading-relaxed">{cur}</p>
       )
-    ) : null}  ) : (
+    ) : null; })() : (
     <div className="space-y-2">
       <textarea rows={3} maxLength={bpIsAdminBioUser((state as any)?.currentUserId || (state as any)?.activeUserId, me) ? undefined : 300} value={profileBioDraft} onChange={(e) => { const isAdm = bpIsAdminBioUser((state as any)?.currentUserId || (state as any)?.activeUserId, me); setProfileBioDraft(isAdm ? e.target.value : e.target.value.slice(0, 300)); }} placeholder="Apni pasand ka bio likho (max 300 letters)..." className="w-full px-3 py-2 rounded-lg text-xs" />
       <div className="flex flex-wrap items-center justify-between gap-2">
