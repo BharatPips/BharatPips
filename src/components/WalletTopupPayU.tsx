@@ -62,7 +62,16 @@ const [bpInput, setBpInput] = useState<string>("50");
     } catch {}
   }
 
-  useEffect(() => {
+    useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem('bp_applied_coupon_v1');
+      if (saved) {
+        setCouponMsg(saved);
+        void handleApplyServerCoupon();
+      }
+    } catch {}
+  }, []);
+useEffect(() => {
     loadHistory();
   }, [userId]);
 
@@ -124,7 +133,7 @@ const [bpInput, setBpInput] = useState<string>("50");
         setServerQuote(null);
         setCouponMsg(data?.error || "Coupon apply nahi hua");
       } else {
-        setServerQuote(data.quote);
+        setServerQuote(data.quote); try { window.localStorage.setItem('bp_applied_coupon_v1', String(data.coupon?.code || couponMsg || '').toUpperCase()); } catch {}
         setCouponMsg(`Applied ${data.coupon.code} (-Rs. ${Number(data.quote.discountInr || 0).toFixed(2)})`);
       }
     } catch (e: any) {
