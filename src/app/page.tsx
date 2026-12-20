@@ -66,6 +66,7 @@ type NavTab =
   | "kyc"
   | "support"
   | "settings"
+  | "vip-battles"
   | "admin";
 
 export default function BharatPipsApp() {
