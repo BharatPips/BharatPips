@@ -87,6 +87,20 @@ function formatCountdown(endsAt: string | null, nowMs: number) {
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
+function formatTraderCode(userId?: string, index = 0): string {
+  const raw = String(userId || "").replace(/[^a-zA-Z0-9]/g, "");
+  if (!raw) return `BP${String(index + 1).padStart(3, "0")}`;
+  let sum = 0;
+  for (let i = 0; i < raw.length; i++) sum = (sum * 31 + raw.charCodeAt(i)) % 999;
+  return `BP${String((sum % 999) + 1).padStart(3, "0")}`;
+}
+
+function formatTraderLabel(participant: any, index = 0): string {
+  const code = participant?.trader_code || participant?.code || formatTraderCode(participant?.user_id, index);
+  const name = (participant?.display_name || participant?.full_name || participant?.name || "").trim();
+  const cleanName = name && name.toLowerCase() !== "trader" ? name : "Trader";
+  return `${code} · ${cleanName}`;
+}
 export function VipBattleArena({
   userId,
   displayName,
@@ -951,7 +965,8 @@ export function VipBattleArena({
                     return (
                       <div
                         key={p.id}
-                        onClick={() => { vibrate(12); setSelectedSpectatorTraderId(p.user_id); }}
+                        onClick={() => { vibrate(12); setSelectedSpectatorTraderId(p.user_id); // BP_RANK_CLICK_SYNC
+    if (selectedBattleId && typeof loadBattleDetail === "function") { void loadBattleDetail(selectedBattleId); } }}
                         role="button"
                         tabIndex={0}
                         className={`cursor-pointer flex items-center justify-between rounded-xl border px-3 py-2.5 text-xs font-mono transition-all duration-300 ${

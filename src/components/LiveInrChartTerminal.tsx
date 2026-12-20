@@ -362,6 +362,27 @@ export function LiveInrChartTerminal({
   }, [symbols, timeframe]);
 
   const candles = candlesByKey[chartKey] || [];
+
+  // BP_XM_SLTP_CONFIRM: click-to-edit SL/TP, confirm lock, and auto-exit watcher
+  const [editingPosId, setEditingPosId] = useState<string | null>(null);
+  const [posSlInput, setPosSlInput] = useState<string>("");
+  const [posTpInput, setPosTpInput] = useState<string>("");
+  const openEditorForTrade = (tr: any) => {
+    setEditingPosId(String(tr.id));
+    setPosSlInput(tr.slPrice != null ? String(tr.slPrice) : "");
+    setPosTpInput(tr.tpPrice != null ? String(tr.tpPrice) : "");
+  };
+  const confirmTradeSlTp = (tr: any) => {
+    const sl = posSlInput.trim() === "" ? undefined : Number(posSlInput);
+    const tp = posTpInput.trim() === "" ? undefined : Number(posTpInput);
+    if (sl !== undefined && Number.isNaN(sl)) return;
+    if (tp !== undefined && Number.isNaN(tp)) return;
+    if (typeof setOpenTrades === "function") {
+      setOpenTrades((prev: any[]) => prev.map((item) => item.id === tr.id ? { ...item, slPrice: sl, tpPrice: tp } : item));
+    }
+    setEditingPosId(null);
+    if (typeof onNotify === "function") onNotify(`SL/TP placed on ${tr.symbol}`, "ok");
+  };
   // BP_LIVE_TICK_V3: keeps candles moving smoothly without missing callbacks
   useEffect(() => {
     if (!chartKey || accountEnded) return;
