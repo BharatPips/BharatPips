@@ -152,26 +152,26 @@ const [payMsg, setPayMsg] = useState<string>("");
         setPayMsg(data?.error || "PayU order create nahi hua");
         return;
       }
-      if (data?.paymentUrl) {
-        window.location.href = String(data.paymentUrl);
-        return;
-      }
-      if (data?.action && data?.params && typeof data.params === "object") {
-        const form = document.createElement("form");
-        form.method = "POST";
-        form.action = String(data.action);
-        for (const [k, v] of Object.entries(data.params)) {
-          const input = document.createElement("input");
-          input.type = "hidden";
-          input.name = k;
-          input.value = String(v ?? "");
-          form.appendChild(input);
-        }
-        document.body.appendChild(form);
-        form.submit();
-        return;
-      }
-      setPayMsg(data?.message || "Order created; PayU redirect URL missing hai");
+      const paymentUrl = data?.paymentUrl || data?.checkoutUrl || data?.payuUrl || data?.url || data?.data?.paymentUrl || data?.order?.paymentUrl;
+const actionUrl = data?.actionUrl || data?.action || data?.form?.action || data?.payload?.action || "";
+const fields = data?.fields || data?.params || data?.form?.params || data?.payload?.params || null;
+if (paymentUrl) { window.location.href = String(paymentUrl); return; }
+if (actionUrl && fields && typeof fields === "object") {
+  const form = document.createElement("form");
+  form.method = "POST";
+  form.action = String(actionUrl);
+  for (const [k, v] of Object.entries(fields)) {
+    const input = document.createElement("input");
+    input.type = "hidden";
+    input.name = k;
+    input.value = String(v ?? "");
+    form.appendChild(input);
+  }
+  document.body.appendChild(form);
+  form.submit();
+  return;
+}
+setPayMsg(data?.message || "Order created; PayU actionUrl/fields missing hai");
     } catch (e: any) {
       setPayMsg(e?.message || "Payment start failed");
     } finally {
