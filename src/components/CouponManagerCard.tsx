@@ -1,36 +1,36 @@
 ﻿"use client";
 
 import React, { useEffect, useState } from "react";
-
-export interface CouponRecord {
-  id?: string;
-  code: string;
-  discount_type: "PERCENT" | "FLAT_INR";
-  discount_value: number;
-  min_topup_inr: number;
-  max_uses: number;
-  used_count: number;
-  per_user_limit: number;
-  expires_at: string | null;
-  is_active: boolean;
-}
+import type { CouponRow } from "@/lib/coupons";
 
 export function CouponManagerCard() {
-  const [coupons, setCoupons] = useState<CouponRecord[]>([]);
+  const [coupons, setCoupons] = useState<CouponRow[]>([]);
   const [code, setCode] = useState("");
   const [discountType, setDiscountType] = useState<"PERCENT" | "FLAT_INR">("PERCENT");
   const [discountValue, setDiscountValue] = useState("20");
+  const [maxDiscountInr, setMaxDiscountInr] = useState("");
   const [minTopupInr, setMinTopupInr] = useState("500");
+  const [maxTopupInr, setMaxTopupInr] = useState("");
   const [maxUses, setMaxUses] = useState("100");
   const [perUserLimit, setPerUserLimit] = useState("1");
   const [expiresAt, setExpiresAt] = useState("");
   const [loading, setLoading] = useState(false);
-  const [msg, setMsg] = useState("");
+  const [errorMsg, setErrorMsg] = useState("");
+  const [okMsg, setOkMsg] = useState("");
 
   async function loadCoupons() {
-    const res = await fetch("/api/admin/coupons", { cache: "no-store" });
-    const data = await res.json().catch(() => ({}));
-    if (Array.isArray(data.coupons)) setCoupons(data.coupons);
+    setErrorMsg("");
+    try {
+      const res = await fetch("/api/admin/coupons", { cache: "no-store" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErrorMsg(data?.error || "Coupons load nahi hue");
+        return;
+      }
+      setCoupons(Array.isArray(data.coupons) ? data.coupons : []);
+    } catch (e: any) {
+      setErrorMsg(e?.message || "Network error");
+    }
   }
 
   useEffect(() => {
@@ -40,7 +40,8 @@ export function CouponManagerCard() {
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
-    setMsg("");
+    setErrorMsg("");
+    setOkMsg("");
     try {
       const res = await fetch("/api/admin/coupons", {
         method: "POST",
@@ -49,7 +50,9 @@ export function CouponManagerCard() {
           code: code.trim().toUpperCase(),
           discount_type: discountType,
           discount_value: Number(discountValue || 0),
+          max_discount_inr: maxDiscountInr ? Number(maxDiscountInr) : null,
           min_topup_inr: Number(minTopupInr || 0),
+          max_topup_inr: maxTopupInr ? Number(maxTopupInr) : null,
           max_uses: Number(maxUses || 100),
           per_user_limit: Number(perUserLimit || 1),
           expires_at: expiresAt ? new Date(expiresAt).toISOString() : null,
@@ -58,45 +61,55 @@ export function CouponManagerCard() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setMsg(data?.error || "Coupon save nahi hua");
-      } else {
-        setMsg(`Saved ${data.coupon?.code}`);
-        setCode("");
-        await loadCoupons();
+        setErrorMsg(data?.error || "Coupon save nahi hua");
+        return;
       }
+      setOkMsg(`Saved ${data.coupon?.code} — sabhi users ke liye active hai.`);
+      setCode("");
+      await loadCoupons();
     } finally {
       setLoading(false);
     }
   }
 
-  async function handleDelete(id?: string, cCode?: string) {
-    const q = id ? `id=${encodeURIComponent(id)}` : `code=${encodeURIComponent(cCode || "")}`;
-    await fetch(`/api/admin/coupons?${q}`, { method: "DELETE" });
+  async function toggleActive(row: CouponRow) {
+    await fetch("/api/admin/coupons", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: row.code, is_active: !row.is_active }),
+    });
+    await loadCoupons();
+  }
+
+  async function removeCoupon(cCode: string) {
+    await fetch(`/api/admin/coupons?code=${encodeURIComponent(cCode)}`, { method: "DELETE" });
     await loadCoupons();
   }
 
   return (
-    <div className="rounded-2xl border border-slate-800 bg-[#0e1422] p-5 space-y-4">
-      <div className="flex items-center justify-between">
+    <div className="rounded-2xl border border-[#242d40] bg-[#111622] p-5 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-base font-bold text-white">Coupon Manager (% & ₹ Off)</h3>
-          <p className="text-xs text-slate-400">Min top-up, max users aur expiry date ke saath DB mein save hota hai.</p>
+          <h3 className="text-base font-bold text-white">Coupon Manager (% & ₹ Off • Multi-User)</h3>
+          <p className="text-xs text-slate-400">
+            1 BP = ₹1 top-up rules: min/max amount, max cap, total users limit, per-user limit & expiry.
+          </p>
         </div>
         <button
           type="button"
           onClick={() => void loadCoupons()}
-          className="rounded-lg border border-slate-700 px-3 py-1 text-xs text-slate-200 hover:bg-slate-800"
+          className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800"
         >
           Refresh
         </button>
       </div>
 
-      <form onSubmit={handleCreate} className="grid grid-cols-1 gap-3 md:grid-cols-6">
+      <form onSubmit={handleCreate} className="grid grid-cols-1 gap-3 md:grid-cols-4">
         <input
           value={code}
           onChange={(e) => setCode(e.target.value.toUpperCase())}
           placeholder="CODE (e.g. SAVE20)"
-          className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
+          className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-mono text-white"
           required
         />
         <select
@@ -109,6 +122,8 @@ export function CouponManagerCard() {
         </select>
         <input
           type="number"
+          min={0}
+          step="0.01"
           value={discountValue}
           onChange={(e) => setDiscountValue(e.target.value)}
           placeholder={discountType === "PERCENT" ? "Off %" : "Off ₹"}
@@ -117,16 +132,35 @@ export function CouponManagerCard() {
         />
         <input
           type="number"
+          min={0}
+          value={maxDiscountInr}
+          onChange={(e) => setMaxDiscountInr(e.target.value)}
+          placeholder="Max Cap ₹ (Optional)"
+          className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
+        />
+
+        <input
+          type="number"
+          min={0}
           value={minTopupInr}
           onChange={(e) => setMinTopupInr(e.target.value)}
-          placeholder="Min Amt (₹)"
+          placeholder="Min Top-up ₹"
           className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
         />
         <input
           type="number"
+          min={0}
+          value={maxTopupInr}
+          onChange={(e) => setMaxTopupInr(e.target.value)}
+          placeholder="Max Top-up ₹ (Optional)"
+          className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
+        />
+        <input
+          type="number"
+          min={1}
           value={maxUses}
           onChange={(e) => setMaxUses(e.target.value)}
-          placeholder="Max Users"
+          placeholder="Total Users Limit"
           className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
         />
         <input
@@ -135,7 +169,8 @@ export function CouponManagerCard() {
           onChange={(e) => setExpiresAt(e.target.value)}
           className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
         />
-        <div className="md:col-span-6 flex items-center gap-3">
+
+        <div className="md:col-span-4 flex flex-wrap items-center gap-3">
           <button
             type="submit"
             disabled={loading}
@@ -145,12 +180,14 @@ export function CouponManagerCard() {
           </button>
           <input
             type="number"
+            min={1}
             value={perUserLimit}
             onChange={(e) => setPerUserLimit(e.target.value)}
             placeholder="Per User Limit"
             className="w-36 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
           />
-          {msg && <span className="text-xs text-amber-300">{msg}</span>}
+          {errorMsg && <span className="text-xs font-semibold text-amber-300">{errorMsg}</span>}
+          {okMsg && <span className="text-xs font-semibold text-emerald-300">{okMsg}</span>}
         </div>
       </form>
 
@@ -160,10 +197,12 @@ export function CouponManagerCard() {
             <tr>
               <th className="py-2">Code</th>
               <th className="py-2">Off</th>
-              <th className="py-2">Min Amt</th>
-              <th className="py-2">Used / Max</th>
+              <th className="py-2">Min / Max ₹</th>
+              <th className="py-2">Users</th>
+              <th className="py-2">Per User</th>
               <th className="py-2">Expiry</th>
-              <th className="py-2">Action</th>
+              <th className="py-2">Status</th>
+              <th className="py-2">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -172,18 +211,33 @@ export function CouponManagerCard() {
                 <td className="py-2 font-mono font-bold text-white">{c.code}</td>
                 <td className="py-2">
                   {c.discount_type === "PERCENT" ? `${c.discount_value}% Off` : `₹${c.discount_value} Off`}
+                  {c.max_discount_inr ? ` (cap ₹${c.max_discount_inr})` : ""}
                 </td>
-                <td className="py-2">₹{Number(c.min_topup_inr || 0).toFixed(0)}</td>
                 <td className="py-2">
-                  {c.used_count || 0} / {c.max_uses || 100}
+                  ₹{Number(c.min_topup_inr || 0)}
+                  {c.max_topup_inr ? ` - ₹${Number(c.max_topup_inr)}` : "+"}
                 </td>
+                <td className="py-2">{c.used_count || 0} / {c.max_uses || 100}</td>
+                <td className="py-2">{c.per_user_limit || 1}x</td>
                 <td className="py-2">
                   {c.expires_at ? new Date(c.expires_at).toLocaleDateString("en-IN") : "No Expiry"}
                 </td>
                 <td className="py-2">
+                  <span className={c.is_active ? "text-emerald-400" : "text-rose-400"}>
+                    {c.is_active ? "Active" : "Paused"}
+                  </span>
+                </td>
+                <td className="py-2 flex gap-1.5">
                   <button
                     type="button"
-                    onClick={() => void handleDelete(c.id, c.code)}
+                    onClick={() => void toggleActive(c)}
+                    className="rounded border border-amber-500/40 px-2 py-0.5 text-amber-300 hover:bg-amber-500/10"
+                  >
+                    {c.is_active ? "Pause" : "Activate"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void removeCoupon(c.code)}
                     className="rounded border border-rose-500/40 px-2 py-0.5 text-rose-300 hover:bg-rose-500/10"
                   >
                     Delete
@@ -193,7 +247,7 @@ export function CouponManagerCard() {
             ))}
             {!coupons.length && (
               <tr>
-                <td colSpan={6} className="py-4 text-center text-slate-500">
+                <td colSpan={8} className="py-4 text-center text-slate-500">
                   Koi coupon nahi mila.
                 </td>
               </tr>
