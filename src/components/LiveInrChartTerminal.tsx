@@ -362,8 +362,7 @@ export function LiveInrChartTerminal({
   }, [symbols, timeframe]);
 
   const candles = candlesByKey[chartKey] || [];
-
-  // BP_LIVE_TICK_V3: keeps candles & live P&L ticking smoothly
+  // BP_LIVE_TICK_V3: keeps candles moving smoothly without missing callbacks
   useEffect(() => {
     if (!chartKey || accountEnded) return;
     const iv = window.setInterval(() => {
@@ -378,14 +377,11 @@ export function LiveInrChartTerminal({
         const nextHigh = Math.max(Number(last?.high || last?.h || nextClose), nextClose);
         const nextLow = Math.min(Number(last?.low || last?.l || nextClose), nextClose);
         const updated = { ...last, close: nextClose, c: nextClose, high: nextHigh, h: nextHigh, low: nextLow, l: nextLow };
-        if (typeof onPriceTick === "function") {
-          try { onPriceTick(symbol, nextClose); } catch {}
-        }
         return { ...prev, [chartKey]: [...list.slice(0, -1), updated] };
       });
     }, 180);
     return () => window.clearInterval(iv);
-  }, [chartKey, accountEnded, symbol, onPriceTick]);
+  }, [chartKey, accountEnded]);
   const activePrice = prices[symbol] || SYMBOL_BASE[symbol] || 100;
   const spread = Math.max(0.05, Number((activePrice * 0.0003).toFixed(2)));
   const askPrice = Number((activePrice + spread).toFixed(2));
