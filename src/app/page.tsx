@@ -192,26 +192,6 @@ const [authScreen, setAuthScreen] = useState<"login" | "register" | "forgot">("l
   }>>([]);
   const [hiddenCompIds, setHiddenCompIds] = useState<string[]>(() => {
     if (typeof window === "undefined") return [];
-  const [adminLeverage, setAdminLeverage] = useState<number>(10);
-  useEffect(() => {
-    let alive = true;
-    const loadLev = async () => {
-      try {
-        const r = await fetch("/api/admin/leverage", { cache: "no-store" });
-        const d = await r.json().catch(() => ({}));
-        const v = Number(d?.leverage || 10);
-        if (alive && Number.isFinite(v) && v >= 1) setAdminLeverage(v);
-      } catch {}
-    };
-    void loadLev();
-    const onLev = (ev: Event) => {
-      const detailLev = Number((ev as CustomEvent)?.detail?.leverage);
-      if (Number.isFinite(detailLev) && detailLev >= 1) setAdminLeverage(detailLev);
-      else void loadLev();
-    };
-    window.addEventListener("bp:leverage-updated", onLev);
-    return () => { alive = false; window.removeEventListener("bp:leverage-updated", onLev); };
-  }, []);
     try { return JSON.parse(localStorage.getItem("bp_hidden_comp_ids") || "[]"); } catch { return []; }
   });
   const [adminLeverage, setAdminLeverage] = useState<number>(10);
