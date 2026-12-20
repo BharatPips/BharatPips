@@ -202,7 +202,7 @@ const [authScreen, setAuthScreen] = useState<"login" | "register" | "forgot">("l
       try {
         const r = await fetch("/api/trades?action=LIST_ENDED", { cache: "no-store" });
         const d = await r.json().catch(() => ({}));
-        const keys = Array.isArray(d?.endedKeys) ? d.endedKeys.map((x) => String(x)).filter(Boolean) : [];
+        const keys = Array.isArray(d?.endedKeys) ? d.endedKeys.map((x: unknown) => String(x)).filter(Boolean) : [];
         if (!alive || keys.length === 0) return;
         setEndedAccountIds((prev) => Array.from(new Set([...prev, ...keys])));
         setHiddenCompIds((prev) => Array.from(new Set([...prev, ...keys])));
