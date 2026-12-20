@@ -50,6 +50,7 @@ import { LightweightTradingChart } from "@/components/LightweightTradingChart";
 import { WalletTopupPayU } from "@/components/WalletTopupPayU";
 import { DrawdownAlertModal } from "@/components/DrawdownAlertModal";
 import { CouponManagerCard } from "@/components/CouponManagerCard";
+import { LeverageManagerCard } from "@/components/LeverageManagerCard";
 
 type NavTab =
   | "profile"
@@ -3750,7 +3751,9 @@ return (
                       </div>
                     );
                   })()}
-                <CouponManagerCard />
+                <LeverageManagerCard />
+
+<CouponManagerCard />
 
                 <div className="rounded-xl bg-[#111622] border border-[#242d40] p-4 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
