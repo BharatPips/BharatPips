@@ -515,7 +515,7 @@ export function LiveInrChartTerminal({
         const endIdx = Math.max(count, total - panOffset);
         const startIdx = Math.max(0, endIdx - count);
         const slice = candles.slice(startIdx, endIdx).map((c, idx, arr) => {
-          if (panOffset === 0 && idx === arr.length - 1 && c.symbol === undefined) {
+          if (panOffset === 0 && idx === arr.length - 1) {
             const liveClose = activePrice;
             return { ...c, close: liveClose, high: Math.max(c.high, c.open, liveClose), low: Math.min(c.low, c.open, liveClose) };
           }
