@@ -458,6 +458,32 @@ export function VipBattleArena({
         return Number(b.equity || 0) - Number(a.equity || 0);
       });
   }, [participants]);
+  const focusedTrader = useMemo(
+    () => (rankedTraders || []).find((t: any) => t.user_id === selectedSpectatorTraderId) || (rankedTraders || [])[0] || null,
+    [rankedTraders, selectedSpectatorTraderId]
+  );
+
+  const focusedStats = useMemo(() => {
+    const list = spectatorFocusTrades || [];
+    const openList = list.filter((t: any) => t.status === "RUNNING");
+    const closedList = list.filter((t: any) => t.status === "CLOSED");
+    const pnls = closedList.map((t: any) => Number(t.realized_pnl_inr ?? 0));
+    const wins = pnls.filter((v: number) => v > 0).length;
+    const losses = pnls.filter((v: number) => v < 0).length;
+    const bestTrade = pnls.length ? Math.max(...pnls) : 0;
+    const worstTrade = pnls.length ? Math.min(...pnls) : 0;
+    const avgCloseSec = closedList.length
+      ? Math.round(
+          closedList.reduce((acc: number, t: any) => {
+            const a = t.opened_at ? new Date(t.opened_at).getTime() : 0;
+            const b = t.closed_at ? new Date(t.closed_at).getTime() : Date.now();
+            return acc + (a && b && b >= a ? (b - a) / 1000 : 0);
+          }, 0) / closedList.length
+        )
+      : 0;
+    return { total: list.length, openCount: openList.length, closedCount: closedList.length, wins, losses, bestTrade, worstTrade, avgCloseSec };
+  }, [spectatorFocusTrades]);
+
 
   const countdownStr = formatCountdown(battle?.ends_at || null, nowMs);
   const remSec = battle?.ends_at ? Math.max(0, Math.floor((new Date(battle.ends_at).getTime() - nowMs) / 1000)) : 9999;
