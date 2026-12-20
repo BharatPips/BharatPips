@@ -198,6 +198,20 @@ const [authScreen, setAuthScreen] = useState<"login" | "register" | "forgot">("l
   const [endedAccountIds, setEndedAccountIds] = useState<string[]>([]);
   useEffect(() => {
     let alive = true;
+    void (async () => {
+      try {
+        const r = await fetch("/api/trades?action=LIST_ENDED", { cache: "no-store" });
+        const d = await r.json().catch(() => ({}));
+        const keys = Array.isArray(d?.endedKeys) ? d.endedKeys.map((x) => String(x)).filter(Boolean) : [];
+        if (!alive || keys.length === 0) return;
+        setEndedAccountIds((prev) => Array.from(new Set([...prev, ...keys])));
+        setHiddenCompIds((prev) => Array.from(new Set([...prev, ...keys])));
+      } catch {}
+    })();
+    return () => { alive = false; };
+  }, []);
+  useEffect(() => {
+    let alive = true;
     const loadLev = async () => {
       try {
         const r = await fetch("/api/admin/leverage", { cache: "no-store" });
@@ -1745,7 +1759,7 @@ return (
   accountLabel={String((activeAcc as any)?.label || (activeAcc as any)?.account_code || "Active Account")}
   competitionLabel="Competition / Battle"
   balance={Number((activeAcc as any)?.balance ?? 10000)}
-  accountEnded={endedAccountIds.includes(String((activeAcc as any)?.id || (activeAcc as any)?.account_code || ""))}
+  accountEnded={endedAccountIds.some((k) => {   const accId = String((activeAcc as any)?.id || "");   const code = String((activeAcc as any)?.account_code || "");   const compId = String((activeAcc as any)?.competition_id || (activeAcc as any)?.battle_id || "");   return Boolean(k && (k === accId || k === code || k === compId || accId.includes(k) || code.includes(k))); })}
   leverage={adminLeverage}
   usdInrRate={90}
   onNotify={(msg, type) => notify(msg, type === "err" ? "err" : "ok")}
