@@ -404,8 +404,17 @@ export async function POST(req: NextRequest) {
       }
     }
     if (!breachReason && rules.requireSl?.enabled) {
-      const noSl = openTrades.find((t: any) => !t.slPrice || Number(t.slPrice) <= 0);
-      if (noSl) breachReason = `Stop Loss required on ${noSl.symbol}`;
+      const SL_GRACE_MS = 180_000;
+      const nowMs = Date.now();
+      const noSl = openTrades.find((t: any) => {
+        const hasSl = Number(t?.slPrice ?? t?.sl_price ?? 0) > 0;
+        if (hasSl) return false;
+        const rawOpened = t?.openedAt ?? t?.opened_at ?? t?.createdAt ?? t?.created_at;
+        const openedMs = rawOpened ? new Date(rawOpened).getTime() : nowMs;
+        const ageMs = Number.isFinite(openedMs) ? Math.max(0, nowMs - openedMs) : 0;
+        return ageMs >= SL_GRACE_MS;
+      });
+      if (noSl) breachReason = `Stop Loss not set within 180s on ${noSl.symbol}`;
     }
 
     const nowIso = new Date().toISOString();

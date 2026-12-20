@@ -393,7 +393,10 @@ export function VipBattleArena({
           balance,
           floatingPnlInr: 0,
           realizedPnlInr: realizedInr,
-          openTrades: nextOpen,
+          openTrades: nextOpen.map((t: any) => ({
+            ...t,
+            openedAt: t?.openedAt || t?.opened_at || new Date().toISOString(),
+          })),
         }),
       });
       const data = await res.json().catch(() => null);
