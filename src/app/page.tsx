@@ -3676,7 +3676,6 @@ return (
                     const token = await bpBearer();
                     if (token) {
                       const res = await fetch("/api/admin/ops", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ kind: "competition_upsert", competition: { id, title, entryBp, prizePoolBp: entryBp * 10, capitalUsd, minEntries: Math.max(1, Number(compMinEntriesDraft) || 1), maxEntries: Math.max(1, Number(compMaxEntriesDraft) || 500), status: "Live", visibility: compPublishMode as "LIVE" | "HIDDEN", rules: compRulesDraft } }) });
-    void fetch("/api/trades", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "END_ACCOUNT", accountKey: String((activeAcc as any)?.id || (activeAcc as any)?.account_code || "") }) }).catch(() => {});
                       const json = await res.json();
                       if (!res.ok || !json || !json.ok) { notify((json && json.error) || "Competition save failed", "err"); return; }
                     }
