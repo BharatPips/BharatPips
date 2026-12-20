@@ -27,8 +27,14 @@ async function fetchClosedAccountKeys(cfg: { url: string; headers: Record<string
 }
 
 export async function GET(req: NextRequest) {
-  const accountKey = (req.nextUrl.searchParams.get("accountKey") || "default").trim();
+  const action = (req.nextUrl.searchParams.get("action") || "").trim();
   const cfg = getSupabaseServerConfig();
+  if (action === "LIST_ENDED") {
+    if (!cfg) return NextResponse.json({ ok: true, endedKeys: [] });
+    const closedSet = await fetchClosedAccountKeys(cfg);
+    return NextResponse.json({ ok: true, endedKeys: [...closedSet] }, { headers: { "Cache-Control": "no-store" } });
+  }
+  const accountKey = (req.nextUrl.searchParams.get("accountKey") || "default").trim();
   if (!cfg) return NextResponse.json({ ok: false, state: null, ended: false }, { status: 200 });
 
   try {
