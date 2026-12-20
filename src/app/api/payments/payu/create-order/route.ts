@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
     const udf1 = String(userId).trim().toUpperCase();
 
     // PayU formula: sha512(key|txnid|amount|productinfo|firstname|email|udf1|udf2|udf3|udf4|udf5||||||salt)
-    const hashStr = `${key}|${txnid}|${amount}|${productinfo}|${name}|${mail}|${udf1}|||||${salt}`;
+    const hashStr = `${key}|${txnid}|${amount}|${productinfo}|${name}|${mail}|${udf1}||||||||||${salt}`;
     const hash = crypto.createHash("sha512").update(hashStr).digest("hex");
 
     const actionUrl =
