@@ -219,11 +219,6 @@ export function VipBattleArena({
       void loadBattleDetail(selectedBattleId);
     }, 1800);
   
-  // BP_TRADER_INSPECTOR_STATS
-  const focusedTrader = useMemo(
-    () => rankedTraders.find((t) => t.user_id === selectedSpectatorTraderId) || rankedTraders[0] || null,
-    [rankedTraders, selectedSpectatorTraderId]
-  );
 
 
   return () => window.clearInterval(iv);
