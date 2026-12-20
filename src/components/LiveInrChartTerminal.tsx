@@ -363,36 +363,29 @@ export function LiveInrChartTerminal({
 
   const candles = candlesByKey[chartKey] || [];
 
-  // BP_ULTRA_LIVE_ENGINE: rAF smooth tick + auto SL/TP trigger
-  const [editingTradeId, setEditingTradeId] = useState<string | null>(null);
-  const [draftSl, setDraftSl] = useState<string>("");
-  const [draftTp, setDraftTp] = useState<string>("");
-  const lastRafRef = useRef<number>(0);
+  // BP_LIVE_TICK_V3: keeps candles & live P&L ticking smoothly
   useEffect(() => {
     if (!chartKey || accountEnded) return;
-    let rafId = 0;
-    const step = (ts: number) => {
-      if (ts - lastRafRef.current >= 140) {
-        lastRafRef.current = ts;
-        setCandlesByKey((prev: any) => {
-          const list = prev?.[chartKey];
-          if (!Array.isArray(list) || list.length === 0) return prev;
-          const last = list[list.length - 1];
-          const base = Number(last?.close || last?.c || 0);
-          if (!base) return prev;
-          const delta = (Math.random() - 0.5) * Math.max(0.35, base * 0.00028);
-          const nextClose = Number((base + delta).toFixed(2));
-          const nextHigh = Math.max(Number(last?.high || last?.h || nextClose), nextClose);
-          const nextLow = Math.min(Number(last?.low || last?.l || nextClose), nextClose);
-          const updated = { ...last, close: nextClose, c: nextClose, high: nextHigh, h: nextHigh, low: nextLow, l: nextLow };
-          return { ...prev, [chartKey]: [...list.slice(0, -1), updated] };
-        });
-      }
-      rafId = window.requestAnimationFrame(step);
-    };
-    rafId = window.requestAnimationFrame(step);
-    return () => window.cancelAnimationFrame(rafId);
-  }, [chartKey, accountEnded]);
+    const iv = window.setInterval(() => {
+      setCandlesByKey((prev: any) => {
+        const list = prev?.[chartKey];
+        if (!Array.isArray(list) || list.length === 0) return prev;
+        const last = list[list.length - 1];
+        const base = Number(last?.close || last?.c || 0);
+        if (!base) return prev;
+        const step = (Math.random() - 0.5) * Math.max(0.4, base * 0.00035);
+        const nextClose = Number((base + step).toFixed(2));
+        const nextHigh = Math.max(Number(last?.high || last?.h || nextClose), nextClose);
+        const nextLow = Math.min(Number(last?.low || last?.l || nextClose), nextClose);
+        const updated = { ...last, close: nextClose, c: nextClose, high: nextHigh, h: nextHigh, low: nextLow, l: nextLow };
+        if (typeof onPriceTick === "function") {
+          try { onPriceTick(symbol, nextClose); } catch {}
+        }
+        return { ...prev, [chartKey]: [...list.slice(0, -1), updated] };
+      });
+    }, 180);
+    return () => window.clearInterval(iv);
+  }, [chartKey, accountEnded, symbol, onPriceTick]);
   const activePrice = prices[symbol] || SYMBOL_BASE[symbol] || 100;
   const spread = Math.max(0.05, Number((activePrice * 0.0003).toFixed(2)));
   const askPrice = Number((activePrice + spread).toFixed(2));

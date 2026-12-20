@@ -437,13 +437,29 @@ export function VipBattleArena({
   const isSpectator = me?.role === "SPECTATOR";
   const isEnded = battle?.status === "ENDED";
 
+  // BP_LIVE_TELEMETRY_POLL
+  useEffect(() => {
+    if (!selectedBattleId || battle?.status !== "LIVE") return;
+    const iv = window.setInterval(() => {
+      if (typeof loadBattleDetail === "function") {
+        void loadBattleDetail(selectedBattleId);
+      }
+    }, 1200);
+    return () => window.clearInterval(iv);
+  }, [selectedBattleId, battle?.status, loadBattleDetail]);
+
   const spectatorFocusTrades = useMemo(
     () => trades.filter((t) => t.user_id === selectedSpectatorTraderId),
     [trades, selectedSpectatorTraderId]
   );
 
+  // BP_CLEAN_TELEMETRY_FALLBACK
   const focusedStats = useMemo(() => {
-    const list: any[] = Array.isArray(spectatorFocusTrades) ? spectatorFocusTrades : [];
+    const rawTrades: any[] = Array.isArray(spectatorFocusTrades) ? spectatorFocusTrades : [];
+    const fallbackOpenCount = Number((focusedTrader as any)?.open_trades_count ?? (focusedTrader as any)?.openCount ?? 0);
+    const fallbackWins = Number((focusedTrader as any)?.wins ?? 0);
+    const fallbackLosses = Number((focusedTrader as any)?.losses ?? 0);
+    const list = rawTrades;
     const openList = list.filter((t: any) => t?.status === "RUNNING");
     const closedList = list.filter((t: any) => t?.status === "CLOSED");
     const pnls = closedList.map((t: any) => Number(t?.realized_pnl_inr ?? 0));
@@ -460,7 +476,11 @@ export function VipBattleArena({
           }, 0) / closedList.length
         )
       : 0;
-    return { total: list.length, openCount: openList.length, closedCount: closedList.length, wins, losses, bestTrade, worstTrade, avgCloseSec };
+    const openCount = openList.length || (closedList.length === 0 ? fallbackOpenCount : 0);
+    const winsFinal = wins || (closedList.length === 0 ? fallbackWins : 0);
+    const lossesFinal = losses || (closedList.length === 0 ? fallbackLosses : 0);
+    const total = Math.max(list.length, openCount + winsFinal + lossesFinal);
+    return { total, openCount, closedCount: closedList.length, wins: winsFinal, losses: lossesFinal, bestTrade, worstTrade, avgCloseSec };
   }, [spectatorFocusTrades]);
 
   return (
