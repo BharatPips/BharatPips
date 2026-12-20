@@ -68,26 +68,6 @@ type NavTab =
   | "admin";
 
 export default function BharatPipsApp() {
-  const [adminLeverage, setAdminLeverage] = useState<number>(10);
-  useEffect(() => {
-    let alive = true;
-    const loadLev = async () => {
-      try {
-        const r = await fetch("/api/admin/leverage", { cache: "no-store" });
-        const d = await r.json().catch(() => ({}));
-        const v = Number(d?.leverage || 10);
-        if (alive && Number.isFinite(v) && v >= 1) setAdminLeverage(v);
-      } catch {}
-    };
-    void loadLev();
-    const onLev = (ev: Event) => {
-      const detailLev = Number((ev as CustomEvent)?.detail?.leverage);
-      if (Number.isFinite(detailLev) && detailLev >= 1) setAdminLeverage(detailLev);
-      else void loadLev();
-    };
-    window.addEventListener("bp:leverage-updated", onLev);
-    return () => { alive = false; window.removeEventListener("bp:leverage-updated", onLev); };
-  }, []);
   const {
     state,
     authUser,
@@ -234,6 +214,26 @@ const [authScreen, setAuthScreen] = useState<"login" | "register" | "forgot">("l
   }, []);
     try { return JSON.parse(localStorage.getItem("bp_hidden_comp_ids") || "[]"); } catch { return []; }
   });
+  const [adminLeverage, setAdminLeverage] = useState<number>(10);
+  useEffect(() => {
+    let alive = true;
+    const loadLev = async () => {
+      try {
+        const r = await fetch("/api/admin/leverage", { cache: "no-store" });
+        const d = await r.json().catch(() => ({}));
+        const v = Number(d?.leverage || 10);
+        if (alive && Number.isFinite(v) && v >= 1) setAdminLeverage(v);
+      } catch {}
+    };
+    void loadLev();
+    const onLev = (ev: Event) => {
+      const detailLev = Number((ev as CustomEvent)?.detail?.leverage);
+      if (Number.isFinite(detailLev) && detailLev >= 1) setAdminLeverage(detailLev);
+      else void loadLev();
+    };
+    window.addEventListener("bp:leverage-updated", onLev);
+    return () => { alive = false; window.removeEventListener("bp:leverage-updated", onLev); };
+  }, []);
   const bpGetBio = (uid: any, fallback: any = "") => {
     const id = String(uid || "").trim().toUpperCase();
     if (typeof window !== "undefined") {
