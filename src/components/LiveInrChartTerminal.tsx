@@ -843,6 +843,43 @@ export function LiveInrChartTerminal({
                     </div>
                   </div>
                 );
+          {/* BP_XM_ROW_EDITOR */}
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+            <button
+              type="button"
+              onClick={() => openEditorForTrade(t)}
+              className="rounded border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-amber-200 hover:bg-amber-500/20"
+            >
+              {editingPosId === String(t.id) ? "Editing SL/TP" : `SL: ${t.slPrice ?? "-"} · TP: ${t.tpPrice ?? "-"}`}
+            </button>
+            {editingPosId === String(t.id) && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <input
+                  type="number"
+                  step="any"
+                  value={posSlInput}
+                  onChange={(e) => setPosSlInput(e.target.value)}
+                  placeholder="SL"
+                  className="w-20 rounded border border-white/15 bg-black/50 px-1.5 py-0.5 text-white"
+                />
+                <input
+                  type="number"
+                  step="any"
+                  value={posTpInput}
+                  onChange={(e) => setPosTpInput(e.target.value)}
+                  placeholder="TP"
+                  className="w-20 rounded border border-white/15 bg-black/50 px-1.5 py-0.5 text-white"
+                />
+                <button
+                  type="button"
+                  onClick={() => confirmTradeSlTp(t)}
+                  className="rounded bg-emerald-500 px-2 py-0.5 font-semibold text-black hover:bg-emerald-400"
+                >
+                  Confirm
+                </button>
+              </div>
+            )}
+          </div>
               })}
             </div>
           )
