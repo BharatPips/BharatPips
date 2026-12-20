@@ -89,6 +89,7 @@ function buildSeedCandles(basePrice: number, tf: Timeframe, count = 120): Candle
 }
 
 export function LiveInrChartTerminal({
+  accountKey,
   accountLabel = "ACC-BAT-40203-BP001 • BULLSEDGE (Active)",
   competitionLabel = "Battle (1/2)",
   balance,
