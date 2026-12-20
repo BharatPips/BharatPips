@@ -196,16 +196,38 @@ const [authScreen, setAuthScreen] = useState<"login" | "register" | "forgot">("l
   });
   const [adminLeverage, setAdminLeverage] = useState<number>(10);
   const [endedAccountIds, setEndedAccountIds] = useState<string[]>([]);
+  const markEntityEnded = (id: string) => {
+    const cleanId = String(id || "").trim();
+    if (!cleanId) return;
+    setEndedAccountIds((prev) => Array.from(new Set([...prev, cleanId])));
+    setHiddenCompIds((prev) => {
+      const next = Array.from(new Set([...prev, cleanId]));
+      try { window.localStorage.setItem("bp_hidden_comps_v1", JSON.stringify(next)); } catch {}
+      return next;
+    });
+    void fetch("/api/trades", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "END_ACCOUNT", accountKey: cleanId }),
+    }).catch(() => {});
+  };
   useEffect(() => {
     let alive = true;
     void (async () => {
       try {
-        const r = await fetch("/api/trades?action=LIST_ENDED", { cache: "no-store" });
+        try {
+  const cached = JSON.parse(window.localStorage.getItem("bp_hidden_comps_v1") || "[]");
+  if (Array.isArray(cached) && cached.length > 0) {
+    setEndedAccountIds((prev) => Array.from(new Set([...prev, ...cached])));
+    markEntityEnded(String(...cached));
+  }
+} catch {}
+const r = await fetch("/api/trades?action=LIST_ENDED", { cache: "no-store" });
         const d = await r.json().catch(() => ({}));
         const keys = Array.isArray(d?.endedKeys) ? d.endedKeys.map((x: unknown) => String(x)).filter(Boolean) : [];
         if (!alive || keys.length === 0) return;
         setEndedAccountIds((prev) => Array.from(new Set([...prev, ...keys])));
-        setHiddenCompIds((prev) => Array.from(new Set([...prev, ...keys])));
+        markEntityEnded(String(...keys));
       } catch {}
     })();
     return () => { alive = false; };
