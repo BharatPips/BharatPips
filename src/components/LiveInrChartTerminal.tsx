@@ -202,6 +202,7 @@ export function LiveInrChartTerminal({
   balanceRef.current = localBalance;
   const pendingTickRef = useRef<Record<string, number>>({});
   const rafRef = useRef<number | null>(null);
+  const wsLiveRef = useRef<Record<string, number>>({});
 
   const chartKey = `${symbol}_${timeframe}`;
 
@@ -267,7 +268,8 @@ export function LiveInrChartTerminal({
               volume: Number((last.volume + 0.4).toFixed(1)),
             };
           } else {
-            copy.push({ time: bucket, open: last.close, high: Math.max(last.close, px), low: Math.min(last.close, px), close: px, volume: 1.2 });
+            const openPx = last.close;
+            copy.push({ time: bucket, open: openPx, high: Math.max(openPx, px), low: Math.min(openPx, px), close: px, volume: 1.2 });
             if (copy.length > 240) copy.shift();
           }
           next[key] = copy;
@@ -296,20 +298,23 @@ export function LiveInrChartTerminal({
           const parsed = JSON.parse(ev.data);
           const sym = String(parsed?.data?.s || "").toUpperCase();
           const px = Number(parsed?.data?.p);
-          if (sym && px > 0) schedule(sym, px);
+          if (sym && px > 0) { wsLiveRef.current[sym] = Date.now(); schedule(sym, px); }
         } catch {}
       };
     } catch {}
 
     const timer = window.setInterval(() => {
+      const nowMs = Date.now();
       const batch: Record<string, number> = {};
       for (const sym of symbols) {
+        const lastWs = wsLiveRef.current[sym] || 0;
+        if (nowMs - lastWs < 2500) continue;
         const cur = pricesRef.current[sym] || SYMBOL_BASE[sym] || 100;
-        const jitter = (Math.random() - 0.5) * cur * 0.0005;
+        const jitter = (Math.random() - 0.5) * cur * 0.00008;
         batch[sym] = Number(Math.max(0.01, cur + jitter).toFixed(2));
       }
-      applyTicks(batch);
-    }, 700);
+      if (Object.keys(batch).length > 0) applyTicks(batch);
+    }, 1200);
 
     return () => {
       window.clearInterval(timer);
@@ -509,7 +514,13 @@ export function LiveInrChartTerminal({
         const count = Math.min(total, Math.max(15, visibleBars));
         const endIdx = Math.max(count, total - panOffset);
         const startIdx = Math.max(0, endIdx - count);
-        const slice = candles.slice(startIdx, endIdx);
+        const slice = candles.slice(startIdx, endIdx).map((c, idx, arr) => {
+          if (panOffset === 0 && idx === arr.length - 1 && c.symbol === undefined) {
+            const liveClose = activePrice;
+            return { ...c, close: liveClose, high: Math.max(c.high, c.open, liveClose), low: Math.min(c.low, c.open, liveClose) };
+          }
+          return c;
+        });
 
         let minP = Infinity, maxP = -Infinity, maxVol = 1;
         for (const c of slice) {
