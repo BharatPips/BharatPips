@@ -60,7 +60,6 @@ type NavTab =
   | "trade"
   | "competitions"
   | "battles"
-  | "vip-battles"
   | "wallet"
   | "rules"
   | "rank"
@@ -456,6 +455,7 @@ const bpLoadBioLocal = (id: string) => {
   const [historyFilter, setHistoryFilter] = useState<"running" | "closed">("running");
   const [selectedRankCompId, setSelectedRankCompId] = useState<string>("");
   const [showVipArena, setShowVipArena] = useState<boolean>(false);
+
   const [topupInr, setTopupInr] = useState<string>("500");
   const [couponInput, setCouponInput] = useState<string>("");
 
@@ -724,6 +724,431 @@ const bpLoadBioLocal = (id: string) => {
 
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-400/30 bg-[#0d121d] px-4 py-2.5">
         <div className="text-xs font-mono text-amber-200"><strong>VIP Battle Arena</strong> — Passcode Trader/Spectator mode, live equity rank &amp; auto-breach</div>
+        <button type="button" onClick={() => setShowVipArena((v) => !v)} className="rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 px-3.5 py-1.5 text-xs font-mono font-bold text-slate-950 active:scale-[0.97]">
+          {showVipArena ? "Exit VIP Arena" : "Open VIP Arena"}
+        </button>
+      </div>
+{showVipArena ? (
+  <div className="space-y-3">
+    <div className="flex justify-end">
+      <button type="button" onClick={() => setShowVipArena(false)} className="rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-1.5 text-xs font-mono text-slate-200 hover:bg-slate-800">Back to Main Terminal</button>
+    </div>
+    <VipBattleArena
+      userId={String((me as any)?.userId || (me as any)?.id || "guest")}
+      displayName={String((me as any)?.name || (me as any)?.displayName || "Trader")}
+      isAdmin={Boolean((me as any)?.isAdmin || (me as any)?.role === "ADMIN" || String((me as any)?.email || "").toLowerCase() === "bharatpipsofficial@gmail.com" || String((me as any)?.userId || "").toUpperCase() === "BP001")}
+      onNotify={(msg, type) => notify(msg, type || "ok")}
+    />
+  </div>
+) : null}
+        Loading BharatPips...
+      </div>
+    );
+  }
+
+  if (!authUser || !me) {
+return (
+    <div className="min-h-screen bg-[#090c11] text-slate-100 flex flex-col items-center justify-center p-4">
+        <div className="max-w-md w-full rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-6 shadow-2xl space-y-5">
+          <div className="flex flex-col items-center text-center space-y-2">
+          <img src="/logo.png" alt="BharatPips" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} style={{ height: "38px", width: "auto", maxWidth: "150px", objectFit: "contain" }} className="rounded-lg bg-[#131926] px-2 py-1 border border-[#242d40]/80 shrink-0 overflow-hidden" />
+            <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-[#00b386]/30">
+              {supabaseConnected ? "Live" : "Offline"}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 rounded-xl bg-[#171e2e] p-1 border border-[#242d40] text-xs">
+            <button
+              type="button"
+              onClick={() => {
+                setAuthScreen("login");
+                clearAuthMessages();
+              }}
+              className={`py-2 rounded-lg font-semibold transition ${
+                authScreen === "login" ? "bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold rounded-xl" : "text-slate-400 hover:text-slate-100"
+              }`}
+            >
+              Login
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAuthScreen("register");
+                clearAuthMessages();
+              }}
+              className={`py-2 rounded-lg font-semibold transition ${
+                authScreen === "register" ? "bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold rounded-xl" : "text-slate-400 hover:text-slate-100"
+              }`}
+            >
+              Registration
+            </button>
+          </div>
+
+          {authError && (
+            <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-xs text-rose-200">
+              {authError}
+            </div>
+          )}
+
+          {authNotice && (
+            <div className="p-3 rounded-xl bg-emerald-500/15 border border-[#00b386]/40 text-xs text-emerald-200">
+              {authNotice}
+            </div>
+          )}
+
+          {authScreen === "login" && (
+            <form onSubmit={handleLoginSubmit} className="space-y-3 text-xs">
+              <div>
+                <label className="text-slate-100 block mb-1">Email</label>
+                <input
+                  type="email"
+                  required
+                  value={authEmail}
+                  onChange={(e) => setAuthEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2.5 text-slate-100"
+                />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-slate-100">Password</label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthScreen("forgot");
+                      setOtpSentFor(null);
+                      clearAuthMessages();
+                    }}
+                    className="text-emerald-400 hover:underline font-medium"
+                  >
+                    Forgot Password?
+                  </button>
+                </div>
+                <input
+                  type="password"
+                  required
+                  value={authPass}
+                  onChange={(e) => setAuthPass(e.target.value)}
+                  placeholder="Password"
+                  className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2.5 text-slate-100"
+                />
+              </div>
+
+              <button
+                disabled={submittingAuth}
+                type="submit"
+                className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold rounded-xl font-semibold hover:bg-emerald-400 disabled:opacity-60"
+              >
+                {submittingAuth ? "Signing in..." : "Login"}
+              </button>
+            </form>
+          )}
+
+          {authScreen === "register" && (
+            <form onSubmit={handleVerifyRegisterSubmit} className="space-y-3 text-xs">
+              <div>
+                <label className="text-slate-100 block mb-1">Email</label>
+                <div className="flex gap-2">
+                  <input
+                    type="email"
+                    required
+                    value={authEmail}
+                    onChange={(e) => setAuthEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    className="flex-1 bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2.5 text-slate-100"
+                  />
+                  <button
+                    type="button"
+                    disabled={submittingAuth}
+                    onClick={handleSendRegisterOtp}
+                    className="px-3 py-2 rounded-xl bg-[#111622] border border-slate-600 text-emerald-400 font-semibold hover:bg-slate-700 shrink-0"
+                  >
+                    {otpSentFor === "register" ? "Resend OTP" : "Send OTP"}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-slate-100 block mb-1">OTP Code</label>
+                <input
+                  required
+                  value={otpInput}
+                  onChange={(e) => setOtpInput(e.target.value)}
+                  placeholder="6-digit OTP"
+                  className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2.5 text-slate-100 font-mono num-tabular"
+                />
+              </div>
+
+              <div>
+                <label className="text-slate-100 block mb-1">Password</label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={authPass}
+                  onChange={(e) => setAuthPass(e.target.value)}
+                  placeholder="Min 6 characters"
+                  className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2.5 text-slate-100"
+                />
+              </div>
+
+              <button
+                disabled={submittingAuth}
+                type="submit"
+                className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold rounded-xl font-semibold hover:bg-emerald-400 disabled:opacity-60"
+              >
+                {submittingAuth ? "Verifying..." : "Verify OTP & Create Account"}
+              </button>
+            </form>
+          )}
+
+          {authScreen === "forgot" && (
+            <form onSubmit={handleResetPasswordSubmit} className="space-y-3 text-xs">
+              <div>
+                <label className="text-slate-100 block mb-1">Email</label>
+                <div className="flex gap-2">
+                  <input
+                    type="email"
+                    required
+                    value={authEmail}
+                    onChange={(e) => setAuthEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    className="flex-1 bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2.5 text-slate-100"
+                  />
+                  <button
+                    type="button"
+                    disabled={submittingAuth}
+                    onClick={handleSendForgotOtp}
+                    className="px-3 py-2 rounded-xl bg-[#111622] border border-slate-600 text-emerald-400 font-semibold hover:bg-slate-700 shrink-0"
+                  >
+                    {otpSentFor === "forgot" ? "Resend OTP" : "Send OTP"}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-slate-100 block mb-1">OTP Code</label>
+                <input
+                  required
+                  value={otpInput}
+                  onChange={(e) => setOtpInput(e.target.value)}
+                  placeholder="6-digit OTP"
+                  className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2.5 text-slate-100 font-mono num-tabular"
+                />
+              </div>
+
+              <div>
+                <label className="text-slate-100 block mb-1">New Password</label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={newPassInput}
+                  onChange={(e) => setNewPassInput(e.target.value)}
+                  placeholder="Min 6 characters"
+                  className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2.5 text-slate-100"
+                />
+              </div>
+
+              <button
+                disabled={submittingAuth}
+                type="submit"
+                className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold rounded-xl font-semibold hover:bg-emerald-400 disabled:opacity-60"
+              >
+                {submittingAuth ? "Updating..." : "Verify OTP & Reset Password"}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthScreen("login");
+                  clearAuthMessages();
+                }}
+                className="w-full py-2 rounded-xl bg-[#171e2e] text-slate-100 hover:text-slate-100 border border-[#242d40]"
+              >
+                Back to Login
+              </button>
+            </form>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  const remaining4h = getRemainingUserMessages4h(me.userId);
+  const myThread = state.supportThreads[me.userId] || [];
+  const adminThread = state.supportThreads[adminSelectedThreadUser] || [];
+  const myAccounts = state.tradingAccounts.filter((a) => a.userId === me.userId);
+  const myBattleRooms = state.battles.filter(
+    (b) => (b.status === "Waiting" || b.status === "Live") && b.players.some((p) => p.userId === me.userId)
+  );
+  const activeBattleRoomIds = new Set(myBattleRooms.map((b) => b.roomId));
+
+  const arenaAccounts = myAccounts.filter((a) =>
+    chartArenaType === "battle"
+      ? a.accountType === "battle" && activeBattleRoomIds.has(a.referenceId)
+      : a.accountType === "competition"
+  );
+
+  const activeAcc =
+    arenaAccounts.find((a) => a.id === state.selectedTradingAccountId) || arenaAccounts[0] || null;
+
+  const activeSymbolSpec = MARKET_SYMBOLS.find((m) => m.symbol === selectedSymbol) || MARKET_SYMBOLS[0];
+  const liveMarketPrice = candles[candles.length - 1]?.close || 100;
+
+  const myPositions = state.positions.filter((p) => p.userId === me.userId);
+  const accPositions = activeAcc ? myPositions.filter((p) => p.accountId === activeAcc.id) : [];
+  const runningPositions = accPositions.filter((p) => p.status === "OPEN");
+  const closedPositions = accPositions.filter((p) => p.status === "CLOSED");
+
+  const liveFloatingPnl = runningPositions.reduce((sum, p) => {
+    const spec = MARKET_SYMBOLS.find((m) => m.symbol === p.symbol) || MARKET_SYMBOLS[0];
+    const px = p.symbol === selectedSymbol ? liveMarketPrice : Number((state as unknown as { prices?: Record<string, number> }).prices?.[p.symbol] ?? p.entryPrice);
+    return sum + calcPositionPnl(p.side, p.lots, p.entryPrice, px, spec.contractSize, p.swapCost);
+  }, 0);
+
+  const spreadRate = Number((activeSymbolSpec as { spreadPct?: number; spread?: number }).spreadPct ?? (activeSymbolSpec as { spread?: number }).spread ?? 0.0004); const swapLongRate = Number((activeSymbolSpec as { swapLong?: number }).swapLong ?? -0.45); const swapShortRate = Number((activeSymbolSpec as { swapShort?: number }).swapShort ?? -0.15); const askPrice = liveMarketPrice * (1 + (Number.isFinite(spreadRate) ? spreadRate : 0.0004)); const bidPrice = liveMarketPrice; const previewSwapVal = ((previewSide === "BUY" ? swapLongRate : swapShortRate) * (Number(orderLots) || 0)); const computedEquity = activeAcc ? Number((activeAcc.balance + liveFloatingPnl).toFixed(2)) : 0;
+
+  const inspectedTrader = inspectedUserId ? state.users[inspectedUserId] : null;
+  const searchTrimmed = playerSearchQuery.trim().toLowerCase();
+  const matchedPlayers = Object.values(state.users).filter((u: any) => {
+    if (u.userId === me.userId) return false;
+    if (!searchTrimmed) return false;
+    return (
+      u.userId.toLowerCase().includes(searchTrimmed) ||
+      u.nickname.toLowerCase().includes(searchTrimmed)
+    );
+  });
+
+  const handleProfileSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingProfile(true);
+    const res = await updateProfileDetails({
+      nickname: profileNickInput,
+      avatarId: profileAvatarInput,
+      tradingStyle: profileStyleInput,
+      goalTitle: profileGoalInput,
+      goalProgressPct: profileGoalPctInput,
+      drawdownAlertPct: profileDdAlertInput,
+      publicReports: profilePublicReportsInput,
+    });
+    setSavingProfile(false);
+    notify(res.ok ? "Profile saved." : res.error || "Save failed.", res.ok ? "ok" : "err");
+  };
+
+  const handleKycSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (me?.kyc?.locked) {
+      const res = await updateKycEditableDetails({
+        fullName: kycForm.fullName,
+        cityState: kycForm.cityState,
+        instagramId: kycForm.instagramId,
+      });
+      if (res.ok) setEditingKycDetails(false);
+      notify(res.ok ? "KYC details updated." : res.error || "Update failed.", res.ok ? "ok" : "err");
+      return;
+    }
+    const res = await submitKyc(kycForm);
+    notify(res.ok ? "KYC verified & locked." : res.error || "Error", res.ok ? "ok" : "err");
+  };
+
+  const handleTopup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = await topupWallet(Number(topupInr), couponInput);
+    notify(
+      res.ok ? `Topup: ₹${res.finalInr} (+${res.bpCredited} BP)` : res.error || "Topup failed",
+      res.ok ? "ok" : "err"
+    );
+  };
+
+  const handlePlaceOrder = async (side: "BUY" | "SELL") => {
+    setPreviewSide(side);
+    const parsedSl = slInput.trim() ? Number(slInput) : null;
+    const parsedTp = tpInput.trim() ? Number(tpInput) : null;
+    const res = await placeMarketTrade({
+      symbol: selectedSymbol,
+      side,
+      lots: orderLots,
+      marketPrice: liveMarketPrice,
+      slPrice: parsedSl && Number.isFinite(parsedSl) && parsedSl > 0 ? parsedSl : null,
+      tpPrice: parsedTp && Number.isFinite(parsedTp) && parsedTp > 0 ? parsedTp : null,
+    });
+    notify(res.message, res.ok ? "ok" : "err");
+  };
+
+  const totalMatches = me.wins + me.losses;
+  const winRatePct = totalMatches > 0 ? Math.round((me.wins / totalMatches) * 100) : 0;
+  const activeCompsCount = state.competitions.filter((c) => c.joinedIds.includes(me.userId)).length;
+  const activeBattlesCount = myBattleRooms.length;
+  const clampedGoalPct = Math.max(0, Math.min(100, me.goalProgressPct || 0));
+  const currentAvatar = getTraderAvatar(me.avatarId);
+  const pickedAvatar = getTraderAvatar(profileAvatarInput);
+
+  const settingsMenuItems: { id: NavTab; label: string; icon: React.ReactNode }[] = [
+    { id: "profile", label: "Profile", icon: <User className="w-4 h-4" /> },
+    { id: "competitions", label: "Competitions", icon: <Trophy className="w-4 h-4" /> },
+    { id: "battles", label: "Battles", icon: <Swords className="w-4 h-4" /> },
+    { id: "vip-battles", label: "VIP Battles", icon: <Crown className="w-4 h-4" /> },
+    { id: "wallet", label: "Wallet", icon: <Wallet className="w-4 h-4" /> },
+    { id: "rules", label: "Rules", icon: <Scale className="w-4 h-4" /> },
+    { id: "trade", label: "Charts", icon: <LineChart className="w-4 h-4" /> },
+    { id: "overview", label: "Overview", icon: <Activity className="w-4 h-4" /> },
+    { id: "kyc", label: "KYC", icon: <ShieldCheck className="w-4 h-4" /> },
+    { id: "rank", label: "Rank", icon: <Award className="w-4 h-4" /> },
+    { id: "support", label: "Support", icon: <MessageSquare className="w-4 h-4" /> },
+    ...(effectiveRootAdmin ? [{ id: "admin" as const, label: "Admin", icon: <Crown className="w-4 h-4" /> }] : []),
+  ];
+
+  const filteredRanks = state.competitionRanks.filter(
+    (r) => !selectedRankCompId || r.competitionId === selectedRankCompId
+  );
+return (
+    <div className="min-h-screen bg-[#090c11] text-slate-100 flex flex-col">
+      <header className="sticky top-0 z-30 border-b border-[#242d40]/90 bg-[#0D1117]/95 backdrop-blur px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <img src="/logo.png" alt="BharatPips" style={{ height: "38px", width: "auto", maxWidth: "150px", objectFit: "contain" }} className="rounded-lg bg-[#131926] px-2 py-1 border border-[#242d40]/80 shrink-0" />
+          <TraderAvatarBadge avatarId={me.avatarId} size="sm" />
+          <div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-[#00b386]/30 font-mono num-tabular font-semibold">
+                #{me.userId}
+              </span>
+              <span
+                className={`text-[11px] px-2 py-0.5 rounded-full border ${
+                  me?.kyc?.status === "Verified"
+                    ? "bg-emerald-500/15 text-emerald-400 border-[#00b386]/30"
+                    : "bg-amber-500/15 text-amber-300 border-amber-500/30"
+                }`}
+              >
+                KYC: {me?.kyc?.status}
+              </span>
+            </div>
+            <p className="text-xs text-slate-400 mt-0.5">{authUser.email}</p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-mono num-tabular font-semibold tabular-nums">
+            <Coins className="w-4 h-4" />
+            <span>{me.bpBalance.toLocaleString()} BP</span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setUiTheme((prev) => (prev === "dark" ? "light" : "dark"))}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#171e2e] border border-[#242d40] text-slate-100 text-xs font-semibold"
+          >
+            <span>{uiTheme === "dark" ? "Light" : "Dark"}</span>
+          </button>
+        <button
+          type="button"
+          onClick={() => { setNav("vip-battles" as any); setShowVipArena(true); }}
+          className={`w-full flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition ${(nav as any) === "vip-battles" ? "bg-amber-500/15 text-amber-300 border border-amber-400/40" : "text-slate-300 hover:bg-slate-800/60"}`}
+        >
+          <span>👑</span>
+          <span>VIP Battles</span>
+        </button>
 
           <button
             onClick={signOutUser}
