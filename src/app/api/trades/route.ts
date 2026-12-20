@@ -1,4 +1,4 @@
-﻿import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServerConfig } from "@/lib/coupons";
 
 function settingsKey(accountKey: string) {
@@ -29,14 +29,11 @@ async function fetchClosedAccountKeys(cfg: { url: string; headers: Record<string
 export async function GET(req: NextRequest) {
   const accountKey = (req.nextUrl.searchParams.get("accountKey") || "default").trim();
   const cfg = getSupabaseServerConfig();
-  if (!cfg) {
-    return NextResponse.json({ ok: false, state: null, ended: false }, { status: 200 });
-  }
+  if (!cfg) return NextResponse.json({ ok: false, state: null, ended: false }, { status: 200 });
 
   try {
     const closedSet = await fetchClosedAccountKeys(cfg);
     const ended = closedSet.has(accountKey) || [...closedSet].some((k) => accountKey.includes(k));
-
     const res = await fetch(
       `${cfg.url}/rest/v1/platform_settings?key=eq.${encodeURIComponent(settingsKey(accountKey))}&select=value,updated_at&limit=1`,
       { headers: cfg.headers, cache: "no-store" }
@@ -44,7 +41,6 @@ export async function GET(req: NextRequest) {
     const rows = await res.json().catch(() => []);
     const rawState = Array.isArray(rows) && rows[0]?.value ? rows[0].value : null;
     const state = rawState ? { ...rawState, ended: Boolean(rawState.ended || ended) } : null;
-
     return NextResponse.json({ ok: true, state, ended }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return NextResponse.json({ ok: false, state: null, ended: false }, { status: 200 });
@@ -53,14 +49,11 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   const cfg = getSupabaseServerConfig();
-  if (!cfg) {
-    return NextResponse.json({ ok: false, error: "Supabase config missing" }, { status: 200 });
-  }
+  if (!cfg) return NextResponse.json({ ok: false, error: "Supabase config missing" }, { status: 200 });
 
   const body = await req.json().catch(() => ({}));
   const accountKey = String(body?.accountKey || "default").trim();
 
-  // Admin close/delete marker
   if (body?.action === "END_ACCOUNT") {
     const statusKey = `account_status:${encodeURIComponent(accountKey)}`;
     await fetch(`${cfg.url}/rest/v1/platform_settings?on_conflict=key`, {
@@ -78,7 +71,6 @@ export async function POST(req: NextRequest) {
 
   const closedSet = await fetchClosedAccountKeys(cfg);
   const ended = closedSet.has(accountKey) || [...closedSet].some((k) => accountKey.includes(k));
-
   const openTrades = ended ? [] : Array.isArray(body?.openTrades) ? body.openTrades : [];
   const closedTrades = Array.isArray(body?.closedTrades) ? body.closedTrades : [];
   const balance = Number(body?.balance);
@@ -101,11 +93,7 @@ export async function POST(req: NextRequest) {
     await fetch(`${cfg.url}/rest/v1/platform_settings?on_conflict=key`, {
       method: "POST",
       headers: { ...cfg.headers, Prefer: "return=minimal,resolution=merge-duplicates" },
-      body: JSON.stringify({
-        key: settingsKey(accountKey),
-        value: payload,
-        updated_at: new Date().toISOString(),
-      }),
+      body: JSON.stringify({ key: settingsKey(accountKey), value: payload, updated_at: new Date().toISOString() }),
       cache: "no-store",
     });
 
@@ -153,7 +141,6 @@ export async function POST(req: NextRequest) {
         cache: "no-store",
       }).catch(() => {});
     }
-
     return NextResponse.json({ ok: true, ended });
   } catch (err: any) {
     return NextResponse.json({ ok: false, error: err?.message || "Sync failed" }, { status: 200 });

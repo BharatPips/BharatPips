@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -66,16 +66,15 @@ const TF_MS: Record<Timeframe, number> = {
 function buildSeedCandles(basePrice: number, tf: Timeframe, count = 120): Candle[] {
   const step = TF_MS[tf];
   const now = Math.floor(Date.now() / step) * step;
-  let price = basePrice * 0.985;
+  let price = basePrice * 0.988;
   const out: Candle[] = [];
-
   for (let i = count; i >= 1; i--) {
     const t = now - i * step;
-    const drift = (Math.sin(i * 0.27) * 0.0022 + (Math.random() - 0.49) * 0.0045) * price;
+    const drift = (Math.sin(i * 0.27) * 0.0018 + (Math.random() - 0.49) * 0.0032) * price;
     const open = price;
     const close = Math.max(0.05, open + drift);
-    const high = Math.max(open, close) + Math.random() * price * 0.003;
-    const low = Math.max(0.01, Math.min(open, close) - Math.random() * price * 0.003);
+    const high = Math.max(open, close) + Math.random() * price * 0.0022;
+    const low = Math.max(0.01, Math.min(open, close) - Math.random() * price * 0.0022);
     out.push({
       time: t,
       open: Number(open.toFixed(2)),
@@ -104,6 +103,7 @@ export function LiveInrChartTerminal({
   onBalanceChange,
   onNotify,
 }: Props) {
+  const storageKey = `bp_terminal_v1:${accountKey || accountLabel || "default"}`;
   const [symbol, setSymbol] = useState(symbols[0] || "BTCUSDT");
   const [timeframe, setTimeframe] = useState<Timeframe>("15m");
   const [lotSize, setLotSize] = useState("0.1");
@@ -123,12 +123,17 @@ export function LiveInrChartTerminal({
   const [candlesByKey, setCandlesByKey] = useState<Record<string, Candle[]>>({});
   const [openTrades, setOpenTrades] = useState<OpenTrade[]>(initialOpenTrades);
   const [closedTrades, setClosedTrades] = useState<ClosedTradeRecord[]>(initialClosedTrades);
+  const [localBalance, setLocalBalance] = useState<number>(balance);
+  const [realizedPnlInr, setRealizedPnlInr] = useState<number>(0);
+  const [isEnded, setIsEnded] = useState<boolean>(Boolean(accountEnded));
   const [slMap, setSlMap] = useState<Record<string, number>>({});
   const [tpMap, setTpMap] = useState<Record<string, number>>({});
 
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const closingIdsRef = useRef<Set<string>>(new Set());
+  const wsLiveRef = useRef<Record<string, number>>({});
+  const hydratedKeyRef = useRef<string>("");
   const dragRef = useRef<{ active: boolean; startX: number; startPan: number; pinchDist?: number }>({
     active: false,
     startX: 0,
@@ -141,8 +146,52 @@ export function LiveInrChartTerminal({
   openRef.current = openTrades;
   const closedRef = useRef(closedTrades);
   closedRef.current = closedTrades;
-  const [localBalance, setLocalBalance] = useState<number>(balance);
-  const storageKey = `bp_terminal_v1:${accountKey || accountLabel || "default"}`;
+  const balanceRef = useRef(localBalance);
+  balanceRef.current = localBalance;
+  const realizedRef = useRef(realizedPnlInr);
+  realizedRef.current = realizedPnlInr;
+  const pendingTickRef = useRef<Record<string, number>>({});
+  const rafRef = useRef<number | null>(null);
+
+  const chartKey = `${symbol}_${timeframe}`;
+
+  useEffect(() => {
+    setIsEnded(Boolean(accountEnded));
+  }, [accountEnded]);
+
+  const persistAccountState = useCallback(
+    (nextOpen: OpenTrade[], nextClosed: ClosedTradeRecord[], nextBal: number, nextRealized: number) => {
+      try {
+        window.localStorage.setItem(
+          storageKey,
+          JSON.stringify({
+            openTrades: nextOpen,
+            closedTrades: nextClosed,
+            balance: nextBal,
+            realizedPnlInr: nextRealized,
+            ended: isEnded,
+          })
+        );
+      } catch {}
+      void fetch("/api/trades", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          accountKey: storageKey,
+          accountLabel,
+          competitionLabel,
+          usdInrRate,
+          openTrades: nextOpen,
+          closedTrades: nextClosed,
+          balance: nextBal,
+          realizedPnlInr: nextRealized,
+        }),
+      }).catch(() => {});
+    },
+    [storageKey, accountLabel, competitionLabel, usdInrRate, isEnded]
+  );
+
+  // Hydrate account state on switch / refresh
   useEffect(() => {
     let active = true;
     hydratedKeyRef.current = storageKey;
@@ -154,6 +203,7 @@ export function LiveInrChartTerminal({
         if (Array.isArray(parsed.closedTrades)) setClosedTrades(parsed.closedTrades);
         if (typeof parsed.balance === "number" && Number.isFinite(parsed.balance)) setLocalBalance(parsed.balance);
         if (typeof parsed.realizedPnlInr === "number" && Number.isFinite(parsed.realizedPnlInr)) setRealizedPnlInr(parsed.realizedPnlInr);
+        if (typeof parsed.ended === "boolean") setIsEnded(parsed.ended);
       } else {
         setOpenTrades(initialOpenTrades);
         setClosedTrades(initialClosedTrades);
@@ -161,56 +211,35 @@ export function LiveInrChartTerminal({
         setRealizedPnlInr(0);
       }
     } catch {}
+
     void (async () => {
       try {
         const res = await fetch(`/api/trades?accountKey=${encodeURIComponent(storageKey)}`, { cache: "no-store" });
         const data = await res.json().catch(() => null);
         const st = data?.state;
-        if (!active || !st) return;
+        if (!active) return;
+        if (data?.ended || st?.ended) setIsEnded(true);
+        if (!st) return;
         if (Array.isArray(st.openTrades)) setOpenTrades(st.openTrades);
         if (Array.isArray(st.closedTrades)) setClosedTrades(st.closedTrades);
         if (typeof st.balance === "number" && Number.isFinite(st.balance)) setLocalBalance(st.balance);
         if (typeof st.realizedPnlInr === "number" && Number.isFinite(st.realizedPnlInr)) setRealizedPnlInr(st.realizedPnlInr);
-        if (typeof st.ended === "boolean" || data?.ended) setIsEnded(Boolean(st.ended || data?.ended));
         window.localStorage.setItem(storageKey, JSON.stringify(st));
       } catch {}
     })();
-    return () => { active = false; };
+
+    return () => {
+      active = false;
+    };
   }, [storageKey]);
-
-  const persistAccountState = useCallback((nextOpen: OpenTrade[], nextClosed: ClosedTradeRecord[], nextBal: number, nextRealized: number) => {
-    try {
-      window.localStorage.setItem(storageKey, JSON.stringify({ openTrades: nextOpen, closedTrades: nextClosed, balance: nextBal, realizedPnlInr: nextRealized }));
-    } catch {}
-    void fetch("/api/trades", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ accountKey: storageKey, accountLabel, competitionLabel, usdInrRate, openTrades: nextOpen, closedTrades: nextClosed, balance: nextBal, realizedPnlInr: nextRealized }),
-    }).catch(() => {});
-  }, [storageKey, accountLabel, competitionLabel, usdInrRate]);
-  const [realizedPnlInr, setRealizedPnlInr] = useState<number>(0);
-  const [isEnded, setIsEnded] = useState<boolean>(Boolean(accountEnded));
-  const realizedPnlRef = useRef(0);
-  realizedPnlRef.current = realizedPnlInr;
-  const hydratedKeyRef = useRef<string>("");
-  useEffect(() => {
-    if (hydratedKeyRef.current !== storageKey && openRef.current.length === 0 && closedRef.current.length === 0) {
-      setLocalBalance(balance);
-    }
-  }, [balance, storageKey]);
-  const balanceRef = useRef(localBalance);
-  balanceRef.current = localBalance;
-  const pendingTickRef = useRef<Record<string, number>>({});
-  const rafRef = useRef<number | null>(null);
-  const wsLiveRef = useRef<Record<string, number>>({});
-
-  const chartKey = `${symbol}_${timeframe}`;
 
   // Seed candles + Binance klines
   useEffect(() => {
     let cancelled = false;
     const base = SYMBOL_BASE[symbol] || pricesRef.current[symbol] || 100;
-    setCandlesByKey((prev) => (prev[chartKey]?.length ? prev : { ...prev, [chartKey]: buildSeedCandles(base, timeframe, 120) }));
+    setCandlesByKey((prev) =>
+      prev[chartKey]?.length ? prev : { ...prev, [chartKey]: buildSeedCandles(base, timeframe, 120) }
+    );
 
     (async () => {
       try {
@@ -242,7 +271,7 @@ export function LiveInrChartTerminal({
     };
   }, [symbol, timeframe, chartKey]);
 
-  // Batched WebSocket + fallback ticks
+  // Live Binance WS ticks (fallback only when WS silent > 2500ms)
   useEffect(() => {
     let ws: WebSocket | null = null;
     const streams = symbols.map((s) => `${s.toLowerCase()}@trade`).join("/");
@@ -263,13 +292,20 @@ export function LiveInrChartTerminal({
             copy[copy.length - 1] = {
               ...last,
               close: px,
-              high: Math.max(last.high, px),
-              low: Math.min(last.low, px),
+              high: Math.max(last.high, last.open, px),
+              low: Math.min(last.low, last.open, px),
               volume: Number((last.volume + 0.4).toFixed(1)),
             };
           } else {
             const openPx = last.close;
-            copy.push({ time: bucket, open: openPx, high: Math.max(openPx, px), low: Math.min(openPx, px), close: px, volume: 1.2 });
+            copy.push({
+              time: bucket,
+              open: openPx,
+              high: Math.max(openPx, px),
+              low: Math.min(openPx, px),
+              close: px,
+              volume: 1.2,
+            });
             if (copy.length > 240) copy.shift();
           }
           next[key] = copy;
@@ -298,7 +334,10 @@ export function LiveInrChartTerminal({
           const parsed = JSON.parse(ev.data);
           const sym = String(parsed?.data?.s || "").toUpperCase();
           const px = Number(parsed?.data?.p);
-          if (sym && px > 0) { wsLiveRef.current[sym] = Date.now(); schedule(sym, px); }
+          if (sym && px > 0) {
+            wsLiveRef.current[sym] = Date.now();
+            schedule(sym, px);
+          }
         } catch {}
       };
     } catch {}
@@ -307,10 +346,9 @@ export function LiveInrChartTerminal({
       const nowMs = Date.now();
       const batch: Record<string, number> = {};
       for (const sym of symbols) {
-        const lastWs = wsLiveRef.current[sym] || 0;
-        if (nowMs - lastWs < 2500) continue;
+        if (nowMs - (wsLiveRef.current[sym] || 0) < 2500) continue;
         const cur = pricesRef.current[sym] || SYMBOL_BASE[sym] || 100;
-        const jitter = (Math.random() - 0.5) * cur * 0.00008;
+        const jitter = (Math.random() - 0.5) * cur * 0.00006;
         batch[sym] = Number(Math.max(0.01, cur + jitter).toFixed(2));
       }
       if (Object.keys(batch).length > 0) applyTicks(batch);
@@ -338,22 +376,24 @@ export function LiveInrChartTerminal({
 
   const risk = useMemo(
     () => computeAccountRisk({ balance: localBalance, openTrades, currentPrices: prices, usdInrRate }),
-    [balance, openTrades, prices, usdInrRate]
+    [localBalance, openTrades, prices, usdInrRate]
   );
 
   const commitTrades = useCallback(
-    (nextOpen: OpenTrade[], nextClosed: ClosedTradeRecord[], nextBal: number) => {
+    (nextOpen: OpenTrade[], nextClosed: ClosedTradeRecord[], nextBal: number, nextRealized: number) => {
       openRef.current = nextOpen;
       closedRef.current = nextClosed;
       balanceRef.current = nextBal;
-      setLocalBalance(nextBal);
+      realizedRef.current = nextRealized;
       setOpenTrades(nextOpen);
       setClosedTrades(nextClosed);
+      setLocalBalance(nextBal);
+      setRealizedPnlInr(nextRealized);
       onTradesChange?.(nextOpen, nextClosed);
       onBalanceChange?.(nextBal);
-      persistAccountState(nextOpen, nextClosed, nextBal, realizedPnlRef.current);
+      persistAccountState(nextOpen, nextClosed, nextBal, nextRealized);
     },
-    [onTradesChange, onBalanceChange]
+    [onTradesChange, onBalanceChange, persistAccountState]
   );
 
   const closeTradeById = useCallback(
@@ -361,14 +401,13 @@ export function LiveInrChartTerminal({
       if (closingIdsRef.current.has(tradeId)) return;
       const target = openRef.current.find((t) => t.id === tradeId);
       if (!target) return;
-
       closingIdsRef.current.add(tradeId);
       try {
         const exitPx = pricesRef.current[target.symbol] ?? target.entryPrice;
         const pnlUsd = computeTradePnlUsd(target, exitPx);
         const pnlInr = Number((pnlUsd * usdInrRate).toFixed(2));
         const nextBalance = Number((balanceRef.current + pnlInr).toFixed(2));
-
+        const nextRealized = Number((realizedRef.current + pnlInr).toFixed(2));
         const record: ClosedTradeRecord = {
           ...target,
           exitPrice: exitPx,
@@ -377,13 +416,11 @@ export function LiveInrChartTerminal({
           closedAt: new Date().toISOString(),
           reason,
         };
-
         const nextOpen = openRef.current.filter((t) => t.id !== tradeId);
         const nextClosed = [record, ...closedRef.current];
-        setRealizedPnlInr((r) => Number((r + pnlInr).toFixed(2)));
-        commitTrades(nextOpen, nextClosed, nextBalance);
+        commitTrades(nextOpen, nextClosed, nextBalance, nextRealized);
         onNotify?.(
-          `${target.side} ${target.lotSize} ${target.symbol} closed (${formatInr(pnlInr)})`,
+          `${target.side} ${target.lotSize} ${target.symbol} closed (${pnlInr >= 0 ? "+" : ""}${formatInr(pnlInr)})`,
           pnlInr >= 0 ? "ok" : "err"
         );
       } finally {
@@ -406,12 +443,10 @@ export function LiveInrChartTerminal({
       const entryPx = side === "BUY" ? askPrice : bidPrice;
       const lockedMarginInr = computeTradeMargin(entryPx * usdInrRate, numericLot, safeLeverage);
       const gate = canOpenTrade({ freeMargin: risk.freeMargin, requiredMargin: lockedMarginInr });
-
       if (!gate.ok) {
         onNotify?.(gate.reason || "Insufficient Free Margin", "err");
         return;
       }
-
       const id = `TRD_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
       const newTrade: OpenTrade = {
         id,
@@ -423,19 +458,16 @@ export function LiveInrChartTerminal({
         swap: -0.18,
         requiredMargin: lockedMarginInr,
       };
-
       const slVal = Number(slInput);
       const tpVal = Number(tpInput);
       if (Number.isFinite(slVal) && slVal > 0) setSlMap((p) => ({ ...p, [id]: slVal }));
       if (Number.isFinite(tpVal) && tpVal > 0) setTpMap((p) => ({ ...p, [id]: tpVal }));
-
-      commitTrades([newTrade, ...openRef.current], closedRef.current, balanceRef.current);
+      commitTrades([newTrade, ...openRef.current], closedRef.current, balanceRef.current, realizedRef.current);
       onNotify?.(`${side} ${numericLot} ${symbol} @ ${entryPx.toFixed(2)} (Locked ${formatInr(lockedMarginInr)})`);
     },
-    [askPrice, bidPrice, commitTrades, numericLot, onNotify, risk.freeMargin, safeLeverage, slInput, symbol, tpInput, usdInrRate]
+    [isEnded, numericLot, askPrice, bidPrice, usdInrRate, safeLeverage, risk.freeMargin, symbol, slInput, tpInput, commitTrades, onNotify]
   );
 
-  // SL / TP & Stop-Out guard
   useEffect(() => {
     for (const t of openTrades) {
       const px = prices[t.symbol];
@@ -455,7 +487,6 @@ export function LiveInrChartTerminal({
     }
   }, [prices, slMap, tpMap, openTrades, risk.equity, risk.usedMargin, closeTradeById]);
 
-  // Keyboard shortcuts (desktop)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
@@ -472,7 +503,6 @@ export function LiveInrChartTerminal({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [handleOpen, candles.length, visibleBars]);
 
-  // Responsive canvas resize + draw
   useEffect(() => {
     const canvas = canvasRef.current;
     const wrap = wrapRef.current;
@@ -516,8 +546,12 @@ export function LiveInrChartTerminal({
         const startIdx = Math.max(0, endIdx - count);
         const slice = candles.slice(startIdx, endIdx).map((c, idx, arr) => {
           if (panOffset === 0 && idx === arr.length - 1) {
-            const liveClose = activePrice;
-            return { ...c, close: liveClose, high: Math.max(c.high, c.open, liveClose), low: Math.min(c.low, c.open, liveClose) };
+            return {
+              ...c,
+              close: activePrice,
+              high: Math.max(c.high, c.open, activePrice),
+              low: Math.min(c.low, c.open, activePrice),
+            };
           }
           return c;
         });
@@ -540,11 +574,9 @@ export function LiveInrChartTerminal({
           const vh = (c.volume / maxVol) * (plotH * 0.16);
           ctx.fillStyle = up ? "rgba(16, 185, 129, 0.16)" : "rgba(244, 63, 94, 0.16)";
           ctx.fillRect(x - bodyW / 2, padTop + plotH - vh, bodyW, vh);
-
           const color = up ? "#10b981" : "#f43f5e";
           ctx.strokeStyle = color; ctx.fillStyle = color;
           ctx.beginPath(); ctx.moveTo(x, yForPrice(c.high)); ctx.lineTo(x, yForPrice(c.low)); ctx.stroke();
-
           const yOpen = yForPrice(c.open);
           const yClose = yForPrice(c.close);
           ctx.fillRect(x - bodyW / 2, Math.min(yOpen, yClose), bodyW, Math.max(1.5, Math.abs(yClose - yOpen)));
@@ -588,54 +620,40 @@ export function LiveInrChartTerminal({
 
   return (
     <div className="space-y-3 sm:space-y-4">
-      <div className="rounded-2xl border border-[#242d40] bg-[#111622] p-3 sm:p-4 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
-        <div className="flex flex-wrap items-center gap-2 min-w-0">
-          <span className="rounded-md bg-emerald-500/20 px-2 py-1 text-emerald-300 font-semibold">{competitionLabel}</span>
-          <span className="text-slate-300 truncate">{accountLabel}</span>
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+        <div className="rounded-2xl border border-[#242d40] bg-[#111622] p-3 col-span-2 sm:col-span-1 lg:col-span-2 flex items-center justify-between gap-2">
+          <div>
+            <div className="text-[11px] uppercase tracking-wider text-slate-400 font-mono">Active Pair</div>
+            <div className="text-xl sm:text-2xl font-bold text-white font-mono">{symbol.replace("USDT", " / USDT")}</div>
+          </div>
+          <div className="text-right font-mono">
+            <div className="text-lg sm:text-xl font-bold text-emerald-400">${activePrice.toFixed(2)}</div>
+            <div className="text-[11px] text-slate-400">≈ {formatInr(activePrice * usdInrRate)}</div>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-3 sm:gap-4">
-          <span>Bal: <strong className="text-white">{formatInr(balance)}</strong></span>
-          <span>Used: <strong className="text-amber-300">{formatInr(risk.usedMargin)}</strong></span>
-          <span>Free: <strong className="text-sky-300">{formatInr(risk.freeMargin)}</strong></span>
-          <span>Eq: <strong className="text-white">{formatInr(risk.equity)}</strong></span>
-          <span>
-            Live P&amp;L:{" "}
-            <strong className={risk.floatingPnlInr >= 0 ? "text-emerald-400" : "text-rose-400"}>
-              {risk.floatingPnlInr >= 0 ? `+${formatInr(risk.floatingPnlInr)}` : formatInr(risk.floatingPnlInr)}
-            </strong>
-          </span>
+        <div className="rounded-2xl border border-[#242d40] bg-[#111622] p-3 font-mono">
+          <div className="text-[11px] text-slate-400">Balance</div>
+          <div className="text-base sm:text-lg font-bold text-white">{formatInr(localBalance)}</div>
+        </div>
+        <div className="rounded-2xl border border-[#242d40] bg-[#111622] p-3 font-mono">
+          <div className="text-[11px] text-slate-400">Realized P&amp;L</div>
+          <div className={`text-base sm:text-lg font-bold ${realizedPnlInr >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
+            {realizedPnlInr >= 0 ? `+${formatInr(realizedPnlInr)}` : formatInr(realizedPnlInr)}
+          </div>
+        </div>
+        <div className="rounded-2xl border border-[#242d40] bg-[#111622] p-3 font-mono">
+          <div className="text-[11px] text-slate-400">Free Margin</div>
+          <div className="text-base sm:text-lg font-bold text-sky-300">{formatInr(risk.freeMargin)}</div>
+        </div>
+        <div className="rounded-2xl border border-[#242d40] bg-[#111622] p-3 font-mono">
+          <div className="text-[11px] text-slate-400">Live P&amp;L</div>
+          <div className={`text-base sm:text-lg font-bold ${risk.floatingPnlInr >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
+            {risk.floatingPnlInr >= 0 ? `+${formatInr(risk.floatingPnlInr)}` : formatInr(risk.floatingPnlInr)}
+          </div>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-  <div className="rounded-2xl border border-[#242d40] bg-[#111622] p-3 col-span-2 sm:col-span-1 lg:col-span-2 flex items-center justify-between gap-2">
-    <div>
-      <div className="text-[11px] uppercase tracking-wider text-slate-400 font-mono">Active Pair</div>
-      <div className="text-xl sm:text-2xl font-bold text-white font-mono">{symbol.replace("USDT", " / USDT")}</div>
-    </div>
-    <div className="text-right font-mono">
-      <div className="text-lg sm:text-xl font-bold text-emerald-400">${activePrice.toFixed(2)}</div>
-      <div className="text-[11px] text-slate-400">≈ {formatInr(activePrice * usdInrRate)}</div>
-    </div>
-  </div>
-  <div className="rounded-2xl border border-[#242d40] bg-[#111622] p-3 font-mono">
-    <div className="text-[11px] text-slate-400">Balance</div>
-    <div className="text-base sm:text-lg font-bold text-white">{formatInr(localBalance)}</div>
-  </div>
-  <div className="rounded-2xl border border-[#242d40] bg-[#111622] p-3 font-mono">
-    <div className="text-[11px] text-slate-400">Realized P&amp;L</div>
-    <div className={`text-base sm:text-lg font-bold ${realizedPnlInr >= 0 ? "text-emerald-400" : "text-rose-400"}`}>{realizedPnlInr >= 0 ? `+${formatInr(realizedPnlInr)}` : formatInr(realizedPnlInr)}</div>
-  </div>
-  <div className="rounded-2xl border border-[#242d40] bg-[#111622] p-3 font-mono">
-    <div className="text-[11px] text-slate-400">Free Margin</div>
-    <div className="text-base sm:text-lg font-bold text-sky-300">{formatInr(risk.freeMargin)}</div>
-  </div>
-  <div className="rounded-2xl border border-[#242d40] bg-[#111622] p-3 font-mono">
-    <div className="text-[11px] text-slate-400">Live P&amp;L</div>
-    <div className={`text-base sm:text-lg font-bold ${risk.floatingPnlInr >= 0 ? "text-emerald-400" : "text-rose-400"}`}>{risk.floatingPnlInr >= 0 ? `+${formatInr(risk.floatingPnlInr)}` : formatInr(risk.floatingPnlInr)}</div>
-  </div>
-</div>
-<div className="rounded-2xl border border-[#242d40] bg-[#111622] p-3 sm:p-4 space-y-3">
+      <div className="rounded-2xl border border-[#242d40] bg-[#111622] p-3 sm:p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap gap-1.5">
             {symbols.map((s) => (
@@ -643,7 +661,7 @@ export function LiveInrChartTerminal({
                 key={s}
                 type="button"
                 onClick={() => { setSymbol(s); setPanOffset(0); }}
-                className={`rounded-lg px-2.5 sm:px-3 py-1.5 text-xs font-mono font-semibold ${
+                className={`rounded-lg px-2.5 sm:px-3 py-1.5 text-xs font-mono font-semibold select-none caret-transparent ${
                   symbol === s ? "bg-emerald-500 text-slate-950" : "border border-slate-700 bg-slate-950 text-slate-300"
                 }`}
               >
@@ -658,16 +676,16 @@ export function LiveInrChartTerminal({
                 key={tf}
                 type="button"
                 onClick={() => { setTimeframe(tf); setPanOffset(0); }}
-                className={`rounded-md px-2 py-1 text-xs font-mono ${
+                className={`rounded-md px-2 py-1 text-xs font-mono select-none caret-transparent ${
                   timeframe === tf ? "bg-sky-500 text-slate-950 font-bold" : "border border-slate-800 bg-slate-950 text-slate-300"
                 }`}
               >
                 {tf}
               </button>
             ))}
-            <button type="button" onClick={() => setVisibleBars((v) => Math.max(25, v - 12))} className="rounded-md border border-slate-800 bg-slate-950 px-2 py-1 text-xs font-mono text-slate-300">+</button>
-            <button type="button" onClick={() => setVisibleBars((v) => Math.min(180, v + 12))} className="rounded-md border border-slate-800 bg-slate-950 px-2 py-1 text-xs font-mono text-slate-300">-</button>
-            <button type="button" onClick={() => setPanOffset(0)} className="rounded-md border border-slate-800 bg-slate-950 px-2 py-1 text-xs font-mono text-slate-200">Latest</button>
+            <button type="button" onClick={() => setVisibleBars((v) => Math.max(25, v - 12))} className="rounded-md border border-slate-800 bg-slate-950 px-2 py-1 text-xs font-mono text-slate-300 select-none caret-transparent">+</button>
+            <button type="button" onClick={() => setVisibleBars((v) => Math.min(180, v + 12))} className="rounded-md border border-slate-800 bg-slate-950 px-2 py-1 text-xs font-mono text-slate-300 select-none caret-transparent">-</button>
+            <button type="button" onClick={() => setPanOffset(0)} className="rounded-md border border-slate-800 bg-slate-950 px-2 py-1 text-xs font-mono text-slate-200 select-none caret-transparent">Latest</button>
           </div>
         </div>
 
@@ -687,12 +705,12 @@ export function LiveInrChartTerminal({
             onMouseUp={() => { dragRef.current.active = false; }}
             onMouseLeave={() => { dragRef.current.active = false; setCrosshair(null); }}
             onTouchStart={(e) => {
-              if (e.touches.length === 1) {
-                dragRef.current = { active: true, startX: e.touches[0].clientX, startPan: panOffset };
-              } else if (e.touches.length === 2) {
-                const dx = e.touches[0].clientX - e.touches[1].clientX;
-                const dy = e.touches[0].clientY - e.touches[1].clientY;
-                dragRef.current.pinchDist = Math.hypot(dx, dy);
+              if (e.touches.length === 1) dragRef.current = { active: true, startX: e.touches[0].clientX, startPan: panOffset };
+              else if (e.touches.length === 2) {
+                dragRef.current.pinchDist = Math.hypot(
+                  e.touches[0].clientX - e.touches[1].clientX,
+                  e.touches[0].clientY - e.touches[1].clientY
+                );
               }
             }}
             onTouchMove={(e) => {
@@ -700,9 +718,10 @@ export function LiveInrChartTerminal({
                 const barsDelta = Math.round((e.touches[0].clientX - dragRef.current.startX) / 10);
                 setPanOffset(Math.max(0, Math.min(Math.max(0, candles.length - visibleBars), dragRef.current.startPan + barsDelta)));
               } else if (e.touches.length === 2 && dragRef.current.pinchDist) {
-                const dx = e.touches[0].clientX - e.touches[1].clientX;
-                const dy = e.touches[0].clientY - e.touches[1].clientY;
-                const dist = Math.hypot(dx, dy);
+                const dist = Math.hypot(
+                  e.touches[0].clientX - e.touches[1].clientX,
+                  e.touches[0].clientY - e.touches[1].clientY
+                );
                 const delta = dist > dragRef.current.pinchDist ? -4 : 4;
                 dragRef.current.pinchDist = dist;
                 setVisibleBars((v) => Math.max(25, Math.min(180, v + delta)));
@@ -713,12 +732,13 @@ export function LiveInrChartTerminal({
         </div>
 
         {isEnded && (
-  <div className="rounded-xl border border-rose-500/40 bg-rose-950/50 px-4 py-2.5 text-xs font-mono text-rose-200 flex items-center justify-between">
-    <span><strong>Battle Ended / Competition Ended</strong> — is account mein naye trades nahi lag sakte; final balance lock hai.</span>
-    <span className="rounded bg-rose-500/20 px-2 py-0.5 text-rose-300">LOCKED</span>
-  </div>
-)}
-<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-end">
+          <div className="rounded-xl border border-rose-500/40 bg-rose-950/50 px-4 py-2.5 text-xs font-mono text-rose-200 flex items-center justify-between">
+            <span><strong>Battle Ended / Competition Ended</strong> — is account mein naye trades nahi lag sakte; final balance lock hai.</span>
+            <span className="rounded bg-rose-500/20 px-2 py-0.5 text-rose-300">LOCKED</span>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-end">
           <label className="space-y-1 text-xs text-slate-400">
             <span>Lot Size</span>
             <input type="number" step="0.01" min="0.01" value={lotSize} onChange={(e) => setLotSize(e.target.value)} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm font-mono text-white" />
@@ -731,12 +751,10 @@ export function LiveInrChartTerminal({
             <span>Take Profit (TP)</span>
             <input type="number" step="0.01" value={tpInput} onChange={(e) => setTpInput(e.target.value)} placeholder="Optional" className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm font-mono text-white" />
           </label>
-          <button type="button" disabled={isEnded}
-            onClick={() => handleOpen("BUY")} className="rounded-xl bg-emerald-500 px-3 py-2.5 text-xs font-mono font-bold text-slate-950 hover:bg-emerald-400">
+          <button disabled={isEnded} type="button" onClick={() => handleOpen("BUY")} className="rounded-xl bg-emerald-500 px-3 py-2.5 text-xs font-mono font-bold text-slate-950 hover:bg-emerald-400 disabled:opacity-40 select-none caret-transparent">
             BUY (Ask) {askPrice.toFixed(2)}
           </button>
-          <button type="button" disabled={isEnded}
-            onClick={() => handleOpen("SELL")} className="rounded-xl bg-rose-500 px-3 py-2.5 text-xs font-mono font-bold text-white hover:bg-rose-400">
+          <button disabled={isEnded} type="button" onClick={() => handleOpen("SELL")} className="rounded-xl bg-rose-500 px-3 py-2.5 text-xs font-mono font-bold text-white hover:bg-rose-400 disabled:opacity-40 select-none caret-transparent">
             SELL (Bid) {bidPrice.toFixed(2)}
           </button>
         </div>
@@ -751,10 +769,10 @@ export function LiveInrChartTerminal({
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold text-white">Trade History</h3>
           <div className="flex gap-1.5 text-xs font-mono">
-            <button type="button" onClick={() => setTab("RUNNING")} className={`rounded-lg px-3 py-1 ${tab === "RUNNING" ? "bg-emerald-500 text-slate-950 font-bold" : "bg-slate-900 text-slate-300"}`}>
+            <button type="button" onClick={() => setTab("RUNNING")} className={`rounded-lg px-3 py-1 select-none caret-transparent ${tab === "RUNNING" ? "bg-emerald-500 text-slate-950 font-bold" : "bg-slate-900 text-slate-300"}`}>
               Running ({openTrades.length})
             </button>
-            <button type="button" onClick={() => setTab("CLOSED")} className={`rounded-lg px-3 py-1 ${tab === "CLOSED" ? "bg-slate-700 text-white font-bold" : "bg-slate-900 text-slate-300"}`}>
+            <button type="button" onClick={() => setTab("CLOSED")} className={`rounded-lg px-3 py-1 select-none caret-transparent ${tab === "CLOSED" ? "bg-slate-700 text-white font-bold" : "bg-slate-900 text-slate-300"}`}>
               Closed ({closedTrades.length})
             </button>
           </div>
