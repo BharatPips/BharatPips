@@ -455,6 +455,7 @@ const bpLoadBioLocal = (id: string) => {
   const [historyFilter, setHistoryFilter] = useState<"running" | "closed">("running");
   const [selectedRankCompId, setSelectedRankCompId] = useState<string>("");
   const [showVipArena, setShowVipArena] = useState<boolean>(false);
+  const isVipNav = showVipArena || String((typeof nav !== "undefined" ? nav : "")) === "vip-battles";
 
   const [topupInr, setTopupInr] = useState<string>("500");
   const [couponInput, setCouponInput] = useState<string>("");
@@ -736,7 +737,7 @@ const bpLoadBioLocal = (id: string) => {
     <VipBattleArena
       userId={String((me as any)?.userId || (me as any)?.id || "guest")}
       displayName={String((me as any)?.name || (me as any)?.displayName || "Trader")}
-      isAdmin={Boolean((me as any)?.isAdmin || (me as any)?.role === "ADMIN")}
+      isAdmin={Boolean((me as any)?.isAdmin || (me as any)?.role === "ADMIN" || String((me as any)?.email || "").toLowerCase() === "bharatpipsofficial@gmail.com" || String((me as any)?.userId || "").toUpperCase() === "BP001")}
       onNotify={(msg, type) => notify(msg, type || "ok")}
     />
   </div>
@@ -1140,6 +1141,14 @@ return (
           >
             <span>{uiTheme === "dark" ? "Light" : "Dark"}</span>
           </button>
+        <button
+          type="button"
+          onClick={() => { setNav("vip-battles" as any); setShowVipArena(true); }}
+          className={`w-full flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition ${(nav as any) === "vip-battles" ? "bg-amber-500/15 text-amber-300 border border-amber-400/40" : "text-slate-300 hover:bg-slate-800/60"}`}
+        >
+          <span>👑</span>
+          <span>VIP Battles</span>
+        </button>
 
           <button
             onClick={signOutUser}
