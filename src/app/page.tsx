@@ -50,6 +50,7 @@ import { LightweightTradingChart } from "@/components/LightweightTradingChart";
 import { WalletTopupPayU } from "@/components/WalletTopupPayU";
 import { DrawdownAlertModal } from "@/components/DrawdownAlertModal";
 import { CouponManagerCard } from "@/components/CouponManagerCard";
+import { LiveInrChartTerminal } from "@/components/LiveInrChartTerminal";
 import { LeverageManagerCard } from "@/components/LeverageManagerCard";
 
 type NavTab =
@@ -191,6 +192,26 @@ const [authScreen, setAuthScreen] = useState<"login" | "register" | "forgot">("l
   }>>([]);
   const [hiddenCompIds, setHiddenCompIds] = useState<string[]>(() => {
     if (typeof window === "undefined") return [];
+  const [adminLeverage, setAdminLeverage] = useState<number>(10);
+  useEffect(() => {
+    let alive = true;
+    const loadLev = async () => {
+      try {
+        const r = await fetch("/api/admin/leverage", { cache: "no-store" });
+        const d = await r.json().catch(() => ({}));
+        const v = Number(d?.leverage || 10);
+        if (alive && Number.isFinite(v) && v >= 1) setAdminLeverage(v);
+      } catch {}
+    };
+    void loadLev();
+    const onLev = (ev: Event) => {
+      const detailLev = Number((ev as CustomEvent)?.detail?.leverage);
+      if (Number.isFinite(detailLev) && detailLev >= 1) setAdminLeverage(detailLev);
+      else void loadLev();
+    };
+    window.addEventListener("bp:leverage-updated", onLev);
+    return () => { alive = false; window.removeEventListener("bp:leverage-updated", onLev); };
+  }, []);
     try { return JSON.parse(localStorage.getItem("bp_hidden_comp_ids") || "[]"); } catch { return []; }
   });
   const bpGetBio = (uid: any, fallback: any = "") => {
@@ -1718,243 +1739,12 @@ return (
                 )}
               </div>
 
-              <div className="rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    {MARKET_SYMBOLS.map((m) => (
-                      <button
-                        key={m.symbol}
-                        type="button"
-                        onClick={() => setSelectedSymbol(m.symbol)}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-mono num-tabular transition ${
-                          selectedSymbol === m.symbol
-                            ? "bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold rounded-xl font-semibold"
-                            : "bg-[#171e2e] text-slate-100 border border-[#242d40]"
-                        }`}
-                      >
-                        {m.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="flex items-center gap-1">
-                    {(["1m", "5m", "15m", "1h", "4h", "1d"] as TimeframeKey[]).map((tf) => (
-                      <button
-                        key={tf}
-                        type="button"
-                        onClick={() => setTimeframe(tf)}
-                        className={`px-2 py-1 rounded-md text-xs font-mono num-tabular transition ${
-                          timeframe === tf
-                            ? "bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold rounded-xl font-semibold"
-                            : "bg-[#171e2e] text-slate-400 hover:text-slate-100"
-                        }`}
-                      >
-                        {tf}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <LightweightTradingChart
-                  candles={candles}
-                  slPrice={slInput.trim() ? Number(slInput) : null}
-                  tpPrice={tpInput.trim() ? Number(tpInput) : null}
-                  onChangeSlTp={(nextSl: number | null, nextTp: number | null) => {
-                    setSlInput(nextSl !== null ? String(nextSl) : "");
-                    setTpInput(nextTp !== null ? String(nextTp) : "");
-                  }}
-                  previewSide={previewSide}
-                  previewLots={orderLots}
-                  contractSize={activeSymbolSpec.contractSize}
-                  openPositions={runningPositions.map((p) => {
-                    const spec = MARKET_SYMBOLS.find((m) => m.symbol === p.symbol) || MARKET_SYMBOLS[0];
-                    const curPx = p.symbol === selectedSymbol ? liveMarketPrice : p.entryPrice;
-                    return {
-                      id: p.id,
-                      side: p.side,
-                      lots: p.lots,
-                      entryPrice: p.entryPrice,
-                      livePnl: calcPositionPnl(p.side, p.lots, p.entryPrice, curPx, spec.contractSize, p.swapCost),
-                    };
-                  })}
-                />
-
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs pt-1">
-                  <div>
-                    <label className="text-slate-400 block mb-1">Lot Size</label>
-                    <input
-                      type="number"
-                      min={0.01}
-                      max={50}
-                      step={0.01}
-                      value={orderLots}
-                      onChange={(e) => setOrderLots(Number(e.target.value))}
-                      className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 font-mono num-tabular text-slate-100"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-slate-400 block mb-1">Stop Loss (SL)</label>
-                    <input
-                      type="number"
-                      step="any"
-                      value={slInput}
-                      onChange={(e) => setSlInput(e.target.value)}
-                      placeholder="Optional"
-                      className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 font-mono num-tabular text-slate-100"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-slate-400 block mb-1">Take Profit (TP)</label>
-                    <input
-                      type="number"
-                      step="any"
-                      value={tpInput}
-                      onChange={(e) => setTpInput(e.target.value)}
-                      placeholder="Optional"
-                      className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 font-mono num-tabular text-slate-100"
-                    />
-                  </div>
-                  <div className="flex items-end gap-2">
-                    <button
-                      type="button"
-                      disabled={
-                        !activeAcc ||
-                        activeAcc.status === "Breached" ||
-                        calcRequiredCapitalForLots(orderLots, liveMarketPrice) > (activeAcc?.balance || 0)
-                      }
-                      onClick={() => { triggerHaptic([12, 20, 12]); handlePlaceOrder("BUY"); }}
-                      className="flex-1 py-2 px-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold rounded-xl font-bold text-[11px] hover:bg-emerald-400 disabled:opacity-50 leading-tight"
-                    >
-                      <div>BUY (Ask)</div>
-                      <div className="font-mono num-tabular text-[10px]">
-                        {askPrice.toFixed(2)}
-                      </div>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={
-                        !activeAcc ||
-                        activeAcc.status === "Breached" ||
-                        calcRequiredCapitalForLots(orderLots, liveMarketPrice) > (activeAcc?.balance || 0)
-                      }
-                      onClick={() => { triggerHaptic([12, 20, 12]); handlePlaceOrder("SELL"); }}
-                      className="flex-1 py-2 px-2 rounded-xl bg-rose-500 text-slate-100 font-bold text-[11px] hover:bg-rose-400 disabled:opacity-50 leading-tight"
-                    >
-                      <div>SELL (Bid)</div>
-                      <div className="font-mono num-tabular text-[10px]">{liveMarketPrice.toFixed(2)}</div>
-                    </button>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between text-[11px] font-mono num-tabular text-slate-400 pt-1">
-                  <span>
-                    Required Capital ({orderLots || 0} lot):{" "}
-                    <strong className="text-amber-300">
-                      {calcRequiredCapitalForLots(orderLots, liveMarketPrice).toFixed(2)}
-                    </strong>
-                  </span>
-                  <span>
-                    Swap ({orderLots || 0} lot):{" "}
-                    <strong className="text-slate-100">
-                      {(Number.isFinite(previewSwapVal) ? previewSwapVal : 0).toFixed(2)}
-                    </strong>
-                  </span>
-                </div>
-              </div>
-
-              <div className="rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-4 space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-sm font-bold text-slate-100">Trade History</h3>
-                  <div className="flex rounded-lg bg-[#171e2e] p-0.5 border border-[#242d40] text-xs">
-                    <button
-                      type="button"
-                      onClick={() => setHistoryFilter("running")}
-                      className={`px-3 py-1 rounded-md transition ${
-                        historyFilter === "running" ? "bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold rounded-xl font-semibold" : "text-slate-400"
-                      }`}
-                    >
-                      Running ({runningPositions.length})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setHistoryFilter("closed")}
-                      className={`px-3 py-1 rounded-md transition ${
-                        historyFilter === "closed" ? "bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold rounded-xl font-semibold" : "text-slate-400"
-                      }`}
-                    >
-                      Closed ({closedPositions.length})
-                    </button>
-                  </div>
-                </div>
-
-                {historyFilter === "running" ? (
-                  runningPositions.length === 0 ? (
-                    <div className="text-xs text-slate-400">No running positions.</div>
-                  ) : (
-                    <div className="space-y-2">
-                      {runningPositions.map((p) => {
-                        const spec = MARKET_SYMBOLS.find((m) => m.symbol === p.symbol) || MARKET_SYMBOLS[0];
-                        const curPx = p.symbol === selectedSymbol ? liveMarketPrice : p.entryPrice;
-                        const pnlVal = calcPositionPnl(p.side, p.lots, p.entryPrice, curPx, spec.contractSize, p.swapCost);
-                        return (
-                          <div
-                            key={p.id}
-                            className="p-3 rounded-xl bg-[#171e2e]/90 border border-[#242d40] flex flex-wrap items-center justify-between gap-2 text-xs"
-                          >
-                            <div>
-                              <span className={`font-mono num-tabular font-bold ${p.side === "BUY" ? "text-emerald-400" : "text-rose-400"}`}>
-                                {p.side}
-                              </span>{" "}
-                              <strong className="font-mono num-tabular">{p.lots} lot {p.symbol}</strong> @{" "}
-                              <span className="font-mono num-tabular">{p.entryPrice}</span> • Swap:{" "}
-                              <span className="font-mono num-tabular">{p.swapCost}</span>
-                            </div>
-                            <div className="flex items-center gap-2.5">
-                              <span className={`font-mono num-tabular font-bold tabular-nums ${pnlVal >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
-                                {pnlVal >= 0 ? `+${pnlVal.toFixed(2)}` : pnlVal.toFixed(2)}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={async () => {
-                                  const res = await closeTradePosition(p.id, curPx, "Closed by Trader");
-                                  notify(res.message);
-                                }}
-                                className="px-2.5 py-1 rounded-lg bg-[#111622] border border-slate-600 text-slate-100 hover:bg-slate-700"
-                              >
-                                Close
-                              </button>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )
-                ) : closedPositions.length === 0 ? (
-                  <div className="text-xs text-slate-400">No closed trades.</div>
-                ) : (
-                  <div className="space-y-2">
-                    {closedPositions.map((p) => (
-                      <div
-                        key={p.id}
-                        className="p-3 rounded-xl bg-[#171e2e]/90 border border-[#242d40] flex flex-wrap items-center justify-between gap-2 text-xs"
-                      >
-                        <div>
-                          <span className={`font-mono num-tabular font-bold ${p.side === "BUY" ? "text-emerald-400" : "text-rose-400"}`}>
-                            {p.side}
-                          </span>{" "}
-                          <strong className="font-mono num-tabular">{p.lots} lot {p.symbol}</strong> • Entry{" "}
-                          <span className="font-mono num-tabular">{p.entryPrice}</span> → Exit{" "}
-                          <span className="font-mono num-tabular">{p.closePrice ?? p.entryPrice}</span>
-                          {p.closeReason && <span className="text-slate-400 ml-1.5">({p.closeReason})</span>}
-                        </div>
-                        <span className={`font-mono num-tabular font-bold tabular-nums ${p.pnl >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
-                          {p.pnl >= 0 ? `+${p.pnl.toFixed(2)}` : p.pnl.toFixed(2)}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
+              <LiveInrChartTerminal
+  balance={10000}
+  leverage={adminLeverage}
+  usdInrRate={90}
+  onNotify={(msg, type) => notify(msg, type === "err" ? "err" : "ok")}
+/>
             </div>
           )}
 
