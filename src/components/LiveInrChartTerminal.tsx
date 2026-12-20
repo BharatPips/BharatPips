@@ -142,22 +142,37 @@ export function LiveInrChartTerminal({
   const [localBalance, setLocalBalance] = useState<number>(balance);
   const storageKey = `bp_terminal_v1:${accountKey || accountLabel || "default"}`;
   useEffect(() => {
+    let active = true;
+    hydratedKeyRef.current = storageKey;
     try {
       const raw = window.localStorage.getItem(storageKey);
-      if (!raw) {
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.openTrades)) setOpenTrades(parsed.openTrades);
+        if (Array.isArray(parsed.closedTrades)) setClosedTrades(parsed.closedTrades);
+        if (typeof parsed.balance === "number" && Number.isFinite(parsed.balance)) setLocalBalance(parsed.balance);
+        if (typeof parsed.realizedPnlInr === "number" && Number.isFinite(parsed.realizedPnlInr)) setRealizedPnlInr(parsed.realizedPnlInr);
+      } else {
         setOpenTrades(initialOpenTrades);
         setClosedTrades(initialClosedTrades);
         setLocalBalance(balance);
         setRealizedPnlInr(0);
-        return;
       }
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed.openTrades)) setOpenTrades(parsed.openTrades);
-      if (Array.isArray(parsed.closedTrades)) setClosedTrades(parsed.closedTrades);
-      if (typeof parsed.balance === "number" && Number.isFinite(parsed.balance)) setLocalBalance(parsed.balance);
-      else setLocalBalance(balance);
-      if (typeof parsed.realizedPnlInr === "number") setRealizedPnlInr(parsed.realizedPnlInr);
     } catch {}
+    void (async () => {
+      try {
+        const res = await fetch(`/api/trades?accountKey=${encodeURIComponent(storageKey)}`, { cache: "no-store" });
+        const data = await res.json().catch(() => null);
+        const st = data?.state;
+        if (!active || !st) return;
+        if (Array.isArray(st.openTrades)) setOpenTrades(st.openTrades);
+        if (Array.isArray(st.closedTrades)) setClosedTrades(st.closedTrades);
+        if (typeof st.balance === "number" && Number.isFinite(st.balance)) setLocalBalance(st.balance);
+        if (typeof st.realizedPnlInr === "number" && Number.isFinite(st.realizedPnlInr)) setRealizedPnlInr(st.realizedPnlInr);
+        window.localStorage.setItem(storageKey, JSON.stringify(st));
+      } catch {}
+    })();
+    return () => { active = false; };
   }, [storageKey]);
 
   const persistAccountState = useCallback((nextOpen: OpenTrade[], nextClosed: ClosedTradeRecord[], nextBal: number, nextRealized: number) => {
@@ -167,13 +182,18 @@ export function LiveInrChartTerminal({
     void fetch("/api/trades", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ accountKey: storageKey, accountLabel, competitionLabel, usdInrRate, openTrades: nextOpen, closedTrades: nextClosed, balance: nextBal }),
+      body: JSON.stringify({ accountKey: storageKey, accountLabel, competitionLabel, usdInrRate, openTrades: nextOpen, closedTrades: nextClosed, balance: nextBal, realizedPnlInr: nextRealized }),
     }).catch(() => {});
   }, [storageKey, accountLabel, competitionLabel, usdInrRate]);
   const [realizedPnlInr, setRealizedPnlInr] = useState<number>(0);
   const realizedPnlRef = useRef(0);
   realizedPnlRef.current = realizedPnlInr;
-  useEffect(() => { setLocalBalance(balance); }, [balance]);
+  const hydratedKeyRef = useRef<string>("");
+  useEffect(() => {
+    if (hydratedKeyRef.current !== storageKey && openRef.current.length === 0 && closedRef.current.length === 0) {
+      setLocalBalance(balance);
+    }
+  }, [balance, storageKey]);
   const balanceRef = useRef(localBalance);
   balanceRef.current = localBalance;
   const pendingTickRef = useRef<Record<string, number>>({});
