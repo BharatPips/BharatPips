@@ -9,8 +9,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "userId required" }, { status: 400 });
     }
 
-    const key = (process.env.PAYU_MERCHANT_KEY || "").trim();
-    const salt = (process.env.PAYU_MERCHANT_SALT || "").trim();
+    const key = ((process.env.PAYU_TEST_KEY || process.env.PAYU_MERCHANT_KEY) || "").trim();
+    const salt = ((process.env.PAYU_TEST_SALT || process.env.PAYU_MERCHANT_SALT) || "").trim();
     if (!key || !salt) {
       return NextResponse.json({ error: "PAYU_MERCHANT_KEY / PAYU_MERCHANT_SALT missing" }, { status: 500 });
     }
@@ -29,10 +29,7 @@ const udf2Val = ""; const udf3Val = ""; const udf4Val = ""; const udf5Val = "";
 const hashStr = `${key}|${txnid}|${amount}|${productinfo}|${name}|${mail}|${udf1Val}|${udf2Val}|${udf3Val}|${udf4Val}|${udf5Val}||||||${salt}`;
     const hash = crypto.createHash("sha512").update(hashStr).digest("hex");
 
-    const actionUrl =
-      process.env.PAYU_ENV === "production"
-        ? "https://secure.payu.in/_payment"
-        : "https://test.payu.in/_payment";
+    const actionUrl = "https://test.payu.in/_payment";
 
     const origin = req.nextUrl.origin;
 
