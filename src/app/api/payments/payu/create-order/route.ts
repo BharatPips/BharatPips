@@ -46,11 +46,7 @@ const hashStr = `${key}|${txnid}|${amount}|${productinfo}|${name}|${mail}|${udf1
         },
         body: JSON.stringify({
           order_id: txnid,
-          user_id: udf1: udf1Val,
-        udf2: "",
-        udf3: "",
-        udf4: "",
-        udf5: "",
+          user_id: udf1Val,
           bp_amount: quote.bpAmount,
           rate_inr: quote.rateInr,
           base_inr: quote.baseInr,
