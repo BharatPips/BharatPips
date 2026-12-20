@@ -29,6 +29,7 @@ interface Candle {
 }
 
 interface Props {
+  accountKey?: string;
   accountLabel?: string;
   competitionLabel?: string;
   balance: number;
@@ -138,7 +139,39 @@ export function LiveInrChartTerminal({
   const closedRef = useRef(closedTrades);
   closedRef.current = closedTrades;
   const [localBalance, setLocalBalance] = useState<number>(balance);
+  const storageKey = `bp_terminal_v1:${accountKey || accountLabel || "default"}`;
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(storageKey);
+      if (!raw) {
+        setOpenTrades(initialOpenTrades);
+        setClosedTrades(initialClosedTrades);
+        setLocalBalance(balance);
+        setRealizedPnlInr(0);
+        return;
+      }
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed.openTrades)) setOpenTrades(parsed.openTrades);
+      if (Array.isArray(parsed.closedTrades)) setClosedTrades(parsed.closedTrades);
+      if (typeof parsed.balance === "number" && Number.isFinite(parsed.balance)) setLocalBalance(parsed.balance);
+      else setLocalBalance(balance);
+      if (typeof parsed.realizedPnlInr === "number") setRealizedPnlInr(parsed.realizedPnlInr);
+    } catch {}
+  }, [storageKey]);
+
+  const persistAccountState = useCallback((nextOpen: OpenTrade[], nextClosed: ClosedTradeRecord[], nextBal: number, nextRealized: number) => {
+    try {
+      window.localStorage.setItem(storageKey, JSON.stringify({ openTrades: nextOpen, closedTrades: nextClosed, balance: nextBal, realizedPnlInr: nextRealized }));
+    } catch {}
+    void fetch("/api/trades", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ accountKey: storageKey, accountLabel, competitionLabel, usdInrRate, openTrades: nextOpen, closedTrades: nextClosed, balance: nextBal }),
+    }).catch(() => {});
+  }, [storageKey, accountLabel, competitionLabel, usdInrRate]);
   const [realizedPnlInr, setRealizedPnlInr] = useState<number>(0);
+  const realizedPnlRef = useRef(0);
+  realizedPnlRef.current = realizedPnlInr;
   useEffect(() => { setLocalBalance(balance); }, [balance]);
   const balanceRef = useRef(localBalance);
   balanceRef.current = localBalance;
@@ -288,6 +321,7 @@ export function LiveInrChartTerminal({
       setClosedTrades(nextClosed);
       onTradesChange?.(nextOpen, nextClosed);
       onBalanceChange?.(nextBal);
+      persistAccountState(nextOpen, nextClosed, nextBal, realizedPnlRef.current);
     },
     [onTradesChange, onBalanceChange]
   );

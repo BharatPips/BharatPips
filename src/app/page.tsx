@@ -1740,9 +1740,13 @@ return (
               </div>
 
               <LiveInrChartTerminal
-  balance={10000}
+  accountKey={String(activeAccount?.id || activeAccountLabel || "default")}
+  accountLabel={activeAccountLabel}
+  competitionLabel={activeCompetitionLabel}
+  balance={Number(activeAccountBalance ?? 10000)}
   leverage={adminLeverage}
   usdInrRate={90}
+  onBalanceChange={(nextBal) => { handleAccountBalanceSync?.(nextBal); }}
   onNotify={(msg, type) => notify(msg, type === "err" ? "err" : "ok")}
 />
             </div>
