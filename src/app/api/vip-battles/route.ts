@@ -87,6 +87,7 @@ export async function GET(req: NextRequest) {
 
   const battleId = (req.nextUrl.searchParams.get("battleId") || "").trim();
   const userId = (req.nextUrl.searchParams.get("userId") || "").trim();
+  const isAdminReq = req.nextUrl.searchParams.get("isAdmin") === "1";
 
   // Single battle detail (leaderboard + trades)
   if (battleId) {
@@ -143,7 +144,8 @@ export async function GET(req: NextRequest) {
   for (const b of rawBattles) {
     const settled = await settleBattleIfNeeded(cfg, b);
     const { trader_pass, spectator_pass, ...safe } = settled;
-    battles.push(safe);
+    const vis = String(safe.visibility || "BOTH").toUpperCase();
+    if (isAdminReq || vis !== "ADMIN") battles.push(safe);
   }
 
   let memberships: any[] = [];
@@ -191,6 +193,7 @@ export async function POST(req: NextRequest) {
         maxOpenTrades: { enabled: false, maxCount: 5 },
         requireSl: { enabled: false },
       },
+      visibility: ["APP", "ADMIN", "BOTH"].includes(String(body?.visibility || "BOTH").toUpperCase()) ? String(body.visibility).toUpperCase() : "BOTH",
       status: "LOBBY",
       created_by: String(body?.adminId || "admin"),
     };
@@ -223,6 +226,7 @@ export async function POST(req: NextRequest) {
     if (body?.leverage) patch.leverage = Math.max(1, Number(body.leverage));
     if (body?.durationMinutes) patch.duration_minutes = Math.max(1, Number(body.durationMinutes));
     if (body?.rules) patch.rules = body.rules;
+    if (body?.visibility) patch.visibility = String(body.visibility).toUpperCase();
 
     await sbFetch(`${cfg.url}/rest/v1/vip_battles?id=eq.${encodeURIComponent(battleId)}`, cfg.headers, {
       method: "PATCH",
@@ -433,6 +437,46 @@ export async function POST(req: NextRequest) {
     }
 
     return NextResponse.json({ ok: true, equity, pnlPct });
+  }
+
+  
+  // 7. ADMIN: Delete VIP Battle permanently
+  if (action === "DELETE") {
+    const battleId = String(body?.battleId || "").trim();
+    if (!battleId) return NextResponse.json({ ok: false, error: "battleId missing" }, { status: 400 });
+    await sbFetch(`${cfg.url}/rest/v1/vip_battles?id=eq.${encodeURIComponent(battleId)}`, cfg.headers, {
+      method: "DELETE",
+      headers: { Prefer: "return=minimal" },
+    });
+    return NextResponse.json({ ok: true, deleted: true });
+  }
+
+  // 8. ADMIN: Close & Hide Battle (sets ENDED + ADMIN visibility)
+  if (action === "CLOSE") {
+    const battleId = String(body?.battleId || "").trim();
+    if (!battleId) return NextResponse.json({ ok: false, error: "battleId missing" }, { status: 400 });
+    const nowIso = new Date().toISOString();
+    await sbFetch(`${cfg.url}/rest/v1/vip_battles?id=eq.${encodeURIComponent(battleId)}`, cfg.headers, {
+      method: "PATCH",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({ status: "ENDED", visibility: "ADMIN", settled_at: nowIso }),
+    });
+    return NextResponse.json({ ok: true, closed: true });
+  }
+
+  // 9. ADMIN: Change Visibility (APP / ADMIN / BOTH)
+  if (action === "SET_VISIBILITY") {
+    const battleId = String(body?.battleId || "").trim();
+    const vis = ["APP", "ADMIN", "BOTH"].includes(String(body?.visibility || "").toUpperCase())
+      ? String(body.visibility).toUpperCase()
+      : "BOTH";
+    if (!battleId) return NextResponse.json({ ok: false, error: "battleId missing" }, { status: 400 });
+    await sbFetch(`${cfg.url}/rest/v1/vip_battles?id=eq.${encodeURIComponent(battleId)}`, cfg.headers, {
+      method: "PATCH",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({ visibility: vis }),
+    });
+    return NextResponse.json({ ok: true, visibility: vis });
   }
 
   return NextResponse.json({ ok: false, error: "Unknown action" }, { status: 400 });

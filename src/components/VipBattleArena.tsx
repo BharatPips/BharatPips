@@ -21,6 +21,7 @@ export interface VipBattleRecord {
   duration_minutes: number;
   rules: VipRulesConfig;
   status: "LOBBY" | "LIVE" | "ENDED";
+  visibility?: "APP" | "ADMIN" | "BOTH";
   starts_at: string | null;
   ends_at: string | null;
   settled_at: string | null;
@@ -116,6 +117,8 @@ export function VipBattleArena({
   const [capitalInput, setCapitalInput] = useState("10000");
   const [leverageInput, setLeverageInput] = useState("10");
   const [durationInput, setDurationInput] = useState("30");
+  const [visibilityInput, setVisibilityInput] = useState<"APP" | "ADMIN" | "BOTH">("BOTH");
+  const [isSaving, setIsSaving] = useState(false);
   const [rules, setRules] = useState<VipRulesConfig>({
     dailyDrawdown: { enabled: true, limitPct: 5 },
     maxDrawdown: { enabled: true, limitPct: 10 },
@@ -137,7 +140,7 @@ export function VipBattleArena({
 
   const loadLobby = useCallback(async () => {
     try {
-      const res = await fetch(`/api/vip-battles?userId=${encodeURIComponent(userId)}`, { cache: "no-store" });
+      const res = await fetch(`/api/vip-battles?userId=${encodeURIComponent(userId)}&isAdmin=${isAdmin ? "1" : "0"}`, { cache: "no-store" });
       const data = await res.json().catch(() => null);
       if (!data?.ok) return;
       const list: VipBattleRecord[] = Array.isArray(data.battles) ? data.battles : [];
@@ -270,6 +273,8 @@ export function VipBattleArena({
   };
 
   const handleSaveBattle = async () => {
+    if (isSaving) return;
+    setIsSaving(true);
     vibrate(20);
     const payload = editingBattleId
       ? {
@@ -281,6 +286,7 @@ export function VipBattleArena({
           startingCapital: Number(capitalInput) || 10000,
           leverage: Number(leverageInput) || 10,
           durationMinutes: Number(durationInput) || 30,
+          visibility: visibilityInput,
           rules,
         }
       : {
@@ -292,6 +298,7 @@ export function VipBattleArena({
           startingCapital: Number(capitalInput) || 10000,
           leverage: Number(leverageInput) || 10,
           durationMinutes: Number(durationInput) || 30,
+          visibility: visibilityInput,
           rules,
         };
 
@@ -302,6 +309,7 @@ export function VipBattleArena({
     });
     const data = await res.json().catch(() => ({}));
     if (!data?.ok) {
+      setIsSaving(false);
       vibrate([60, 30, 60]);
       onNotify?.(data?.error || "Could not save VIP battle", "err");
       return;
@@ -309,12 +317,47 @@ export function VipBattleArena({
     vibrate([25, 40, 25]);
     setShowBuilder(false);
     setEditingBattleId(null);
+    setIsSaving(false);
     onNotify?.(editingBattleId ? "VIP rules updated" : "VIP Battle created", "ok");
     await loadLobby();
     if (data?.battle?.id) {
       setSelectedBattleId(data.battle.id);
       await loadBattleDetail(data.battle.id);
     }
+  };
+
+  
+  const handleAdminManage = async (
+    action: "CLOSE" | "DELETE" | "SET_VISIBILITY",
+    battleId: string,
+    visibility?: "APP" | "ADMIN" | "BOTH"
+  ) => {
+    if (action === "DELETE" && typeof window !== "undefined") {
+      const ok = window.confirm("Is VIP Battle ko permanently remove karna hai?");
+      if (!ok) return;
+    }
+    vibrate(action === "DELETE" ? [80, 40, 80] : 20);
+    const res = await fetch("/api/vip-battles", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action, battleId, visibility }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!data?.ok) {
+      onNotify?.(data?.error || "Action failed", "err");
+      return;
+    }
+    if (action === "DELETE") {
+      setSelectedBattleId("");
+      setBattle(null);
+      onNotify?.("VIP Battle removed", "ok");
+    } else if (action === "CLOSE") {
+      onNotify?.("VIP Battle closed & hidden from app", "ok");
+    } else {
+      onNotify?.(`Visibility set to ${visibility}`, "ok");
+    }
+    await loadLobby();
+    if (action !== "DELETE") await loadBattleDetail(battleId);
   };
 
   const handleAdminAction = async (action: "START" | "END", battleId: string) => {
@@ -474,6 +517,9 @@ export function VipBattleArena({
                   >
                     {b.status}
                   </span>
+                  {isAdmin && b.visibility === "ADMIN" && (
+                    <span className="rounded bg-rose-500/20 px-1.5 py-0.5 text-[10px] text-rose-300">ADMIN ONLY</span>
+                  )}
                 </div>
                 <div className="mt-1 text-[11px] font-mono text-amber-200/80">
                   {joined ? `Saved: ${joined.role}${joined.status === "BREACHED" ? " • BREACHED" : ""}` : "Passcode required"}
@@ -529,6 +575,11 @@ export function VipBattleArena({
             <input type="number" value={capitalInput} onChange={(e) => setCapitalInput(e.target.value)} placeholder="Capital (INR)" className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
             <input type="number" value={leverageInput} onChange={(e) => setLeverageInput(e.target.value)} placeholder="Leverage" className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
             <input type="number" value={durationInput} onChange={(e) => setDurationInput(e.target.value)} placeholder="Duration (mins)" className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
+            <select value={visibilityInput} onChange={(e) => setVisibilityInput(e.target.value as "APP" | "ADMIN" | "BOTH")} className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-amber-300">
+              <option value="BOTH">Show: App + Admin (Both)</option>
+              <option value="APP">Show: App Only</option>
+              <option value="ADMIN">Show: Admin Only (Hidden on App)</option>
+            </select>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs font-mono">
@@ -578,9 +629,10 @@ export function VipBattleArena({
           <button
             type="button"
             onClick={handleSaveBattle}
-            className="rounded-xl bg-amber-400 px-5 py-2 text-xs font-mono font-bold text-slate-950 active:scale-[0.97]"
+            disabled={isSaving}
+            className="rounded-xl bg-amber-400 px-5 py-2 text-xs font-mono font-bold text-slate-950 active:scale-[0.97] disabled:opacity-50"
           >
-            {editingBattleId ? "Save Rules" : "Launch VIP Battle"}
+            {isSaving ? "Saving..." : editingBattleId ? "Save Rules" : "Launch VIP Battle"}
           </button>
         </div>
       )}
@@ -615,6 +667,30 @@ export function VipBattleArena({
               </button>
             </>
           )}
+
+          <select
+            value={battle.visibility || "BOTH"}
+            onChange={(e) => handleAdminManage("SET_VISIBILITY", battle.id, e.target.value as "APP" | "ADMIN" | "BOTH")}
+            className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-amber-200"
+          >
+            <option value="BOTH">Both (App + Admin)</option>
+            <option value="APP">App</option>
+            <option value="ADMIN">Admin Only</option>
+          </select>
+          <button
+            type="button"
+            onClick={() => handleAdminManage("CLOSE", battle.id)}
+            className="rounded-lg border border-amber-400/40 bg-amber-500/15 px-3 py-1 font-bold text-amber-200 active:scale-[0.97]"
+          >
+            Close
+          </button>
+          <button
+            type="button"
+            onClick={() => handleAdminManage("DELETE", battle.id)}
+            className="rounded-lg border border-rose-500/50 bg-rose-600/20 px-3 py-1 font-bold text-rose-300 active:scale-[0.97]"
+          >
+            Remove
+          </button>
           {battle.status === "LIVE" && (
             <button
               type="button"
