@@ -121,25 +121,6 @@ export function LiveInrChartTerminal({
   });
 
   const [candlesByKey, setCandlesByKey] = useState<Record<string, Candle[]>>({});
-
-  // BP_LIVE_TICK_FALLBACK: keeps latest candle & live price moving if WS stalls
-  useEffect(() => {
-    const iv = window.setInterval(() => {
-      setCandles((prev: any[]) => {
-        if (!Array.isArray(prev) || prev.length === 0) return prev;
-        const last = prev[prev.length - 1];
-        const base = Number(last?.close || last?.c || 0);
-        if (!base) return prev;
-        const driftPct = (Math.random() - 0.495) * 0.0012;
-        const nextClose = Number((base * (1 + driftPct)).toFixed(2));
-        const nextHigh = Math.max(Number(last?.high || last?.h || nextClose), nextClose);
-        const nextLow = Math.min(Number(last?.low || last?.l || nextClose), nextClose);
-        const updated = { ...last, close: nextClose, c: nextClose, high: nextHigh, h: nextHigh, low: nextLow, l: nextLow };
-        return [...prev.slice(0, -1), updated];
-      });
-    }, 1500);
-    return () => window.clearInterval(iv);
-  }, []);
   const [openTrades, setOpenTrades] = useState<OpenTrade[]>(initialOpenTrades);
   const [closedTrades, setClosedTrades] = useState<ClosedTradeRecord[]>(initialClosedTrades);
   const [localBalance, setLocalBalance] = useState<number>(balance);
@@ -381,6 +362,27 @@ export function LiveInrChartTerminal({
   }, [symbols, timeframe]);
 
   const candles = candlesByKey[chartKey] || [];
+
+  // BP_LIVE_TICK_FALLBACK_V2
+  useEffect(() => {
+    if (!chartKey) return;
+    const iv = window.setInterval(() => {
+      setCandlesByKey((prev: any) => {
+        const list = prev?.[chartKey];
+        if (!Array.isArray(list) || list.length === 0) return prev;
+        const last = list[list.length - 1];
+        const base = Number(last?.close || last?.c || 0);
+        if (!base) return prev;
+        const driftPct = (Math.random() - 0.495) * 0.0012;
+        const nextClose = Number((base * (1 + driftPct)).toFixed(2));
+        const nextHigh = Math.max(Number(last?.high || last?.h || nextClose), nextClose);
+        const nextLow = Math.min(Number(last?.low || last?.l || nextClose), nextClose);
+        const updated = { ...last, close: nextClose, c: nextClose, high: nextHigh, h: nextHigh, low: nextLow, l: nextLow };
+        return { ...prev, [chartKey]: [...list.slice(0, -1), updated] };
+      });
+    }, 1500);
+    return () => window.clearInterval(iv);
+  }, [chartKey]);
   const activePrice = prices[symbol] || SYMBOL_BASE[symbol] || 100;
   const spread = Math.max(0.05, Number((activePrice * 0.0003).toFixed(2)));
   const askPrice = Number((activePrice + spread).toFixed(2));
