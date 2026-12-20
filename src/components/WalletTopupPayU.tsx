@@ -258,7 +258,7 @@ setPayMsg(data?.message || "Order created; PayU actionUrl/fields missing hai");
           </div>
           <button
   type="button"
-  disabled={payBusy}
+  disabled={payBusy || couponBusy}
   onClick={() => void handleProceed()}
   className="rounded-xl bg-emerald-500 px-5 py-2.5 text-xs font-bold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
 >
