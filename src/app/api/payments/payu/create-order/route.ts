@@ -24,7 +24,9 @@ export async function POST(req: NextRequest) {
     const udf1 = String(userId).trim().toUpperCase();
 
     // PayU formula: sha512(key|txnid|amount|productinfo|firstname|email|udf1|udf2|udf3|udf4|udf5||||||salt)
-    const hashStr = `${key}|${txnid}|${amount}|${productinfo}|${name}|${mail}|${udf1}||||||||||${salt}`;
+    const udf1Val = String(udf1 ?? "").trim();
+const udf2Val = ""; const udf3Val = ""; const udf4Val = ""; const udf5Val = "";
+const hashStr = `${key}|${txnid}|${amount}|${productinfo}|${name}|${mail}|${udf1Val}|${udf2Val}|${udf3Val}|${udf4Val}|${udf5Val}||||||${salt}`;
     const hash = crypto.createHash("sha512").update(hashStr).digest("hex");
 
     const actionUrl =
@@ -47,7 +49,11 @@ export async function POST(req: NextRequest) {
         },
         body: JSON.stringify({
           order_id: txnid,
-          user_id: udf1,
+          user_id: udf1: udf1Val,
+        udf2: "",
+        udf3: "",
+        udf4: "",
+        udf5: "",
           bp_amount: quote.bpAmount,
           rate_inr: quote.rateInr,
           base_inr: quote.baseInr,
