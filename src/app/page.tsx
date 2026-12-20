@@ -50,6 +50,7 @@ import { LightweightTradingChart } from "@/components/LightweightTradingChart";
 import { WalletTopupPayU } from "@/components/WalletTopupPayU";
 import { DrawdownAlertModal } from "@/components/DrawdownAlertModal";
 import { CouponManagerCard } from "@/components/CouponManagerCard";
+import { VipBattleArena } from "@/components/VipBattleArena";
 import { LiveInrChartTerminal } from "@/components/LiveInrChartTerminal";
 import { LeverageManagerCard } from "@/components/LeverageManagerCard";
 
@@ -453,6 +454,7 @@ const bpLoadBioLocal = (id: string) => {
   const [previewSide, setPreviewSide] = useState<"BUY" | "SELL">("BUY");
   const [historyFilter, setHistoryFilter] = useState<"running" | "closed">("running");
   const [selectedRankCompId, setSelectedRankCompId] = useState<string>("");
+  const [showVipArena, setShowVipArena] = useState<boolean>(false);
 
   const [topupInr, setTopupInr] = useState<string>("500");
   const [couponInput, setCouponInput] = useState<string>("");
@@ -719,6 +721,26 @@ const bpLoadBioLocal = (id: string) => {
   if (authLoading) {
     return (
       <div className="min-h-screen bg-[#090c11] text-slate-100 flex items-center justify-center text-sm">
+
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-400/30 bg-[#0d121d] px-4 py-2.5">
+        <div className="text-xs font-mono text-amber-200"><strong>VIP Battle Arena</strong> — Passcode Trader/Spectator mode, live equity rank &amp; auto-breach</div>
+        <button type="button" onClick={() => setShowVipArena((v) => !v)} className="rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 px-3.5 py-1.5 text-xs font-mono font-bold text-slate-950 active:scale-[0.97]">
+          {showVipArena ? "Exit VIP Arena" : "Open VIP Arena"}
+        </button>
+      </div>
+{showVipArena ? (
+  <div className="space-y-3">
+    <div className="flex justify-end">
+      <button type="button" onClick={() => setShowVipArena(false)} className="rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-1.5 text-xs font-mono text-slate-200 hover:bg-slate-800">Back to Main Terminal</button>
+    </div>
+    <VipBattleArena
+      userId={String((me as any)?.userId || (me as any)?.id || "guest")}
+      displayName={String((me as any)?.name || (me as any)?.displayName || "Trader")}
+      isAdmin={Boolean(adminUnlocked || (me as any)?.isAdmin)}
+      onNotify={(msg, type) => notify(msg, type || "ok")}
+    />
+  </div>
+) : null}
         Loading BharatPips...
       </div>
     );
