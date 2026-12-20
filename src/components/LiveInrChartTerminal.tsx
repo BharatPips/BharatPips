@@ -137,8 +137,11 @@ export function LiveInrChartTerminal({
   openRef.current = openTrades;
   const closedRef = useRef(closedTrades);
   closedRef.current = closedTrades;
-  const balanceRef = useRef(balance);
-  balanceRef.current = balance;
+  const [localBalance, setLocalBalance] = useState<number>(balance);
+  const [realizedPnlInr, setRealizedPnlInr] = useState<number>(0);
+  useEffect(() => { setLocalBalance(balance); }, [balance]);
+  const balanceRef = useRef(localBalance);
+  balanceRef.current = localBalance;
   const pendingTickRef = useRef<Record<string, number>>({});
   const rafRef = useRef<number | null>(null);
 
@@ -271,7 +274,7 @@ export function LiveInrChartTerminal({
   );
 
   const risk = useMemo(
-    () => computeAccountRisk({ balance, openTrades, currentPrices: prices, usdInrRate }),
+    () => computeAccountRisk({ balance: localBalance, openTrades, currentPrices: prices, usdInrRate }),
     [balance, openTrades, prices, usdInrRate]
   );
 
@@ -280,6 +283,7 @@ export function LiveInrChartTerminal({
       openRef.current = nextOpen;
       closedRef.current = nextClosed;
       balanceRef.current = nextBal;
+      setLocalBalance(nextBal);
       setOpenTrades(nextOpen);
       setClosedTrades(nextClosed);
       onTradesChange?.(nextOpen, nextClosed);
@@ -312,6 +316,7 @@ export function LiveInrChartTerminal({
 
         const nextOpen = openRef.current.filter((t) => t.id !== tradeId);
         const nextClosed = [record, ...closedRef.current];
+        setRealizedPnlInr((r) => Number((r + pnlInr).toFixed(2)));
         commitTrades(nextOpen, nextClosed, nextBalance);
         onNotify?.(
           `${target.side} ${target.lotSize} ${target.symbol} closed (${formatInr(pnlInr)})`,
@@ -528,7 +533,35 @@ export function LiveInrChartTerminal({
         </div>
       </div>
 
-      <div className="rounded-2xl border border-[#242d40] bg-[#111622] p-3 sm:p-4 space-y-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+  <div className="rounded-2xl border border-[#242d40] bg-[#111622] p-3 col-span-2 sm:col-span-1 lg:col-span-2 flex items-center justify-between gap-2">
+    <div>
+      <div className="text-[11px] uppercase tracking-wider text-slate-400 font-mono">Active Pair</div>
+      <div className="text-xl sm:text-2xl font-bold text-white font-mono">{symbol.replace("USDT", " / USDT")}</div>
+    </div>
+    <div className="text-right font-mono">
+      <div className="text-lg sm:text-xl font-bold text-emerald-400">${activePrice.toFixed(2)}</div>
+      <div className="text-[11px] text-slate-400">≈ {formatInr(activePrice * usdInrRate)}</div>
+    </div>
+  </div>
+  <div className="rounded-2xl border border-[#242d40] bg-[#111622] p-3 font-mono">
+    <div className="text-[11px] text-slate-400">Balance</div>
+    <div className="text-base sm:text-lg font-bold text-white">{formatInr(localBalance)}</div>
+  </div>
+  <div className="rounded-2xl border border-[#242d40] bg-[#111622] p-3 font-mono">
+    <div className="text-[11px] text-slate-400">Realized P&amp;L</div>
+    <div className={`text-base sm:text-lg font-bold ${realizedPnlInr >= 0 ? "text-emerald-400" : "text-rose-400"}`}>{realizedPnlInr >= 0 ? `+${formatInr(realizedPnlInr)}` : formatInr(realizedPnlInr)}</div>
+  </div>
+  <div className="rounded-2xl border border-[#242d40] bg-[#111622] p-3 font-mono">
+    <div className="text-[11px] text-slate-400">Free Margin</div>
+    <div className="text-base sm:text-lg font-bold text-sky-300">{formatInr(risk.freeMargin)}</div>
+  </div>
+  <div className="rounded-2xl border border-[#242d40] bg-[#111622] p-3 font-mono">
+    <div className="text-[11px] text-slate-400">Live P&amp;L</div>
+    <div className={`text-base sm:text-lg font-bold ${risk.floatingPnlInr >= 0 ? "text-emerald-400" : "text-rose-400"}`}>{risk.floatingPnlInr >= 0 ? `+${formatInr(risk.floatingPnlInr)}` : formatInr(risk.floatingPnlInr)}</div>
+  </div>
+</div>
+<div className="rounded-2xl border border-[#242d40] bg-[#111622] p-3 sm:p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap gap-1.5">
             {symbols.map((s) => (
