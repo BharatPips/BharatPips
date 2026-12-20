@@ -736,7 +736,7 @@ const bpLoadBioLocal = (id: string) => {
     <VipBattleArena
       userId={String((me as any)?.userId || (me as any)?.id || "guest")}
       displayName={String((me as any)?.name || (me as any)?.displayName || "Trader")}
-      isAdmin={Boolean(adminUnlocked || (me as any)?.isAdmin)}
+      isAdmin={Boolean((me as any)?.isAdmin || (me as any)?.role === "ADMIN")}
       onNotify={(msg, type) => notify(msg, type || "ok")}
     />
   </div>
