@@ -218,7 +218,44 @@ export function VipBattleArena({
     const iv = window.setInterval(() => {
       void loadBattleDetail(selectedBattleId);
     }, 1800);
-    return () => window.clearInterval(iv);
+  
+  // BP_TRADER_INSPECTOR_STATS
+  const focusedTrader = useMemo(
+    () => rankedTraders.find((t) => t.user_id === selectedSpectatorTraderId) || rankedTraders[0] || null,
+    [rankedTraders, selectedSpectatorTraderId]
+  );
+
+  const focusedStats = useMemo(() => {
+    const list = spectatorFocusTrades || [];
+    const openList = list.filter((t) => t.status === "RUNNING");
+    const closedList = list.filter((t) => t.status === "CLOSED");
+    const pnls = closedList.map((t) => Number(t.realized_pnl_inr ?? 0));
+    const wins = pnls.filter((v) => v > 0).length;
+    const losses = pnls.filter((v) => v < 0).length;
+    const bestTrade = pnls.length ? Math.max(...pnls) : 0;
+    const worstTrade = pnls.length ? Math.min(...pnls) : 0;
+    const avgCloseSec = closedList.length
+      ? Math.round(
+          closedList.reduce((acc, t: any) => {
+            const a = t.opened_at ? new Date(t.opened_at).getTime() : 0;
+            const b = t.closed_at ? new Date(t.closed_at).getTime() : Date.now();
+            return acc + (a && b && b >= a ? (b - a) / 1000 : 0);
+          }, 0) / closedList.length
+        )
+      : 0;
+    return {
+      total: list.length,
+      openCount: openList.length,
+      closedCount: closedList.length,
+      wins,
+      losses,
+      bestTrade,
+      worstTrade,
+      avgCloseSec,
+    };
+  }, [spectatorFocusTrades]);
+
+  return () => window.clearInterval(iv);
   }, [selectedBattleId, loadBattleDetail]);
 
   // Live countdown + final 10s haptic tick
@@ -833,7 +870,29 @@ export function VipBattleArena({
                   ))}
                 </div>
 
-                <div className="space-y-2">
+                
+                {focusedTrader && (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono">
+                    <div className="rounded-xl border border-slate-800 bg-slate-950 p-2.5">
+                      <div className="text-[10px] text-slate-400">Total / Open / Closed</div>
+                      <div className="font-bold text-white">{focusedStats.total} / <span className="text-amber-300">{focusedStats.openCount}</span> / <span className="text-sky-300">{focusedStats.closedCount}</span></div>
+                    </div>
+                    <div className="rounded-xl border border-slate-800 bg-slate-950 p-2.5">
+                      <div className="text-[10px] text-slate-400">Profit / Loss Trades</div>
+                      <div className="font-bold"><span className="text-emerald-400">{focusedStats.wins}W</span> · <span className="text-rose-400">{focusedStats.losses}L</span></div>
+                    </div>
+                    <div className="rounded-xl border border-slate-800 bg-slate-950 p-2.5">
+                      <div className="text-[10px] text-slate-400">Best / Worst Trade</div>
+                      <div className="font-bold"><span className="text-emerald-400">{formatInr(focusedStats.bestTrade)}</span> / <span className="text-rose-400">{formatInr(focusedStats.worstTrade)}</span></div>
+                    </div>
+                    <div className="rounded-xl border border-slate-800 bg-slate-950 p-2.5">
+                      <div className="text-[10px] text-slate-400">Avg Closing Time</div>
+                      <div className="font-bold text-amber-300">{focusedStats.avgCloseSec}s</div>
+                    </div>
+                  </div>
+                )}
+
+<div className="space-y-2">
                   {spectatorFocusTrades.length === 0 ? (
                     <p className="text-xs font-mono text-slate-400">No trade telemetry for selected trader yet.</p>
                   ) : (
@@ -879,7 +938,10 @@ export function VipBattleArena({
                     return (
                       <div
                         key={p.id}
-                        className={`flex items-center justify-between rounded-xl border px-3 py-2.5 text-xs font-mono transition-all duration-300 ${
+                        onClick={() => { vibrate(12); setSelectedSpectatorTraderId(p.user_id); }}
+                        role="button"
+                        tabIndex={0}
+                        className={`cursor-pointer flex items-center justify-between rounded-xl border px-3 py-2.5 text-xs font-mono transition-all duration-300 ${
                           p.status === "BREACHED"
                             ? "border-rose-500/40 bg-rose-950/30 opacity-75"
                             : p.user_id === userId
