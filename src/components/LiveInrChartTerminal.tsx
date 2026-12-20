@@ -751,7 +751,7 @@ export function LiveInrChartTerminal({
                       <span className={pnlInr >= 0 ? "text-emerald-400 font-bold" : "text-rose-400 font-bold"}>
                         {pnlInr >= 0 ? `+${formatInr(pnlInr)}` : formatInr(pnlInr)}
                       </span>
-                      <button type="button" onClick={() => closeTradeById(t.id, "MANUAL")} className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-slate-200 hover:bg-slate-800">
+                      <button type="button" onClick={() => closeTradeById(t.id, "MANUAL")} className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-slate-200 hover:bg-slate-800 select-none caret-transparent">
                         Close
                       </button>
                     </div>
