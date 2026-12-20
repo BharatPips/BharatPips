@@ -850,7 +850,7 @@ export function LiveInrChartTerminal({
               onClick={() => openEditorForTrade(t)}
               className="rounded border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-amber-200 hover:bg-amber-500/20"
             >
-              {editingPosId === String(t.id) ? "Editing SL/TP" : `SL: ${t.slPrice ?? "-"} · TP: ${t.tpPrice ?? "-"}`}
+              {editingPosId === String(t.id) ? "Editing SL/TP" : `SL: ${(t as any).slPrice ?? "-"} · TP: ${(t as any).tpPrice ?? "-"}`}
             </button>
             {editingPosId === String(t.id) && (
               <div className="flex flex-wrap items-center gap-1.5">
