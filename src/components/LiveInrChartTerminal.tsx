@@ -30,6 +30,7 @@ interface Candle {
 
 interface Props {
   accountKey?: string;
+  accountEnded?: boolean;
   accountLabel?: string;
   competitionLabel?: string;
   balance: number;
@@ -90,6 +91,7 @@ function buildSeedCandles(basePrice: number, tf: Timeframe, count = 120): Candle
 
 export function LiveInrChartTerminal({
   accountKey,
+  accountEnded = false,
   accountLabel = "ACC-BAT-40203-BP001 • BULLSEDGE (Active)",
   competitionLabel = "Battle (1/2)",
   balance,
@@ -169,6 +171,7 @@ export function LiveInrChartTerminal({
         if (Array.isArray(st.closedTrades)) setClosedTrades(st.closedTrades);
         if (typeof st.balance === "number" && Number.isFinite(st.balance)) setLocalBalance(st.balance);
         if (typeof st.realizedPnlInr === "number" && Number.isFinite(st.realizedPnlInr)) setRealizedPnlInr(st.realizedPnlInr);
+        if (typeof st.ended === "boolean" || data?.ended) setIsEnded(Boolean(st.ended || data?.ended));
         window.localStorage.setItem(storageKey, JSON.stringify(st));
       } catch {}
     })();
@@ -186,6 +189,7 @@ export function LiveInrChartTerminal({
     }).catch(() => {});
   }, [storageKey, accountLabel, competitionLabel, usdInrRate]);
   const [realizedPnlInr, setRealizedPnlInr] = useState<number>(0);
+  const [isEnded, setIsEnded] = useState<boolean>(Boolean(accountEnded));
   const realizedPnlRef = useRef(0);
   realizedPnlRef.current = realizedPnlInr;
   const hydratedKeyRef = useRef<string>("");
@@ -386,6 +390,10 @@ export function LiveInrChartTerminal({
 
   const handleOpen = useCallback(
     (side: "BUY" | "SELL") => {
+      if (isEnded) {
+        onNotify?.("Competition / Battle ended — naye trades band hain", "err");
+        return;
+      }
       if (numericLot <= 0) {
         onNotify?.("Valid lot size daalein", "err");
         return;
@@ -693,7 +701,13 @@ export function LiveInrChartTerminal({
           />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-end">
+        {isEnded && (
+  <div className="rounded-xl border border-rose-500/40 bg-rose-950/50 px-4 py-2.5 text-xs font-mono text-rose-200 flex items-center justify-between">
+    <span><strong>Battle Ended / Competition Ended</strong> — is account mein naye trades nahi lag sakte; final balance lock hai.</span>
+    <span className="rounded bg-rose-500/20 px-2 py-0.5 text-rose-300">LOCKED</span>
+  </div>
+)}
+<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-end">
           <label className="space-y-1 text-xs text-slate-400">
             <span>Lot Size</span>
             <input type="number" step="0.01" min="0.01" value={lotSize} onChange={(e) => setLotSize(e.target.value)} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm font-mono text-white" />
@@ -706,10 +720,12 @@ export function LiveInrChartTerminal({
             <span>Take Profit (TP)</span>
             <input type="number" step="0.01" value={tpInput} onChange={(e) => setTpInput(e.target.value)} placeholder="Optional" className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm font-mono text-white" />
           </label>
-          <button type="button" onClick={() => handleOpen("BUY")} className="rounded-xl bg-emerald-500 px-3 py-2.5 text-xs font-mono font-bold text-slate-950 hover:bg-emerald-400">
+          <button type="button" disabled={isEnded}
+            onClick={() => handleOpen("BUY")} className="rounded-xl bg-emerald-500 px-3 py-2.5 text-xs font-mono font-bold text-slate-950 hover:bg-emerald-400">
             BUY (Ask) {askPrice.toFixed(2)}
           </button>
-          <button type="button" onClick={() => handleOpen("SELL")} className="rounded-xl bg-rose-500 px-3 py-2.5 text-xs font-mono font-bold text-white hover:bg-rose-400">
+          <button type="button" disabled={isEnded}
+            onClick={() => handleOpen("SELL")} className="rounded-xl bg-rose-500 px-3 py-2.5 text-xs font-mono font-bold text-white hover:bg-rose-400">
             SELL (Bid) {bidPrice.toFixed(2)}
           </button>
         </div>
