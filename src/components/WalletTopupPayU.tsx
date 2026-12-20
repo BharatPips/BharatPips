@@ -24,6 +24,8 @@ export default function WalletTopupPayU(props: {
   const [couponCode, setCouponCode] = useState<string>("");
   const [couponMsg, setCouponMsg] = useState<string>("");
   const [couponBusy, setCouponBusy] = useState<boolean>(false);
+const [payBusy, setPayBusy] = useState<boolean>(false);
+const [payMsg, setPayMsg] = useState<string>("");
   const [appliedCode, setAppliedCode] = useState<string>("");
   const [serverQuote, setServerQuote] = useState<QuoteData | null>(null);
 
@@ -123,12 +125,58 @@ export default function WalletTopupPayU(props: {
     } catch {}
   }
 
-  function handleProceed() {
-    onPaymentStart?.({
-      bpAmount: numericBp,
-      couponCode: appliedCode,
-      finalTotalInr: quote.finalTotalInr,
-    });
+  async function handleProceed() {
+    if (numericBp <= 0) { setPayMsg("Valid BP amount daalein"); return; }
+    setPayBusy(true);
+    setPayMsg("");
+    try {
+      onPaymentStart?.({
+        bpAmount: numericBp,
+        couponCode: appliedCode,
+        finalTotalInr: quote.finalTotalInr,
+      });
+      const res = await fetch("/api/payments/payu/create-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          bpAmount: numericBp,
+          amountInr: quote.finalTotalInr,
+          baseInr: quote.baseInr,
+          discountInr: quote.discountInr,
+          couponCode: appliedCode || undefined,
+          userId: effectiveUserId || undefined,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setPayMsg(data?.error || "PayU order create nahi hua");
+        return;
+      }
+      if (data?.paymentUrl) {
+        window.location.href = String(data.paymentUrl);
+        return;
+      }
+      if (data?.action && data?.params && typeof data.params === "object") {
+        const form = document.createElement("form");
+        form.method = "POST";
+        form.action = String(data.action);
+        for (const [k, v] of Object.entries(data.params)) {
+          const input = document.createElement("input");
+          input.type = "hidden";
+          input.name = k;
+          input.value = String(v ?? "");
+          form.appendChild(input);
+        }
+        document.body.appendChild(form);
+        form.submit();
+        return;
+      }
+      setPayMsg(data?.message || "Order created; PayU redirect URL missing hai");
+    } catch (e: any) {
+      setPayMsg(e?.message || "Payment start failed");
+    } finally {
+      setPayBusy(false);
+    }
   }
 
   return (
@@ -197,9 +245,9 @@ export default function WalletTopupPayU(props: {
           </div>
         </div>
 
-        {couponMsg && (
-          <p className="text-xs text-amber-300">{couponMsg}</p>
-        )}
+        {(couponMsg || payMsg) && (
+  <p className="text-xs text-amber-300">{payMsg || couponMsg}</p>
+)}
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-xs font-mono text-slate-400">
@@ -209,12 +257,13 @@ export default function WalletTopupPayU(props: {
             <span>DB Balance: {Number(dbBalance || 0)} BP</span>
           </div>
           <button
-            type="button"
-            onClick={handleProceed}
-            className="rounded-xl bg-emerald-500 px-5 py-2.5 text-xs font-bold text-slate-950 hover:bg-emerald-400"
-          >
-            Proceed to Payment
-          </button>
+  type="button"
+  disabled={payBusy}
+  onClick={() => void handleProceed()}
+  className="rounded-xl bg-emerald-500 px-5 py-2.5 text-xs font-bold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
+>
+  {payBusy ? "Opening PayU..." : "Proceed to Payment"}
+</button>
         </div>
       </div>
 
