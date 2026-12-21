@@ -719,6 +719,10 @@ const bpLoadBioLocal = (id: string) => {
 
   if (authLoading) {
     return (
+      <div className="min-h-screen bg-[#090c11] text-slate-100 flex items-center justify-center text-sm">
+        Loading BharatPips...
+      </div>
+    );
   }
 
   if (!authUser || !me) {
