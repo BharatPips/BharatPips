@@ -19,6 +19,7 @@ interface Props {
   trades?: BattleTrade[];
   visibility?: "APP" | "ADMIN" | "BOTH";
   onChangeVisibility?: (next: "APP" | "ADMIN" | "BOTH") => void;
+  onCreateBattle?: (payload: { title: string; leverage: number; durationMinutes: number; capitalInr: number; visibility: "APP" | "ADMIN" | "BOTH" }) => void;
   onSettleNow?: () => void;
   onCloseBattle?: () => void;
   onRemoveBattle?: () => void;
@@ -45,6 +46,7 @@ export function FloorBattleArena({
   trades = [],
   visibility = "BOTH",
   onChangeVisibility,
+  onCreateBattle,
   onSettleNow,
   onCloseBattle,
   onRemoveBattle,
@@ -56,6 +58,12 @@ export function FloorBattleArena({
   void onNotify;
   const role: "TRADER" | "SPECTATOR" | "ADMIN" = effectiveRole || viewerRole || (isAdmin ? "ADMIN" : "TRADER");
   const [focusedUserId, setFocusedUserId] = useState<string>(me?.userId || "");
+  const [showCreate, setShowCreate] = useState(false);
+  const [draftTitle, setDraftTitle] = useState("VIP Floor Battle");
+  const [draftLeverage, setDraftLeverage] = useState(10);
+  const [draftMinutes, setDraftMinutes] = useState(60);
+  const [draftCapital, setDraftCapital] = useState(100000);
+  const [draftVisibility, setDraftVisibility] = useState<"APP" | "ADMIN" | "BOTH">("BOTH");
   const orderedRanks = useMemo(() => sortTradersBreachLast(participants.filter((p) => p.role === "TRADER")), [participants]);
   const focusedTrader = orderedRanks.find((p: BattleParticipant) => p.userId === focusedUserId) || orderedRanks[0] || null;
   const focusedTrades = useMemo(() => (focusedTrader ? trades.filter((t) => t.userId === focusedTrader.userId) : []), [trades, focusedTrader]);
@@ -67,7 +75,7 @@ export function FloorBattleArena({
         <div>
           <div className="flex items-center gap-2">
             <span className="rounded-full bg-amber-400/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300">
-              FLOOR BATTLE \u00B7 {leverage}x LOCKED
+              FLOOR BATTLE · {leverage}x LOCKED
             </span>
             <span className="rounded-full border border-white/15 px-2.5 py-0.5 text-[11px] text-slate-300">
               {status}
@@ -86,6 +94,7 @@ export function FloorBattleArena({
                 <option value="APP">App Only</option>
                 <option value="ADMIN">Admin Only</option>
               </select>
+              <button type="button" onClick={() => setShowCreate((v) => !v)} className="rounded-lg bg-emerald-400 px-2.5 py-1 font-semibold text-slate-950 hover:bg-emerald-300">+ Create</button>
               <button type="button" onClick={onCloseBattle} className="rounded-lg border border-amber-400/30 px-2.5 py-1 text-amber-200 hover:bg-amber-400/10">Close</button>
               <button type="button" onClick={onRemoveBattle} className="rounded-lg border border-rose-500/40 px-2.5 py-1 text-rose-300 hover:bg-rose-500/10">Remove</button>
               <button type="button" onClick={onSettleNow} className="rounded-lg bg-rose-500 px-2.5 py-1 font-semibold text-white hover:bg-rose-400">End & Settle</button>
@@ -93,6 +102,16 @@ export function FloorBattleArena({
           )}
         </div>
       </div>
+      {role === "ADMIN" && showCreate && (
+        <div className="grid grid-cols-2 gap-2 rounded-2xl border border-emerald-400/30 bg-[#0c1320] p-4 sm:grid-cols-6">
+          <input value={draftTitle} onChange={(e) => setDraftTitle(e.target.value)} placeholder="Battle title" className="col-span-2 rounded-lg border border-white/15 bg-black/50 px-3 py-1.5 text-xs text-white" />
+          <input type="number" min={1} max={500} value={draftLeverage} onChange={(e) => setDraftLeverage(Number(e.target.value) || 1)} placeholder="Leverage" className="rounded-lg border border-white/15 bg-black/50 px-3 py-1.5 font-mono text-xs text-white" />
+          <input type="number" min={5} max={43200} value={draftMinutes} onChange={(e) => setDraftMinutes(Number(e.target.value) || 60)} placeholder="Minutes (1h-30d)" className="rounded-lg border border-white/15 bg-black/50 px-3 py-1.5 font-mono text-xs text-white" />
+          <input type="number" min={1000} step={1000} value={draftCapital} onChange={(e) => setDraftCapital(Number(e.target.value) || 100000)} placeholder="Capital INR" className="rounded-lg border border-white/15 bg-black/50 px-3 py-1.5 font-mono text-xs text-white" />
+          <button type="button" onClick={() => { onCreateBattle?.({ title: draftTitle.trim() || "VIP Floor Battle", leverage: Math.max(1, draftLeverage), durationMinutes: Math.max(1, draftMinutes), capitalInr: Math.max(1000, draftCapital), visibility: draftVisibility }); setShowCreate(false); }} className="rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-300">Launch</button>
+        </div>
+      )}
+
       {me && (
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
           <MetricTile label="Balance (Fixed)" value={fmtInr(me.balanceInr)} />
@@ -132,7 +151,7 @@ export function FloorBattleArena({
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
                 <div>
                   <div className="text-xs text-slate-400">Connected Live Telemetry</div>
-                  <div className="text-base font-bold text-white">{focusedTrader.code} \u00B7 {focusedTrader.name}</div>
+                  <div className="text-base font-bold text-white">{focusedTrader.code} · {focusedTrader.name}</div>
                 </div>
                 <div className="text-right">
                   <div className="text-[11px] text-slate-400">Live Equity</div>
@@ -141,7 +160,7 @@ export function FloorBattleArena({
               </div>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 <MiniStat label="Trades (O/C)" value={`${focusedTrades.length} (${focusedTrader.openCount}/${focusedTrader.closedCount})`} />
-                <MiniStat label="W / L" value={`${focusedTrader.wins}W \u00B7 ${focusedTrader.losses}L`} />
+                <MiniStat label="W / L" value={`${focusedTrader.wins}W · ${focusedTrader.losses}L`} />
                 <MiniStat label="Best / Worst" value={`${fmtInr(focusedTrader.bestTradeInr)} / ${fmtInr(focusedTrader.worstTradeInr)}`} />
                 <MiniStat label="Avg Close" value={`${focusedTrader.avgCloseSec}s`} />
               </div>
