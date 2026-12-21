@@ -8,8 +8,9 @@ interface BattleListItem {
   title: string;
   status: string;
   visibility: string;
-  leverage: number;
-  starting_capital_inr: number;
+  leverage?: number | null;
+  starting_capital_inr?: number | null;
+  starting_capital?: number | null;
 }
 
 export function VipBattlesLobby({ isAdmin = false }: { isAdmin?: boolean }) {
@@ -26,19 +27,20 @@ export function VipBattlesLobby({ isAdmin = false }: { isAdmin?: boolean }) {
 
   const loadBattles = useCallback(async () => {
     if (!supabase) {
-      setErrorMsg('Supabase env keys missing in .env.local');
+      setErrorMsg('Supabase env keys missing in deployment environment.');
       setLoading(false);
       return;
     }
     setLoading(true);
     setErrorMsg(null);
+
     const { data, error } = await supabase
       .from('vip_battles')
-      .select('id, title, status, visibility, leverage, starting_capital_inr')
-      .order('created_at', { ascending: false });
+      .select('id, title, status, visibility, leverage, starting_capital_inr, starting_capital');
 
     if (error) {
       setErrorMsg(error.message);
+      setBattles([]);
     } else {
       setBattles((data ?? []) as BattleListItem[]);
     }
@@ -50,7 +52,7 @@ export function VipBattlesLobby({ isAdmin = false }: { isAdmin?: boolean }) {
   }, [loadBattles]);
 
   return (
-    <div className="p-6 space-y-4 font-mono text-xs text-[#E6E8EC]">
+    <div className="min-h-[360px] w-full p-6 space-y-4 font-mono text-xs text-[#E6E8EC]">
       <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
         <div>
           <div className="text-[10px] uppercase tracking-[0.14em] text-[#C8A96A]">VIP Battles</div>
@@ -65,7 +67,7 @@ export function VipBattlesLobby({ isAdmin = false }: { isAdmin?: boolean }) {
         </button>
       </div>
 
-      {loading && <div className="text-white/55">Loading VIP battles…</div>}
+      {loading && <div className="text-white/65">Loading VIP battles…</div>}
 
       {errorMsg && (
         <div className="p-3 border border-[#EF4444]/50 bg-[#EF4444]/10 text-[#FCA5A5]">
@@ -78,41 +80,44 @@ export function VipBattlesLobby({ isAdmin = false }: { isAdmin?: boolean }) {
           <div>Abhi koi VIP Battle row database mein nahi hai.</div>
           <div className="text-[11px] text-white/45">
             {isAdmin
-              ? 'Admin panel se battle create karke visibility "App + Admin" set karein.'
-              : 'Jab admin battle ko "App + Admin" par publish karega, yahan live dikhega.'}
+              ? 'Admin panel se battle create karke visibility "BOTH" set karein.'
+              : 'Jab admin battle ko "BOTH" par publish karega, yahan live dikhega.'}
           </div>
         </div>
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        {battles.map((b) => (
-          <div
-            key={b.id}
-            className="bg-[#111317] border border-white/[0.08] p-4 flex items-center justify-between gap-3"
-          >
-            <div className="space-y-1">
-              <div className="font-semibold text-sm">{b.title}</div>
-              <div className="text-white/60 tabular-nums">
-                {b.status.toUpperCase()} · {b.leverage}x · ₹{Number(b.starting_capital_inr).toLocaleString('en-IN')}
+        {battles.map((b) => {
+          const cap = Number(b.starting_capital_inr ?? b.starting_capital ?? 0);
+          return (
+            <div
+              key={b.id}
+              className="bg-[#111317] border border-white/[0.08] p-4 flex items-center justify-between gap-3"
+            >
+              <div className="space-y-1">
+                <div className="font-semibold text-sm">{b.title}</div>
+                <div className="text-white/60 tabular-nums">
+                  {String(b.status).toUpperCase()} · {b.leverage ?? 100}x · ₹{cap.toLocaleString('en-IN')}
+                </div>
+                <div className="text-[10px] text-[#C8A96A] uppercase">{b.visibility}</div>
               </div>
-              <div className="text-[10px] text-[#C8A96A] uppercase">{b.visibility}</div>
+              <div className="flex flex-col gap-1.5">
+                <a
+                  href={`/vip-battle/${b.id}?view=trader`}
+                  className="px-3 py-1.5 bg-[#10B981] text-[#0A0B0D] font-semibold text-center"
+                >
+                  Enter Trader
+                </a>
+                <a
+                  href={`/vip-battle/${b.id}?view=spectator`}
+                  className="px-3 py-1.5 border border-white/[0.15] text-center"
+                >
+                  Spectate
+                </a>
+              </div>
             </div>
-            <div className="flex flex-col gap-1.5">
-              <a
-                href={`/vip-battle/${b.id}?view=trader`}
-                className="px-3 py-1.5 bg-[#10B981] text-[#0A0B0D] font-semibold text-center"
-              >
-                Enter Trader
-              </a>
-              <a
-                href={`/vip-battle/${b.id}?view=spectator`}
-                className="px-3 py-1.5 border border-white/[0.15] text-center"
-              >
-                Spectate
-              </a>
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
