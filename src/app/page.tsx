@@ -1,5 +1,5 @@
-import { VipBattlesLobby } from '@/components/vip-battle/VipBattlesLobby';
 "use client";
+import { VipBattlesLobby } from '@/components/vip-battle/VipBattlesLobby';
 import { AdminAvatar3D, AdminLogoSectionPicker } from "@/components/AdminAvatar3D";
 import { getAdminLogo, isAdminCosmeticOwner, readAdminLogoId, writeAdminLogoId } from "@/lib/adminCosmetics";
 import { getActiveRuleLabels, type CompetitionRulesMap } from "@/lib/competition-rules";
