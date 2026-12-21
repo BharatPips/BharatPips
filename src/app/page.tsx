@@ -1,3 +1,4 @@
+import { VipBattlesLobby } from '@/components/vip-battle/VipBattlesLobby';
 "use client";
 import { AdminAvatar3D, AdminLogoSectionPicker } from "@/components/AdminAvatar3D";
 import { getAdminLogo, isAdminCosmeticOwner, readAdminLogoId, writeAdminLogoId } from "@/lib/adminCosmetics";
@@ -1938,6 +1939,7 @@ return (
 
           {tab === "vip-battles" && (
   <div className="space-y-4">
+    <VipBattlesLobby isAdmin={true} />
   </div>
 )}
 {tab === "battles" && (
