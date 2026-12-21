@@ -1316,7 +1316,7 @@ return (
 
           <button
             onClick={signOutUser}
-            className="mt-auto flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium text-rose-300 hover:bg-rose-500/10"
+            className="mt-auto mb-12 flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium text-rose-300 hover:bg-rose-500/10"
           >
             <LogOut className="w-4 h-4" />
             <span>Logout</span>
