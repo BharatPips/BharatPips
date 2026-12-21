@@ -1,6 +1,6 @@
 "use client";
 import React, { useMemo, useState } from "react";
-import { BattleParticipant, BattleStatus, BattleTrade, sortTradersBreachLast } from "@/lib/vipBattleMath";
+import { BattleParticipant, BattleStatus, BattleTrade, sortTradersBreachLast, BattleBreachRules, DEFAULT_BATTLE_BREACH_RULES, evaluateAccountBreach } from "@/lib/vipBattleMath";
 import { BattlePositionTicket } from "./BattlePositionTicket";
 
 interface Props {
@@ -57,14 +57,16 @@ export function FloorBattleArena({
   void displayName;
   void onNotify;
   const role: "TRADER" | "SPECTATOR" | "ADMIN" = effectiveRole || viewerRole || (isAdmin ? "ADMIN" : "TRADER");
-  const [focusedUserId, setFocusedUserId] = useState<string>(me?.userId || "");
+  const [focusedUserId, setFocusedUserId] = useState<string>(me?.userId || ");
+  const [rules, setRules] = useState<BattleBreachRules>(DEFAULT_BATTLE_BREACH_RULES);
+  const [showRules, setShowRules] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
   const [draftTitle, setDraftTitle] = useState("VIP Floor Battle");
   const [draftLeverage, setDraftLeverage] = useState(10);
   const [draftMinutes, setDraftMinutes] = useState(60);
   const [draftCapital, setDraftCapital] = useState(100000);
   const [draftVisibility, setDraftVisibility] = useState<"APP" | "ADMIN" | "BOTH">("BOTH");
-  const orderedRanks = useMemo(() => sortTradersBreachLast(participants.filter((p) => p.role === "TRADER")), [participants]);
+  const orderedRanks = useMemo(() => sortTradersBreachLast, BattleBreachRules, DEFAULT_BATTLE_BREACH_RULES, evaluateAccountBreach(participants.filter((p) => p.role === "TRADER")), [participants]);
   const focusedTrader = orderedRanks.find((p: BattleParticipant) => p.userId === focusedUserId) || orderedRanks[0] || null;
   const focusedTrades = useMemo(() => (focusedTrader ? trades.filter((t) => t.userId === focusedTrader.userId) : []), [trades, focusedTrader]);
   const isBreached = me?.status === "BREACHED";
@@ -94,6 +96,7 @@ export function FloorBattleArena({
                 <option value="APP">App Only</option>
                 <option value="ADMIN">Admin Only</option>
               </select>
+              <button type="button" onClick={() => setShowRules((v) => !v)} className="rounded-lg border border-white/15 px-2.5 py-1 text-slate-200 hover:bg-white/10">Rules</button>
               <button type="button" onClick={() => setShowCreate((v) => !v)} className="rounded-lg bg-emerald-400 px-2.5 py-1 font-semibold text-slate-950 hover:bg-emerald-300">+ Create</button>
               <button type="button" onClick={onCloseBattle} className="rounded-lg border border-amber-400/30 px-2.5 py-1 text-amber-200 hover:bg-amber-400/10">Close</button>
               <button type="button" onClick={onRemoveBattle} className="rounded-lg border border-rose-500/40 px-2.5 py-1 text-rose-300 hover:bg-rose-500/10">Remove</button>
@@ -112,6 +115,30 @@ export function FloorBattleArena({
         </div>
       )}
 
+
+      {showRules && (
+        <div className="rounded-2xl border border-amber-400/25 bg-[#0b1019] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="text-xs font-bold uppercase tracking-wider text-amber-300">Breach Rules (Active)</div>
+              <div className="text-xs text-slate-400">Live equity breach = instant OUT &amp; locked to last rank.</div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
+              <label className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-black/40 px-2.5 py-1">
+                <span className="text-slate-400">Daily DD%</span>
+                <input type="number" min={0} max={90} step={0.5} value={rules.maxDailyLossPct} onChange={(e) => setRules((r) => ({ ...r, maxDailyLossPct: Number(e.target.value) || 0 }))} className="w-14 bg-transparent text-right text-white focus:outline-none" />
+              </label>
+              <label className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-black/40 px-2.5 py-1">
+                <span className="text-slate-400">Max DD%</span>
+                <input type="number" min={0} max={95} step={0.5} value={rules.maxDrawdownPct} onChange={(e) => setRules((r) => ({ ...r, maxDrawdownPct: Number(e.target.value) || 0 }))} className="w-14 bg-transparent text-right text-white focus:outline-none" />
+              </label>
+              <span className="rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-1 text-emerald-300">
+                Floor: {me ? fmtInr(evaluateAccountBreach(me.startingCapitalInr, me.balanceInr, me.equityInr, rules).floorInr) : "--"}
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
       {me && (
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
           <MetricTile label="Balance (Fixed)" value={fmtInr(me.balanceInr)} />

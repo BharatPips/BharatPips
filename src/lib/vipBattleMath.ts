@@ -120,3 +120,37 @@ export function shouldTriggerSlOrTp(
   }
   return null;
 }
+export interface BattleBreachRules {
+  maxDailyLossPct: number;
+  maxDrawdownPct: number;
+  lockLeverage: boolean;
+  autoDisqualify: boolean;
+}
+
+export const DEFAULT_BATTLE_BREACH_RULES: BattleBreachRules = {
+  maxDailyLossPct: 5,
+  maxDrawdownPct: 10,
+  lockLeverage: true,
+  autoDisqualify: true,
+};
+
+export function evaluateAccountBreach(
+  startingCapitalInr: number,
+  dayStartEquityInr: number,
+  liveEquityInr: number,
+  rules: BattleBreachRules = DEFAULT_BATTLE_BREACH_RULES
+): { breached: boolean; reason: "DAILY_DD" | "MAX_DD" | null; floorInr: number } {
+  const safeStart = Math.max(1, Number(startingCapitalInr) || 1);
+  const safeDayStart = Math.max(1, Number(dayStartEquityInr) || safeStart);
+  const dailyFloor = safeDayStart * (1 - Math.max(0, rules.maxDailyLossPct) / 100);
+  const maxFloor = safeStart * (1 - Math.max(0, rules.maxDrawdownPct) / 100);
+  const floorInr = Number(Math.max(dailyFloor, maxFloor).toFixed(2));
+
+  if (rules.maxDrawdownPct > 0 && liveEquityInr <= maxFloor) {
+    return { breached: true, reason: "MAX_DD", floorInr };
+  }
+  if (rules.maxDailyLossPct > 0 && liveEquityInr <= dailyFloor) {
+    return { breached: true, reason: "DAILY_DD", floorInr };
+  }
+  return { breached: false, reason: null, floorInr };
+}
