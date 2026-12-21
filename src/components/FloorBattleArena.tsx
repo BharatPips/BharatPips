@@ -1,6 +1,6 @@
 "use client";
 import React, { useMemo, useState } from "react";
-import { BattleParticipant, BattleStatus, BattleTrade, sortTradersBreachLast, BattleBreachRules, DEFAULT_BATTLE_BREACH_RULES, evaluateAccountBreach } from "@/lib/vipBattleMath";
+import { BattleParticipant, BattleStatus, BattleTrade, DEFAULT_BATTLE_BREACH_RULES, evaluateAccountBreach, sortTradersBreachLast, type BattleBreachRules } from "@/lib/vipBattleMath";
 import { BattlePositionTicket } from "./BattlePositionTicket";
 
 interface Props {
@@ -66,7 +66,7 @@ export function FloorBattleArena({
   const [draftMinutes, setDraftMinutes] = useState(60);
   const [draftCapital, setDraftCapital] = useState(100000);
   const [draftVisibility, setDraftVisibility] = useState<"APP" | "ADMIN" | "BOTH">("BOTH");
-  const orderedRanks = useMemo(() => sortTradersBreachLast, BattleBreachRules, DEFAULT_BATTLE_BREACH_RULES, evaluateAccountBreach(participants.filter((p) => p.role === "TRADER")), [participants]);
+  const orderedRanks = useMemo(() => sortTradersBreachLast(participants.filter((p) => p.role === "TRADER")), [participants]);
   const focusedTrader = orderedRanks.find((p: BattleParticipant) => p.userId === focusedUserId) || orderedRanks[0] || null;
   const focusedTrades = useMemo(() => (focusedTrader ? trades.filter((t) => t.userId === focusedTrader.userId) : []), [trades, focusedTrader]);
   const isBreached = me?.status === "BREACHED";
