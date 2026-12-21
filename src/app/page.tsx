@@ -65,6 +65,7 @@ type NavTab =
   | "kyc"
   | "support"
   | "settings"
+  | "vip-battles"
   | "admin";
 
 export default function BharatPipsApp() {
@@ -454,9 +455,281 @@ const bpLoadBioLocal = (id: string) => {
   const [historyFilter, setHistoryFilter] = useState<"running" | "closed">("running");
   const [selectedRankCompId, setSelectedRankCompId] = useState<string>("");
 
-  if (loading) {
+  const [topupInr, setTopupInr] = useState<string>("500");
+  const [couponInput, setCouponInput] = useState<string>("");
+
+  const me = state.users[state.currentUserId];
+  const isCurrentAdmin = isAdminCosmeticOwner(String((state as any)?.currentUserId || (state as any)?.activeUserId || "BP001"), String((me as any)?.role || "admin"));
+    const activeAdminLogo = getAdminLogo(adminLogoId);
+    const effectiveRootAdmin =
+    Boolean(isRootAdmin) ||
+    isRootAdminSession({
+      email: (me as { email?: string } | undefined)?.email ?? (state as { user?: { email?: string } } | undefined)?.user?.email,
+      userId: me?.userId,
+    });
+  const [profileNickInput, setProfileNickInput] = useState("");
+  const [profileAvatarInput, setProfileAvatarInput] = useState("logo-candles");
+  const [profileStyleInput, setProfileStyleInput] = useState("Intraday");
+  const [profileGoalInput, setProfileGoalInput] = useState("");
+  const [profileGoalPctInput, setProfileGoalPctInput] = useState(0);
+  const [profileDdAlertInput, setProfileDdAlertInput] = useState(5);
+  const [profilePublicReportsInput, setProfilePublicReportsInput] = useState(true);
+
+  const [kycForm, setKycForm] = useState({
+    fullName: "",
+    aadhaarNumber: "",
+    panNumber: "",
+    email: "",
+    mobile: "",
+    cityState: "",
+    phoneNumber: "",
+    instagramId: "",
+  });
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const usersObj: any = (state as any)?.users || {};
+        for (const k of Object.keys(usersObj)) {
+          const localBio = bpLoadBioLocal(k);
+          if (localBio && !usersObj[k]?.bio) {
+            usersObj[k].bio = localBio;
+          }
+        }
+        const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+        const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        const token = typeof bpBearer === "function" ? await bpBearer() : "";
+        if (!url || !anonKey) return;
+        const res = await fetch(`${url}/rest/v1/profiles?select=user_id,bio,gender,phone,gender`, {
+          headers: {
+            apikey: anonKey,
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+        });
+        if (!res.ok) return;
+        const rows: any[] = await res.json();
+        if (!alive || !Array.isArray(rows)) return;
+        for (const r of rows) {
+          const id = String(r?.user_id || "").trim().toUpperCase();
+          if (!id) continue;
+          const dbBio = String(r?.bio || "").trim();
+          const dbPhone = String(r?.phone || "").trim();
+          const dbGender = String(r?.gender || "").trim().toLowerCase();
+          const localGender = typeof bpLoadGenderLocal === "function" ? bpLoadGenderLocal(id) : "";
+          const chosenGender = (dbGender === "male" || dbGender === "female") ? dbGender : localGender;
+          if (chosenGender) {
+            if (!usersObj[id]) usersObj[id] = { userId: id };
+            usersObj[id].gender = chosenGender;
+            if (dbGender === "male" || dbGender === "female") bpSaveGenderLocal(id, dbGender);
+          }
+          const localPhone = typeof bpLoadPhoneLocal === "function" ? bpLoadPhoneLocal(id) : "";
+          const chosenPhone = dbPhone || localPhone;
+          if (chosenPhone) {
+            if (!usersObj[id]) usersObj[id] = { userId: id };
+            usersObj[id].phone = chosenPhone;
+            usersObj[id].phoneNumber = chosenPhone;
+            if (usersObj[id].kyc) {
+              usersObj[id].kyc.phone = chosenPhone;
+              usersObj[id].kyc.phoneNumber = chosenPhone;
+              usersObj[id].kyc.mobile = chosenPhone;
+            }
+            if (dbPhone && typeof bpSavePhoneLocal === "function") bpSavePhoneLocal(id, dbPhone);
+          }
+          const localBio = bpLoadBioLocal(id);
+          const chosen = dbBio || localBio;
+          if (chosen) {
+            if (!usersObj[id]) usersObj[id] = { userId: id };
+            usersObj[id].bio = chosen;
+            if (dbBio) bpSaveBioLocal(id, dbBio);
+          }
+        }
+        if (alive) setBioHydrateTick((t) => t + 1);
+      } catch {}
+    })();
+    return () => { alive = false; };
+    // bpHydrateBiosDone
+  }, []);
+  useEffect(() => {
+    if (me) {
+      setProfileNickInput(me.nickname || "");
+      setProfileAvatarInput(me.avatarId || "logo-candles");
+      setProfileStyleInput(me.tradingStyle || "Intraday");
+      setProfileGoalInput(me.goalTitle || "");
+      setProfileGoalPctInput(me.goalProgressPct ?? 0);
+      setProfileDdAlertInput(me.drawdownAlertPct ?? 5);
+      setProfilePublicReportsInput(me.publicReports !== false);
+      setKycForm({
+        fullName: me?.kyc?.fullName || "",
+        aadhaarNumber: me?.kyc?.aadhaarNumber || "",
+        panNumber: me?.kyc?.panNumber || "",
+        email: me?.kyc?.email || authUser?.email || "",
+        mobile: me?.kyc?.mobile || "",
+        cityState: me?.kyc?.cityState || "", phoneNumber: "",
+        instagramId: me?.kyc?.instagramId || "",
+      });
+    }
+  }, [me, authUser]);
+
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      const bars = await fetchHistoricalCandles(selectedSymbol, timeframe, 2000);
+      if (!active) return;
+      setCandles(bars);
+      const lastP = bars[bars.length - 1]?.close;
+      if (lastP) {
+        await syncLivePricesAndCheckBreach({ [selectedSymbol]: lastP });
+      }
+    };
+    load();
+    const timer = setInterval(load, 8000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [selectedSymbol, timeframe]);
+
+  useEffect(() => {
+    if (!selectedRankCompId && state.competitions.length > 0) {
+      setSelectedRankCompId(state.competitions[0].id);
+    }
+  }, [state.competitions, selectedRankCompId]);
+
+  const [battleTitle, setBattleTitle] = useState("");
+  const [battleDurationHours, setBattleDurationHours] = useState(24);
+  const [battleCap, setBattleCap] = useState(1000);
+
+  const [chatInput, setChatInput] = useState("");
+  const [adminSelectedThreadUser, setAdminSelectedThreadUser] = useState("BP001");
+  const [adminReplyInput, setAdminReplyInput] = useState("");
+
+  const [newCode, setNewCode] = useState("");
+  const [newDiscType, setNewDiscType] = useState<"FLAT_INR" | "PERCENT">("PERCENT");
+  const [newDiscVal, setNewDiscVal] = useState(10);
+  const [newMinInr, setNewMinInr] = useState(100);
+  const [newValidUntil, setNewValidUntil] = useState("2027-12-31");
+  const [newMaxUses, setNewMaxUses] = useState(100);
+  const [newPerUser, setNewPerUser] = useState(1);
+
+  const [compTitle, setCompTitle] = useState("");
+  const [compEntryType, setCompEntryType] = useState<"Paid" | "FreeWithPass">("Paid");
+  const [compEntryBp, setCompEntryBp] = useState(100);
+  const [compPass, setCompPass] = useState("");
+  const [compPrizeBp, setCompPrizeBp] = useState(1000);
+  const [compMaxSeats, setCompMaxSeats] = useState(100);
+  const [compMinSeats, setCompMinSeats] = useState(2);
+  const [compDailyDd, setCompDailyDd] = useState(5);
+  const [compTotalDd, setCompTotalDd] = useState(10);
+
+  const [kycLookupId, setKycLookupId] = useState("BP001");
+  const [editingKycDetails, setEditingKycDetails] = useState(false);
+
+  const triggerHaptic = (pattern: number | number[] = 12) => {
+    if (typeof window !== "undefined" && typeof navigator !== "undefined" && "vibrate" in navigator) {
+      try {
+        navigator.vibrate(pattern);
+      } catch {
+        // Ignore unsupported vibration environments
+      }
+    }
+  };
+
+  const notify = (text: string, tone: "ok" | "err" = "ok") => {
+    triggerHaptic(tone === "err" ? [18, 30, 18] : 10);
+    setBannerMsg({ text, tone });
+  };
+
+  const clearAuthMessages = () => {
+    setAuthError(null);
+    setAuthNotice(null);
+  };
+
+  const handleCopyAccountId = async () => {
+    if (!me?.userId) return;
+    try {
+      await navigator.clipboard.writeText(me.userId);
+      setCopiedId(true);
+      setTimeout(() => setCopiedId(false), 1800);
+    } catch {
+      notify(me.userId);
+    }
+  };
+
+  const handleLoginSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    clearAuthMessages();
+    setSubmittingAuth(true);
+    const res = await signInWithEmail(authEmail, authPass);
+    setSubmittingAuth(false);
+    if (!res.ok) setAuthError(res.error || "Login failed");
+  };
+
+  const handleSendRegisterOtp = async () => {
+    clearAuthMessages();
+    setSubmittingAuth(true);
+    const res = await sendRegisterOtp(authEmail);
+    setSubmittingAuth(false);
+    if (!res.ok) {
+      setAuthError(res.error || "OTP failed");
+    } else {
+      setOtpSentFor("register");
+      setAuthNotice("OTP sent to email.");
+    }
+  };
+
+  const handleVerifyRegisterSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    clearAuthMessages();
+    setSubmittingAuth(true);
+    const res = await verifyRegisterOtpAndCreateAccount(authEmail, otpInput, authPass);
+    setSubmittingAuth(false);
+    if (!res.ok) {
+      setAuthError(res.error || "Verification failed");
+    } else if (res.accountNumber) {
+      notify(`Account ${res.accountNumber} created.`);
+    }
+  };
+
+  const handleSendForgotOtp = async () => {
+    clearAuthMessages();
+    setSubmittingAuth(true);
+    const res = await sendForgotPasswordOtp(authEmail);
+    setSubmittingAuth(false);
+    if (!res.ok) {
+      setAuthError(res.error || "OTP failed");
+    } else {
+      setOtpSentFor("forgot");
+      setAuthNotice("Reset OTP sent to email.");
+    }
+  };
+
+  const handleResetPasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    clearAuthMessages();
+    setSubmittingAuth(true);
+    const res = await verifyOtpAndResetPassword(authEmail, otpInput, newPassInput);
+    setSubmittingAuth(false);
+    if (!res.ok) {
+      setAuthError(res.error || "Reset failed");
+    } else {
+      notify("Password updated.");
+    }
+  };
+
+  if (authLoading) {
     return (
       <div className="min-h-screen bg-[#090c11] text-slate-100 flex items-center justify-center text-sm">
+
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-400/30 bg-[#0d121d] px-4 py-2.5">
+        <div className="text-xs font-mono text-amber-200"><strong>VIP Battle Arena</strong> — Passcode Trader/Spectator mode, live equity rank &amp; auto-breach</div>
+        </button>
+      </div>
+  <div className="space-y-3">
+    <div className="flex justify-end">
+    </div>
+  </div>
+) : null}
         Loading BharatPips...
       </div>
     );
@@ -805,6 +1078,7 @@ return (
     { id: "profile", label: "Profile", icon: <User className="w-4 h-4" /> },
     { id: "competitions", label: "Competitions", icon: <Trophy className="w-4 h-4" /> },
     { id: "battles", label: "Battles", icon: <Swords className="w-4 h-4" /> },
+    { id: "vip-battles", label: "VIP Battles", icon: <Crown className="w-4 h-4" /> },
     { id: "wallet", label: "Wallet", icon: <Wallet className="w-4 h-4" /> },
     { id: "rules", label: "Rules", icon: <Scale className="w-4 h-4" /> },
     { id: "trade", label: "Charts", icon: <LineChart className="w-4 h-4" /> },
@@ -1672,6 +1946,10 @@ return (
             </div>
           )}
 
+          {tab === "vip-battles" && (
+  <div className="space-y-4">
+  </div>
+)}
 {tab === "battles" && (
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
               <div className="space-y-4">
