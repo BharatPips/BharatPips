@@ -50,7 +50,7 @@ import { LightweightTradingChart } from "@/components/LightweightTradingChart";
 import { WalletTopupPayU } from "@/components/WalletTopupPayU";
 import { DrawdownAlertModal } from "@/components/DrawdownAlertModal";
 import { CouponManagerCard } from "@/components/CouponManagerCard";
-import { VipBattleArena } from "@/components/VipBattleArena";
+import { FloorBattleArena } from "@/components/FloorBattleArena";
 import { LiveInrChartTerminal } from "@/components/LiveInrChartTerminal";
 import { LeverageManagerCard } from "@/components/LeverageManagerCard";
 
@@ -734,7 +734,7 @@ const bpLoadBioLocal = (id: string) => {
     <div className="flex justify-end">
       <button type="button" onClick={() => setShowVipArena(false)} className="rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-1.5 text-xs font-mono text-slate-200 hover:bg-slate-800">Back to Main Terminal</button>
     </div>
-    <VipBattleArena
+    <FloorBattleArena
       userId={String((me as any)?.userId || (me as any)?.id || "guest")}
       displayName={String((me as any)?.name || (me as any)?.displayName || "Trader")}
       isAdmin={Boolean((me as any)?.isAdmin || (me as any)?.role === "ADMIN" || String((me as any)?.email || "").toLowerCase() === "bharatpipsofficial@gmail.com" || String((me as any)?.userId || "").toUpperCase() === "BP001")}
@@ -1960,7 +1960,7 @@ return (
 
           {tab === "vip-battles" && (
   <div className="space-y-4">
-    <VipBattleArena
+    <FloorBattleArena
       userId={String((me as any)?.userId || (me as any)?.id || "guest")}
       displayName={String((me as any)?.name || (me as any)?.displayName || "Trader")}
       isAdmin={Boolean((me as any)?.isAdmin || (me as any)?.role === "ADMIN" || String((me as any)?.email || "").toLowerCase() === "bharatpipsofficial@gmail.com" || String((me as any)?.userId || "").toUpperCase() === "BP001")}
@@ -3860,3 +3860,5 @@ return (
     </div>
 );
 }
+
+
