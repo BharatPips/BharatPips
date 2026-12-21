@@ -50,7 +50,6 @@ import { LightweightTradingChart } from "@/components/LightweightTradingChart";
 import { WalletTopupPayU } from "@/components/WalletTopupPayU";
 import { DrawdownAlertModal } from "@/components/DrawdownAlertModal";
 import { CouponManagerCard } from "@/components/CouponManagerCard";
-import { FloorBattleArena } from "@/components/FloorBattleArena";
 import { LiveInrChartTerminal } from "@/components/LiveInrChartTerminal";
 import { LeverageManagerCard } from "@/components/LeverageManagerCard";
 
@@ -66,7 +65,6 @@ type NavTab =
   | "kyc"
   | "support"
   | "settings"
-  | "vip-battles"
   | "admin";
 
 export default function BharatPipsApp() {
@@ -734,7 +732,6 @@ const bpLoadBioLocal = (id: string) => {
     <div className="flex justify-end">
       <button type="button" onClick={() => setShowVipArena(false)} className="rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-1.5 text-xs font-mono text-slate-200 hover:bg-slate-800">Back to Main Terminal</button>
     </div>
-    <FloorBattleArena
       userId={String((me as any)?.userId || (me as any)?.id || "guest")}
       displayName={String((me as any)?.name || (me as any)?.displayName || "Trader")}
       isAdmin={Boolean((me as any)?.isAdmin || (me as any)?.role === "ADMIN" || String((me as any)?.email || "").toLowerCase() === "bharatpipsofficial@gmail.com" || String((me as any)?.userId || "").toUpperCase() === "BP001")}
@@ -1090,7 +1087,6 @@ return (
     { id: "profile", label: "Profile", icon: <User className="w-4 h-4" /> },
     { id: "competitions", label: "Competitions", icon: <Trophy className="w-4 h-4" /> },
     { id: "battles", label: "Battles", icon: <Swords className="w-4 h-4" /> },
-    { id: "vip-battles", label: "VIP Battles", icon: <Crown className="w-4 h-4" /> },
     { id: "wallet", label: "Wallet", icon: <Wallet className="w-4 h-4" /> },
     { id: "rules", label: "Rules", icon: <Scale className="w-4 h-4" /> },
     { id: "trade", label: "Charts", icon: <LineChart className="w-4 h-4" /> },
@@ -1958,9 +1954,7 @@ return (
             </div>
           )}
 
-          {tab === "vip-battles" && (
   <div className="space-y-4">
-    <FloorBattleArena
       userId={String((me as any)?.userId || (me as any)?.id || "guest")}
       displayName={String((me as any)?.name || (me as any)?.displayName || "Trader")}
       isAdmin={Boolean((me as any)?.isAdmin || (me as any)?.role === "ADMIN" || String((me as any)?.email || "").toLowerCase() === "bharatpipsofficial@gmail.com" || String((me as any)?.userId || "").toUpperCase() === "BP001")}
