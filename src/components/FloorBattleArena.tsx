@@ -10,6 +10,7 @@ import {
 import { BattlePositionTicket } from "./BattlePositionTicket";
 
 interface Props {
+  effectiveRole?: "TRADER" | "SPECTATOR" | "ADMIN";
   userId?: string;
   displayName?: string;
   isAdmin?: boolean;
@@ -49,7 +50,7 @@ interface _LegacyPropsUnused {
 }
 
 const fmtInr = (n: number) =>
-  `â‚¹${n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  `?${n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export function FloorBattleArena({
   userId = "guest",
@@ -60,7 +61,7 @@ export function FloorBattleArena({
   status = "LIVE",
   leverage = 10,
   countdownLabel = "LIVE",
-  viewerRole,
+  effectiveRole,
   me = null,
   participants = [],
   trades = [],
@@ -99,7 +100,7 @@ export function FloorBattleArena({
         <div>
           <div className="flex items-center gap-2">
             <span className="rounded-full bg-amber-400/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300">
-              FLOOR BATTLE Â· {leverage}x LOCKED
+              FLOOR BATTLE · {leverage}x LOCKED
             </span>
             <span className="rounded-full border border-white/15 px-2.5 py-0.5 text-[11px] text-slate-300">
               {status}
@@ -231,7 +232,7 @@ export function FloorBattleArena({
                 <div>
                   <div className="text-xs text-slate-400">Connected Live Telemetry</div>
                   <div className="text-base font-bold text-white">
-                    {focusedTrader.code} Â· {focusedTrader.name}
+                    {focusedTrader.code} · {focusedTrader.name}
                   </div>
                 </div>
                 <div className="text-right">
@@ -247,7 +248,7 @@ export function FloorBattleArena({
                   label="Trades (O/C)"
                   value={`${focusedTrades.length} (${focusedTrader.openCount}/${focusedTrader.closedCount})`}
                 />
-                <MiniStat label="W / L" value={`${focusedTrader.wins}W Â· ${focusedTrader.losses}L`} />
+                <MiniStat label="W / L" value={`${focusedTrader.wins}W · ${focusedTrader.losses}L`} />
                 <MiniStat
                   label="Best / Worst"
                   value={`${fmtInr(focusedTrader.bestTradeInr)} / ${fmtInr(focusedTrader.worstTradeInr)}`}
@@ -319,3 +320,4 @@ function MiniStat({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
+
