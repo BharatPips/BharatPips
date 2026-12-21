@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useMemo, useState } from "react";
 import {
@@ -10,11 +10,32 @@ import {
 import { BattlePositionTicket } from "./BattlePositionTicket";
 
 interface Props {
+  userId?: string;
+  displayName?: string;
+  isAdmin?: boolean;
+  onNotify?: (msg: string, type?: "ok" | "err" | "warn") => void;
+  title?: string;
+  status?: BattleStatus;
+  leverage?: number;
+  countdownLabel?: string;
+  effectiveRole?: "TRADER" | "SPECTATOR" | "ADMIN";
+  me?: BattleParticipant | null;
+  participants?: BattleParticipant[];
+  trades?: BattleTrade[];
+  visibility?: "APP" | "ADMIN" | "BOTH";
+  onChangeVisibility?: (next: "APP" | "ADMIN" | "BOTH") => void;
+  onSettleNow?: () => void;
+  onCloseBattle?: () => void;
+  onRemoveBattle?: () => void;
+  onConfirmSlTp?: (tradeId: string, slPrice: number | null, tpPrice: number | null) => void;
+  onCloseTrade?: (tradeId: string) => void;
+}
+interface _LegacyPropsUnused {
   title: string;
   status: BattleStatus;
   leverage: number;
   countdownLabel: string;
-  viewerRole: "TRADER" | "SPECTATOR" | "ADMIN";
+  effectiveRole: "TRADER" | "SPECTATOR" | "ADMIN";
   me: BattleParticipant | null;
   participants: BattleParticipant[];
   trades: BattleTrade[];
@@ -31,22 +52,30 @@ const fmtInr = (n: number) =>
   `₹${n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export function FloorBattleArena({
-  title,
-  status,
-  leverage,
-  countdownLabel,
+  userId = "guest",
+  displayName = "Trader",
+  isAdmin = false,
+  onNotify,
+  title = "VIP Floor Battle",
+  status = "LIVE",
+  leverage = 10,
+  countdownLabel = "LIVE",
   viewerRole,
-  me,
-  participants,
-  trades,
-  visibility,
+  me = null,
+  participants = [],
+  trades = [],
+  visibility = "BOTH",
   onChangeVisibility,
   onSettleNow,
   onCloseBattle,
   onRemoveBattle,
-  onConfirmSlTp,
-  onCloseTrade,
+  onConfirmSlTp = () => {},
+  onCloseTrade = () => {},
 }: Props) {
+  const effectiveRole: "TRADER" | "SPECTATOR" | "ADMIN" = viewerRole || (isAdmin ? "ADMIN" : "TRADER");
+  void userId;
+  void displayName;
+  void onNotify;
   const [focusedUserId, setFocusedUserId] = useState<string>(me?.userId || "");
 
   const orderedRanks = useMemo(
@@ -55,7 +84,7 @@ export function FloorBattleArena({
   );
 
   const focusedTrader =
-    orderedRanks.find((p) => p.userId === focusedUserId) || orderedRanks[0] || null;
+    orderedRanks.find((p: BattleParticipant) => p.userId === focusedUserId) || orderedRanks[0] || null;
 
   const focusedTrades = useMemo(
     () => (focusedTrader ? trades.filter((t) => t.userId === focusedTrader.userId) : []),
@@ -84,7 +113,7 @@ export function FloorBattleArena({
             {countdownLabel}
           </div>
 
-          {viewerRole === "ADMIN" && (
+          {effectiveRole === "ADMIN" && (
             <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-white/10 bg-black/40 p-1.5 text-xs">
               <select
                 value={visibility}
@@ -151,7 +180,7 @@ export function FloorBattleArena({
           </div>
 
           <div className="space-y-1.5">
-            {orderedRanks.map((p, idx) => {
+            {orderedRanks.map((p: BattleParticipant, idx: number) => {
               const out = p.status === "BREACHED" || p.status === "DISQUALIFIED";
               const retPct =
                 p.startingCapitalInr > 0
@@ -236,7 +265,7 @@ export function FloorBattleArena({
                     <BattlePositionTicket
                       key={tr.id}
                       trade={tr}
-                      locked={status !== "LIVE" || isBreached || viewerRole === "SPECTATOR"}
+                      locked={status !== "LIVE" || isBreached || effectiveRole === "SPECTATOR"}
                       onConfirmSlTp={onConfirmSlTp}
                       onCloseManual={onCloseTrade}
                     />

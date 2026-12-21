@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 import { AdminAvatar3D, AdminLogoSectionPicker } from "@/components/AdminAvatar3D";
 import { getAdminLogo, isAdminCosmeticOwner, readAdminLogoId, writeAdminLogoId } from "@/lib/adminCosmetics";
 import { getActiveRuleLabels, type CompetitionRulesMap } from "@/lib/competition-rules";
@@ -738,7 +738,7 @@ const bpLoadBioLocal = (id: string) => {
       userId={String((me as any)?.userId || (me as any)?.id || "guest")}
       displayName={String((me as any)?.name || (me as any)?.displayName || "Trader")}
       isAdmin={Boolean((me as any)?.isAdmin || (me as any)?.role === "ADMIN" || String((me as any)?.email || "").toLowerCase() === "bharatpipsofficial@gmail.com" || String((me as any)?.userId || "").toUpperCase() === "BP001")}
-      onNotify={(msg, type) => notify(msg, type || "ok")}
+      onNotify={(msg, type) => notify(msg, type === "err" ? "err" : "ok")}
     />
   </div>
 ) : null}
@@ -1964,7 +1964,7 @@ return (
       userId={String((me as any)?.userId || (me as any)?.id || "guest")}
       displayName={String((me as any)?.name || (me as any)?.displayName || "Trader")}
       isAdmin={Boolean((me as any)?.isAdmin || (me as any)?.role === "ADMIN" || String((me as any)?.email || "").toLowerCase() === "bharatpipsofficial@gmail.com" || String((me as any)?.userId || "").toUpperCase() === "BP001")}
-      onNotify={(msg, type) => notify(msg, type || "ok")}
+      onNotify={(msg, type) => notify(msg, type === "err" ? "err" : "ok")}
     />
   </div>
 )}
