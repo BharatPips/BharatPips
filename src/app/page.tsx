@@ -729,6 +729,8 @@ const bpLoadBioLocal = (id: string) => {
       </div>
 {showVipArena ? (
   <div className="space-y-3">
+  if (loading) {
+    return (
     <div className="flex justify-end">
       <button type="button" onClick={() => setShowVipArena(false)} className="rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-1.5 text-xs font-mono text-slate-200 hover:bg-slate-800">Back to Main Terminal</button>
     </div>
