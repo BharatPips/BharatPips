@@ -1672,9 +1672,6 @@ return (
             </div>
           )}
 
-  <div className="space-y-4">
-      userId={String((me as any)?.userId || (me as any)?.id || "guest")}
-      displayName={String((me as any)?.name || (me as any)?.displayName || "Trader")}
 {tab === "battles" && (
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
               <div className="space-y-4">
