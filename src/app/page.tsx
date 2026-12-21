@@ -734,11 +734,6 @@ const bpLoadBioLocal = (id: string) => {
     </div>
       userId={String((me as any)?.userId || (me as any)?.id || "guest")}
       displayName={String((me as any)?.name || (me as any)?.displayName || "Trader")}
-      isAdmin={Boolean((me as any)?.isAdmin || (me as any)?.role === "ADMIN" || String((me as any)?.email || "").toLowerCase() === "bharatpipsofficial@gmail.com" || String((me as any)?.userId || "").toUpperCase() === "BP001")}
-      onNotify={(msg, type) => notify(msg, type === "err" ? "err" : "ok")}
-    />
-  </div>
-) : null}
         Loading BharatPips...
       </div>
     );
@@ -1957,11 +1952,6 @@ return (
   <div className="space-y-4">
       userId={String((me as any)?.userId || (me as any)?.id || "guest")}
       displayName={String((me as any)?.name || (me as any)?.displayName || "Trader")}
-      isAdmin={Boolean((me as any)?.isAdmin || (me as any)?.role === "ADMIN" || String((me as any)?.email || "").toLowerCase() === "bharatpipsofficial@gmail.com" || String((me as any)?.userId || "").toUpperCase() === "BP001")}
-      onNotify={(msg, type) => notify(msg, type === "err" ? "err" : "ok")}
-    />
-  </div>
-)}
 {tab === "battles" && (
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
               <div className="space-y-4">
