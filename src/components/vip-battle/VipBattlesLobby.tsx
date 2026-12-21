@@ -86,13 +86,13 @@ export function VipBattlesLobby({ isAdmin = false }: { isAdmin?: boolean }) {
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 gap-3">
         {battles.map((b) => {
           const cap = Number(b.starting_capital_inr ?? b.starting_capital ?? 0);
           return (
             <div
               key={b.id}
-              className="bg-[#111317] border border-white/[0.08] p-4 flex items-center justify-between gap-3"
+              className="bg-[#111317] border border-white/[0.08] p-4 flex flex-wrap items-center justify-between gap-4"
             >
               <div className="space-y-1">
                 <div className="font-semibold text-sm">{b.title}</div>
@@ -101,7 +101,7 @@ export function VipBattlesLobby({ isAdmin = false }: { isAdmin?: boolean }) {
                 </div>
                 <div className="text-[10px] text-[#C8A96A] uppercase">{b.visibility}</div>
               </div>
-              <div className="flex flex-col gap-1.5">
+              <div className="flex items-center gap-2 shrink-0">
                 <a
                   href={`/vip-battle/${b.id}?view=trader`}
                   className="px-3 py-1.5 bg-[#10B981] text-[#0A0B0D] font-semibold text-center"
