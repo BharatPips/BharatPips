@@ -719,20 +719,6 @@ const bpLoadBioLocal = (id: string) => {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-[#090c11] text-slate-100 flex items-center justify-center text-sm">
-
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-400/30 bg-[#0d121d] px-4 py-2.5">
-        <div className="text-xs font-mono text-amber-200"><strong>VIP Battle Arena</strong> — Passcode Trader/Spectator mode, live equity rank &amp; auto-breach</div>
-        </button>
-      </div>
-  <div className="space-y-3">
-    <div className="flex justify-end">
-    </div>
-  </div>
-) : null}
-        Loading BharatPips...
-      </div>
-    );
   }
 
   if (!authUser || !me) {
