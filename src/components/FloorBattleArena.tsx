@@ -57,7 +57,7 @@ export function FloorBattleArena({
   void displayName;
   void onNotify;
   const role: "TRADER" | "SPECTATOR" | "ADMIN" = effectiveRole || viewerRole || (isAdmin ? "ADMIN" : "TRADER");
-  const [focusedUserId, setFocusedUserId] = useState<string>(me?.userId || ");
+  const [focusedUserId, setFocusedUserId] = useState<string>(me?.userId || "");
   const [rules, setRules] = useState<BattleBreachRules>(DEFAULT_BATTLE_BREACH_RULES);
   const [showRules, setShowRules] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
