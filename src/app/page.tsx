@@ -736,6 +736,8 @@ const bpLoadBioLocal = (id: string) => {
       displayName={String((me as any)?.name || (me as any)?.displayName || "Trader")}
         Loading BharatPips...
       </div>
+    );
+  }
 
   if (!authUser || !me) {
 return (
