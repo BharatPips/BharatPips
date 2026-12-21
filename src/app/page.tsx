@@ -455,6 +455,14 @@ const bpLoadBioLocal = (id: string) => {
   const [selectedRankCompId, setSelectedRankCompId] = useState<string>("");
   }
 
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#090c11] text-slate-100 flex items-center justify-center text-sm">
+        Loading BharatPips...
+      </div>
+    );
+  }
+
   if (!authUser || !me) {
 return (
     <div className="min-h-screen bg-[#090c11] text-slate-100 flex flex-col items-center justify-center p-4">
