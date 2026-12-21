@@ -453,7 +453,6 @@ const bpLoadBioLocal = (id: string) => {
   const [previewSide, setPreviewSide] = useState<"BUY" | "SELL">("BUY");
   const [historyFilter, setHistoryFilter] = useState<"running" | "closed">("running");
   const [selectedRankCompId, setSelectedRankCompId] = useState<string>("");
-  }
 
   if (loading) {
     return (
