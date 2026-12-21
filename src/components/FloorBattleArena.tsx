@@ -18,7 +18,7 @@ interface Props {
   status?: BattleStatus;
   leverage?: number;
   countdownLabel?: string;
-  effectiveRole?: "TRADER" | "SPECTATOR" | "ADMIN";
+  role?: "TRADER" | "SPECTATOR" | "ADMIN";
   me?: BattleParticipant | null;
   participants?: BattleParticipant[];
   trades?: BattleTrade[];
@@ -60,7 +60,7 @@ export function FloorBattleArena({
   status = "LIVE",
   leverage = 10,
   countdownLabel = "LIVE",
-  viewerRole,
+  effectiveRole,
   me = null,
   participants = [],
   trades = [],
@@ -72,7 +72,7 @@ export function FloorBattleArena({
   onConfirmSlTp = () => {},
   onCloseTrade = () => {},
 }: Props) {
-  const effectiveRole: "TRADER" | "SPECTATOR" | "ADMIN" = viewerRole || (isAdmin ? "ADMIN" : "TRADER");
+  const role = effectiveRole || (isAdmin ? "ADMIN" : "TRADER");
   void userId;
   void displayName;
   void onNotify;
