@@ -60,7 +60,7 @@ export function FloorBattleArena({
   status = "LIVE",
   leverage = 10,
   countdownLabel = "LIVE",
-  effectiveRole,
+  viewerRole,
   me = null,
   participants = [],
   trades = [],
