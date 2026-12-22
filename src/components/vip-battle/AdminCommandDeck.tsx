@@ -152,7 +152,7 @@ export function AdminCommandDeck({
       });
       const rawText = await res.text(); let data: { ok?: boolean; error?: string; traderPass?: string; spectatorPass?: string; battles?: BattleRow[] } = {}; try { data = rawText ? (JSON.parse(rawText) as { ok?: boolean; error?: string; traderPass?: string; spectatorPass?: string; battles?: BattleRow[] }) : {}; } catch { data = { ok: false, error: rawText || `HTTP ${res.status}` }; }
       const isRowUpdated = Array.isArray(data) ? data.length > 0 : Boolean(data?.ok); if (!res.ok || (!data?.ok && !isRowUpdated)) {
-        setError(typeof data?.error === 'string' ? data.error : Failed to set );
+        setError(typeof data?.error === 'string' ? data.error : `Failed to set ${status}`);
       } else {
         setNotice(`Battle ${battleId} set to ${status}`);
         pushAudit('STATUS_CHANGE', `${battleId} -> ${status}`);
