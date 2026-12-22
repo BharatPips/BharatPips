@@ -254,3 +254,53 @@ export function AdminCommandDeck({
     </div>
   );
 }
+// BP_ADMIN_DECK_ENHANCED
+function AdminBattleActions({ battleId, onRefresh }: { battleId: string; onRefresh?: () => void }) {
+  const [busy, setBusy] = React.useState(false);
+
+  const patchStatus = async (status: 'LIVE' | 'PAUSED' | 'ROUND_FREEZE' | 'ENDED') => {
+    setBusy(true);
+    try {
+      const endsAt = status === 'LIVE' ? new Date(Date.now() + 60 * 60 * 1000).toISOString() : undefined;
+      await fetch('/api/vip-battle/admin', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          battleId,
+          status,
+          endsAt,
+          actorEmail: 'bharatpipsofficial@gmail.com',
+          actorUserId: 'BP001',
+        }),
+      });
+      onRefresh?.();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const runRoundCut = async () => {
+    setBusy(true);
+    try {
+      await fetch('/api/vip-battle/tick', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ battleId, action: 'ROUND_CUT', keepTopN: 3 }),
+      });
+      onRefresh?.();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 pt-2 text-xs">
+      <button disabled={busy} type="button" onClick={() => void patchStatus('LIVE')} className="rounded bg-emerald-500 px-2.5 py-1 font-bold text-slate-950">Start LIVE</button>
+      <button disabled={busy} type="button" onClick={() => void patchStatus('PAUSED')} className="rounded bg-slate-700 px-2.5 py-1 font-bold text-white">Pause</button>
+      <button disabled={busy} type="button" onClick={() => void runRoundCut()} className="rounded bg-amber-400 px-2.5 py-1 font-bold text-slate-950">Round Cut</button>
+      <button disabled={busy} type="button" onClick={() => void patchStatus('ENDED')} className="rounded bg-rose-600 px-2.5 py-1 font-bold text-white">End</button>
+      <a href={`/vip-battle/${battleId}`} className="rounded border border-emerald-400/50 bg-emerald-500/10 px-2.5 py-1 font-bold text-emerald-300">Join Trader</a>
+      <a href={`/vip-battle/${battleId}/spectate`} className="rounded border border-amber-400/50 bg-amber-500/10 px-2.5 py-1 font-bold text-amber-300">Join Spectator</a>
+    </div>
+  );
+}
