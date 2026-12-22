@@ -70,7 +70,7 @@ export function AdminCommandDeck({
   const loadBattles = useCallback(async () => {
     try {
       const res = await fetch('/api/vip-battle/social', { cache: 'no-store' });
-      const rawText = await res.text(); let data: Record<string, unknown> = {}; try { data = rawText ? JSON.parse(rawText) : {}; } catch { data = { ok: false, error: rawText || `HTTP ${res.status}` }; }
+      const rawText = await res.text(); let data: { ok?: boolean; error?: string; traderPass?: string; spectatorPass?: string; battles?: BattleRow[] } = {}; try { data = rawText ? (JSON.parse(rawText) as { ok?: boolean; error?: string; traderPass?: string; spectatorPass?: string; battles?: BattleRow[] }) : {}; } catch { data = { ok: false, error: rawText || `HTTP ${res.status}` }; }
       if (data?.ok && Array.isArray(data.battles)) {
         setBattles(data.battles);
       }
@@ -118,7 +118,7 @@ export function AdminCommandDeck({
           actorUserId: userId,
         }),
       });
-      const rawText = await res.text(); let data: Record<string, unknown> = {}; try { data = rawText ? JSON.parse(rawText) : {}; } catch { data = { ok: false, error: rawText || `HTTP ${res.status}` }; }
+      const rawText = await res.text(); let data: { ok?: boolean; error?: string; traderPass?: string; spectatorPass?: string; battles?: BattleRow[] } = {}; try { data = rawText ? (JSON.parse(rawText) as { ok?: boolean; error?: string; traderPass?: string; spectatorPass?: string; battles?: BattleRow[] }) : {}; } catch { data = { ok: false, error: rawText || `HTTP ${res.status}` }; }
       if (!res.ok || !data?.ok) {
         setError(data?.error ?? 'Failed to create battle.');
       } else {
@@ -150,7 +150,7 @@ export function AdminCommandDeck({
           actorUserId: userId,
         }),
       });
-      const rawText = await res.text(); let data: Record<string, unknown> = {}; try { data = rawText ? JSON.parse(rawText) : {}; } catch { data = { ok: false, error: rawText || `HTTP ${res.status}` }; }
+      const rawText = await res.text(); let data: { ok?: boolean; error?: string; traderPass?: string; spectatorPass?: string; battles?: BattleRow[] } = {}; try { data = rawText ? (JSON.parse(rawText) as { ok?: boolean; error?: string; traderPass?: string; spectatorPass?: string; battles?: BattleRow[] }) : {}; } catch { data = { ok: false, error: rawText || `HTTP ${res.status}` }; }
       if (!res.ok || !data?.ok) {
         setError(data?.error ?? `Failed to set ${status}`);
       } else {
@@ -178,7 +178,7 @@ export function AdminCommandDeck({
           actorUserId: userId,
         }),
       });
-      const rawText = await res.text(); let data: Record<string, unknown> = {}; try { data = rawText ? JSON.parse(rawText) : {}; } catch { data = { ok: false, error: rawText || `HTTP ${res.status}` }; }
+      const rawText = await res.text(); let data: { ok?: boolean; error?: string; traderPass?: string; spectatorPass?: string; battles?: BattleRow[] } = {}; try { data = rawText ? (JSON.parse(rawText) as { ok?: boolean; error?: string; traderPass?: string; spectatorPass?: string; battles?: BattleRow[] }) : {}; } catch { data = { ok: false, error: rawText || `HTTP ${res.status}` }; }
       if (!res.ok || !data?.ok) {
         setError(data?.error ?? 'Failed to rotate passcodes.');
       } else {
@@ -201,7 +201,7 @@ export function AdminCommandDeck({
         headers: { 'Content-Type': 'application/json', 'x-admin-email': userEmail, 'x-admin-user-id': userId },
         body: JSON.stringify({ battleId, action, keepTopN: 3 }),
       });
-      const rawText = await res.text(); let data: Record<string, unknown> = {}; try { data = rawText ? JSON.parse(rawText) : {}; } catch { data = { ok: false, error: rawText || `HTTP ${res.status}` }; }
+      const rawText = await res.text(); let data: { ok?: boolean; error?: string; traderPass?: string; spectatorPass?: string; battles?: BattleRow[] } = {}; try { data = rawText ? (JSON.parse(rawText) as { ok?: boolean; error?: string; traderPass?: string; spectatorPass?: string; battles?: BattleRow[] }) : {}; } catch { data = { ok: false, error: rawText || `HTTP ${res.status}` }; }
       if (!res.ok || !data?.ok) {
         setError(data?.error ?? `${action} failed`);
       } else {
