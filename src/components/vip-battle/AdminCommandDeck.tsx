@@ -214,6 +214,81 @@ export function AdminCommandDeck({
     }
   };
 
+    const deleteBattle = async (battleId: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/vip-battle/admin', {
+        method: 'DELETE',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-email': userEmail,
+          'x-admin-user-id': userId,
+        },
+        body: JSON.stringify({
+          battleId,
+          actorEmail: userEmail,
+          actorUserId: userId,
+        }),
+      });
+      const rawText = await res.text();
+      let data: { ok?: boolean; error?: string } = {};
+      try {
+        data = rawText ? (JSON.parse(rawText) as { ok?: boolean; error?: string }) : {};
+      } catch {
+        data = { ok: false, error: rawText || `HTTP ${res.status}` };
+      }
+      if (!res.ok || !data?.ok) {
+        setError(data?.error ?? 'Failed to delete battle.');
+      } else {
+        setNotice(`Deleted battle ${battleId}`);
+        pushAudit('DELETE_BATTLE', battleId);
+        await loadBattles();
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const setVisibilityMode = async (battleId: string, nextVisibility: 'APP' | 'BOTH' | 'ADMIN') => {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/vip-battle/admin', {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-email': userEmail,
+          'x-admin-user-id': userId,
+        },
+        body: JSON.stringify({
+          battleId,
+          visibility: nextVisibility,
+          actorEmail: userEmail,
+          actorUserId: userId,
+        }),
+      });
+      const rawText = await res.text();
+      let data: { ok?: boolean; error?: string } = {};
+      try {
+        data = rawText ? (JSON.parse(rawText) as { ok?: boolean; error?: string }) : {};
+      } catch {
+        data = { ok: false, error: rawText || `HTTP ${res.status}` };
+      }
+      if (!res.ok || !data?.ok) {
+        setError(data?.error ?? 'Failed to update visibility.');
+      } else {
+        setNotice(`Visibility set to ${nextVisibility}`);
+        pushAudit('VISIBILITY', `${battleId} -> ${nextVisibility}`);
+        await loadBattles();
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const copyText = (val: string) => {
     navigator.clipboard?.writeText(val);
     setNotice(`Copied: ${val}`);
@@ -270,7 +345,7 @@ export function AdminCommandDeck({
             <select value={visibility} onChange={(e) => setVisibility(e.target.value as 'APP' | 'LINK' | 'BOTH')} className="w-full rounded-lg border border-slate-700 bg-[#141b29] px-3 py-2 text-white">
               <option value="BOTH">BOTH (App + Link)</option>
               <option value="APP">APP Only</option>
-              <option value="LINK">LINK Only</option>
+              <option value="LINK">LINK Only</option>`n              <option value="ADMIN">ADMIN Only</option>
             </select>
           </label>
           <label className="space-y-1">
@@ -406,6 +481,28 @@ export function AdminCommandDeck({
                     className="inline-flex items-center gap-1 rounded border border-amber-400/40 bg-amber-500/20 px-2 py-1 font-mono text-amber-300"
                   >
                     Rotate Pass
+                  </button>
+                </div>
+                                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <span className="text-slate-400 font-mono">Scope:</span>
+                  {(['APP', 'BOTH', 'ADMIN'] as const).map((scope) => (
+                    <button
+                      key={scope}
+                      disabled={busy}
+                      type="button"
+                      onClick={() => void setVisibilityMode(b.id, scope)}
+                      className={`rounded px-2 py-0.5 font-mono font-bold ${b.visibility === scope ? 'bg-indigo-500 text-white' : 'bg-slate-800 text-slate-300'}`}
+                    >
+                      {scope}
+                    </button>
+                  ))}
+                  <button
+                    disabled={busy}
+                    type="button"
+                    onClick={() => void deleteBattle(b.id)}
+                    className="ml-auto rounded border border-rose-500/50 bg-rose-500/15 px-2.5 py-0.5 font-bold text-rose-300 hover:bg-rose-500/25"
+                  >
+                    Delete
                   </button>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5 pt-1">

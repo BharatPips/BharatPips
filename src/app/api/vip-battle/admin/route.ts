@@ -324,3 +324,51 @@ export async function PATCH(req: NextRequest) {
 
   return NextResponse.json({ ok: true, battle: rows?.[0] ?? null });
 }
+
+export async function DELETE(req: NextRequest) {
+  const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!authorize(req, body)) {
+    return NextResponse.json(
+      { ok: false, error: 'Forbidden: root admin only (check bp_email/actorEmail).' },
+      { status: 403 }
+    );
+  }
+
+  const sb = getSupabaseAdmin();
+  if (!sb) {
+    return NextResponse.json({ ok: false, error: 'SUPABASE_SERVICE_ROLE_KEY missing.' }, { status: 500 });
+  }
+
+  const urlObj = new URL(req.url);
+  const battleId = String(body.battleId ?? body.id ?? urlObj.searchParams.get('battleId') ?? '').trim();
+  if (!battleId) {
+    return NextResponse.json({ ok: false, error: 'battleId is required.' }, { status: 400 });
+  }
+
+  // Best-effort cleanup of child rows before deleting battle
+  await fetch(`${sb.url}/rest/v1/vip_trades?battle_id=eq.${encodeURIComponent(battleId)}`, {
+    method: 'DELETE',
+    headers: sb.headers,
+  }).catch(() => {});
+
+  await fetch(`${sb.url}/rest/v1/vip_participants?battle_id=eq.${encodeURIComponent(battleId)}`, {
+    method: 'DELETE',
+    headers: sb.headers,
+  }).catch(() => {});
+
+  await fetch(`${sb.url}/rest/v1/vip_battle_events?battle_id=eq.${encodeURIComponent(battleId)}`, {
+    method: 'DELETE',
+    headers: sb.headers,
+  }).catch(() => {});
+
+  const delRes = await fetch(`${sb.url}/rest/v1/vip_battles?id=eq.${encodeURIComponent(battleId)}`, {
+    method: 'DELETE',
+    headers: sb.headers,
+  });
+
+  if (!delRes.ok) {
+    return NextResponse.json({ ok: false, error: await delRes.text() }, { status: 400 });
+  }
+
+  return NextResponse.json({ ok: true, deletedId: battleId });
+}
