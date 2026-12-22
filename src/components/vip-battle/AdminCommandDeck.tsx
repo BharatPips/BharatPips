@@ -1,3 +1,12 @@
+function parseAdminPayload(raw: string): Record<string, unknown> | unknown[] | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  try {
+    return JSON.parse(trimmed) as Record<string, unknown> | unknown[];
+  } catch {
+    return { error: trimmed.slice(0, 240) };
+  }
+}
 function extractAdminError(payload: unknown, status: number, fallbackLabel: string): string {
   if (typeof payload === 'string') {
     const trimmed = payload.trim();
