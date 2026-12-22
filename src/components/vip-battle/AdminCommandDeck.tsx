@@ -215,6 +215,7 @@ export function AdminCommandDeck({
   };
 
     const deleteBattle = async (battleId: string) => {
+    if (typeof window !== 'undefined' && !window.confirm('Delete this battle permanently?')) return;
     setBusy(true);
     setError(null);
     try {
