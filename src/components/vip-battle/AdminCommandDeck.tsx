@@ -163,7 +163,7 @@ export function AdminCommandDeck({
       });
       const rawText = await res.text(); let data: { ok?: boolean; error?: string; traderPass?: string; spectatorPass?: string; battles?: BattleRow[] } = {}; try { data = rawText ? (JSON.parse(rawText) as { ok?: boolean; error?: string; traderPass?: string; spectatorPass?: string; battles?: BattleRow[] }) : {}; } catch { data = { ok: false, error: rawText || `HTTP ${res.status}` }; }
       const isRowUpdated = Array.isArray(data) ? data.length > 0 : Boolean(data?.ok); if (!res.ok || (!data?.ok && !isRowUpdated)) {
-        setError(Array.isArray(data) ? null : (typeof (data as { error?: unknown })?.error === 'string' ? String((data as { error?: unknown }).error) : Request failed (HTTP )));
+        setError(Array.isArray(data) ? null : (typeof (data as { error?: unknown })?.error === 'string' ? String((data as { error?: unknown }).error) : 'Request failed (HTTP ' + String(res.status) + ')'));
       } else {
         setNotice(`Battle ${battleId} set to ${status}`);
         pushAudit('STATUS_CHANGE', `${battleId} -> ${status}`);
