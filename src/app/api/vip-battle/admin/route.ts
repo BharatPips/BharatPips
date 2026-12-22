@@ -297,7 +297,7 @@ export async function PATCH(req: NextRequest) {
           }
   }
 
-  const res = await fetch(`${sb.url}/rest/v1/vip_battles?id=eq.${encodeURIComponent(battleId)}`, {
+  const res = await fetch(`${sb!.url}/rest/v1/vip_battles?id=eq.${encodeURIComponent(battleId)}`, {
     method: 'PATCH',
     headers: sb.headers,
     body: JSON.stringify(patchPayload),
@@ -306,9 +306,9 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ ok: false, error: await res.text() }, { status: 400 });
 
   const rows = await res.json().catch(() => []);
-  await fetch(`${sb.url}/rest/v1/vip_battle_events`, {
+  await fetch(`${sb!.url}/rest/v1/vip_battle_events`, {
     method: 'POST',
-    headers: { ...sb.headers, Prefer: 'return=minimal' },
+    headers: { ...sb!.headers, Prefer: 'return=minimal' },
     body: JSON.stringify({
       battle_id: battleId,
       event_type: 'STATUS_CHANGE',
