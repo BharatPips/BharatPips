@@ -126,7 +126,7 @@ export function SpectatorBoard({ battleId }: { battleId: string }) {
 
   const startingCap = Math.max(1, Number(battle?.starting_capital_inr ?? 100000));
   const endsAtMs = battle?.ends_at ? Date.parse(String(battle.ends_at)) : 0;
-  const remSec = endsAtMs > 0 ? Math.max(0, Math.floor((endsAtMs - nowMs) / 1000)) : 0;
+  const fallbackSec = Number(battle?.remaining_seconds ?? battle?.duration_seconds ?? battle?.duration_sec ?? 0); const remSec = endsAtMs > 0 ? Math.max(0, Math.floor((endsAtMs - nowMs) / 1000)) : (battle?.status === 'LIVE' ? Math.max(0, fallbackSec) : 0);
   const isEnded = battle?.status === 'ENDED' || Boolean(battle?.settled_at) || (endsAtMs > 0 && remSec === 0);
 
   const clockText = `${String(Math.floor(remSec / 3600)).padStart(2, '0')}:${String(

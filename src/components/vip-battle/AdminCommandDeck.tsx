@@ -1,3 +1,15 @@
+function extractAdminError(payload: unknown, status: number, fallbackLabel: string): string {
+  if (typeof payload === 'string') {
+    const trimmed = payload.trim();
+    if (trimmed.startsWith('[') || trimmed.startsWith('{')) return `${fallbackLabel} (HTTP ${status})`;
+    return trimmed || `${fallbackLabel} (HTTP ${status})`;
+  }
+  if (payload && typeof payload === 'object' && !Array.isArray(payload)) {
+    const err = (payload as { error?: unknown; message?: unknown }).error ?? (payload as { message?: unknown }).message;
+    if (typeof err === 'string' && err.trim()) return err.trim();
+  }
+  return `${fallbackLabel} (HTTP ${status})`;
+}
 function computeBattleRemainingSec(battle: { status?: string; ends_at?: string | null; remaining_seconds?: number | null; duration_seconds?: number | null; duration_sec?: number | null } | null): number {
   if (!battle) return 0;
   if (battle.status === 'LIVE' && battle.ends_at) {
@@ -131,14 +143,14 @@ export function AdminCommandDeck({
       });
       const rawText = await res.text(); let data: { ok?: boolean; error?: string; traderPass?: string; spectatorPass?: string; battles?: BattleRow[] } = {}; try { data = rawText ? (JSON.parse(rawText) as { ok?: boolean; error?: string; traderPass?: string; spectatorPass?: string; battles?: BattleRow[] }) : {}; } catch { data = { ok: false, error: rawText || `HTTP ${res.status}` }; }
       const isRowUpdated = Array.isArray(data) ? data.length > 0 : Boolean(data?.ok); if (!res.ok || (!data?.ok && !isRowUpdated)) {
-        setError((data && typeof data === "object" && !Array.isArray(data) && typeof (data as { error?: unknown }).error === "string") ? String((data as { error?: unknown }).error) : `Request failed (HTTP ${res.status})`);
+        setError(extractAdminError(data, res.status, 'Admin action failed'));
       } else {
         setNotice(`Battle created: ${title} (${leverage}x)`);
         pushAudit('CREATE_DESK', `${title} · ${leverage}x · Fee ${entryFeeBp} / Pool ${prizePoolBp}`);
         await loadBattles();
       }
     } catch (e) {
-      setError(String(e));
+      setError(extractAdminError(data, res.status, 'Admin action failed'));
     } finally {
       setBusy(false);
     }
@@ -163,7 +175,7 @@ export function AdminCommandDeck({
       });
       const rawText = await res.text(); let data: { ok?: boolean; error?: string; traderPass?: string; spectatorPass?: string; battles?: BattleRow[] } = {}; try { data = rawText ? (JSON.parse(rawText) as { ok?: boolean; error?: string; traderPass?: string; spectatorPass?: string; battles?: BattleRow[] }) : {}; } catch { data = { ok: false, error: rawText || `HTTP ${res.status}` }; }
       const isRowUpdated = Array.isArray(data) ? data.length > 0 : Boolean(data?.ok); if (!res.ok || (!data?.ok && !isRowUpdated)) {
-        setError(Array.isArray(data) ? null : (typeof (data as { error?: unknown })?.error === 'string' ? String((data as { error?: unknown }).error) : 'Request failed (HTTP ' + String(res.status) + ')'));
+        setError(extractAdminError(data, res.status, 'Admin action failed'));
       } else {
         setNotice(`Battle ${battleId} set to ${status}`);
         pushAudit('STATUS_CHANGE', `${battleId} -> ${status}`);
@@ -191,7 +203,7 @@ export function AdminCommandDeck({
       });
       const rawText = await res.text(); let data: { ok?: boolean; error?: string; traderPass?: string; spectatorPass?: string; battles?: BattleRow[] } = {}; try { data = rawText ? (JSON.parse(rawText) as { ok?: boolean; error?: string; traderPass?: string; spectatorPass?: string; battles?: BattleRow[] }) : {}; } catch { data = { ok: false, error: rawText || `HTTP ${res.status}` }; }
       const isRowUpdated = Array.isArray(data) ? data.length > 0 : Boolean(data?.ok); if (!res.ok || (!data?.ok && !isRowUpdated)) {
-        setError((data && typeof data === "object" && !Array.isArray(data) && typeof (data as { error?: unknown }).error === "string") ? String((data as { error?: unknown }).error) : `Request failed (HTTP ${res.status})`);
+        setError(extractAdminError(data, res.status, 'Admin action failed'));
       } else {
         setNotice(`Rotated passes -> Trader: ${data.traderPass} | Watch: ${data.spectatorPass}`);
         pushAudit('ROTATE_PASS', `${battleId} -> ${data.traderPass}/${data.spectatorPass}`);
@@ -214,7 +226,7 @@ export function AdminCommandDeck({
       });
       const rawText = await res.text(); let data: { ok?: boolean; error?: string; traderPass?: string; spectatorPass?: string; battles?: BattleRow[] } = {}; try { data = rawText ? (JSON.parse(rawText) as { ok?: boolean; error?: string; traderPass?: string; spectatorPass?: string; battles?: BattleRow[] }) : {}; } catch { data = { ok: false, error: rawText || `HTTP ${res.status}` }; }
       const isRowUpdated = Array.isArray(data) ? data.length > 0 : Boolean(data?.ok); if (!res.ok || (!data?.ok && !isRowUpdated)) {
-        setError((data && typeof data === "object" && !Array.isArray(data) && typeof (data as { error?: unknown }).error === "string") ? String((data as { error?: unknown }).error) : `Request failed (HTTP ${res.status})`);
+        setError(extractAdminError(data, res.status, 'Admin action failed'));
       } else {
         setNotice(`${action} completed for ${battleId}`);
         pushAudit(action, battleId);
@@ -252,7 +264,7 @@ export function AdminCommandDeck({
         data = { ok: false, error: rawText || `HTTP ${res.status}` };
       }
       const isRowUpdated = Array.isArray(data) ? data.length > 0 : Boolean(data?.ok); if (!res.ok || (!data?.ok && !isRowUpdated)) {
-        setError((data && typeof data === "object" && !Array.isArray(data) && typeof (data as { error?: unknown }).error === "string") ? String((data as { error?: unknown }).error) : `Request failed (HTTP ${res.status})`);
+        setError(extractAdminError(data, res.status, 'Admin action failed'));
       } else {
         setNotice(`Deleted battle ${battleId}`);
         pushAudit('DELETE_BATTLE', battleId);
@@ -290,7 +302,7 @@ export function AdminCommandDeck({
         data = { ok: false, error: rawText || `HTTP ${res.status}` };
       }
       const isRowUpdated = Array.isArray(data) ? data.length > 0 : Boolean(data?.ok); if (!res.ok || (!data?.ok && !isRowUpdated)) {
-        setError((data && typeof data === "object" && !Array.isArray(data) && typeof (data as { error?: unknown }).error === "string") ? String((data as { error?: unknown }).error) : `Request failed (HTTP ${res.status})`);
+        setError(extractAdminError(data, res.status, 'Admin action failed'));
       } else {
         setNotice(`Visibility set to ${nextVisibility}`);
         pushAudit('VISIBILITY', `${battleId} -> ${nextVisibility}`);

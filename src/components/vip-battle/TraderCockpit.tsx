@@ -241,7 +241,7 @@ export function TraderCockpit({
   const isBreached = Boolean(me?.breached);
 
   const endsAtMs = battle?.ends_at ? Date.parse(String(battle.ends_at)) : 0;
-  const remSec = endsAtMs > 0 ? Math.max(0, Math.floor((endsAtMs - nowMs) / 1000)) : 0;
+  const fallbackSec = Number(battle?.remaining_seconds ?? battle?.duration_seconds ?? battle?.duration_sec ?? 0); const remSec = endsAtMs > 0 ? Math.max(0, Math.floor((endsAtMs - nowMs) / 1000)) : (battle?.status === 'LIVE' ? Math.max(0, fallbackSec) : 0);
   const clockText = `${String(Math.floor(remSec / 3600)).padStart(2, '0')}:${String(
     Math.floor((remSec % 3600) / 60)
   ).padStart(2, '0')}:${String(remSec % 60).padStart(2, '0')}`;
