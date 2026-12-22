@@ -25,6 +25,57 @@ interface RankRow {
   rank: number;
 }
 
+function LiveMarketChart({ symbol }: { symbol: string }) {
+  const containerRef = React.useRef<HTMLDivElement | null>(null);
+
+  React.useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    el.innerHTML = '';
+
+    const upper = symbol.trim().toUpperCase();
+    const tvSymbol = upper.includes(':')
+      ? upper
+      : upper.endsWith('USDT') || upper === 'BTC' || upper === 'ETH' || upper === 'SOL'
+      ? `BINANCE:${upper.endsWith('USDT') ? upper : `${upper}USDT`}`
+      : `OANDA:${upper}`;
+
+    const script = document.createElement('script');
+    script.src = 'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';
+    script.async = true;
+    script.type = 'text/javascript';
+    script.innerHTML = JSON.stringify({
+      autosize: true,
+      symbol: tvSymbol,
+      interval: '5',
+      timezone: 'Asia/Kolkata',
+      theme: 'dark',
+      style: '1',
+      locale: 'en',
+      allow_symbol_change: true,
+      hide_side_toolbar: false,
+      support_host: 'https://www.tradingview.com',
+    });
+
+    el.appendChild(script);
+    return () => {
+      el.innerHTML = '';
+    };
+  }, [symbol]);
+
+  return (
+    <div className="rounded-2xl border border-slate-800 bg-[#0d111a] p-3 space-y-2">
+      <div className="flex items-center justify-between text-xs">
+        <span className="font-bold text-amber-300">Live Chart ({symbol})</span>
+        <span className="text-slate-400 font-mono">BTCUSDT · ETHUSDT · XAUUSD</span>
+      </div>
+      <div className="h-[380px] w-full overflow-hidden rounded-xl border border-slate-800/80">
+        <div ref={containerRef} className="tradingview-widget-container h-full w-full" />
+      </div>
+    </div>
+  );
+}
+
 export function TraderCockpit({
   battleId,
   initialUserId = 'BP001',
@@ -211,6 +262,8 @@ export function TraderCockpit({
       )}
 
       {errorMsg && <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2 text-xs text-rose-200">{errorMsg}</div>}
+
+      <LiveMarketChart symbol={symbol} />
 
       {/* Ticket + Own Open Trades */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
