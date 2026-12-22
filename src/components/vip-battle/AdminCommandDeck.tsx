@@ -1,3 +1,4 @@
+'use client';
 function parseAdminPayload(raw: string): Record<string, unknown> | unknown[] | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
@@ -30,7 +31,6 @@ function computeBattleRemainingSec(battle: { status?: string; ends_at?: string |
   if (typeof battle.duration_sec === 'number') return Math.max(0, battle.duration_sec);
   return 0;
 }
-'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { Crown, Copy, RefreshCw, Play, Pause, Square, Scissors, Eye, TrendingUp } from 'lucide-react';
