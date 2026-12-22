@@ -153,7 +153,6 @@ export async function POST(req: NextRequest) {
     );
     const existingRows = existingRes.ok ? await existingRes.json() : [];
     const existing = Array.isArray(existingRows) ? existingRows[0] : null;
-    const reqEmail = String(body.userEmail ?? '').trim().toLowerCase();
     const isRootAdmin = userId.toUpperCase() === 'BP001' || reqEmail === 'bharatpipsofficial@gmail.com';
     const requestedRole = String(body.requestedRole ?? '').toUpperCase();
 
@@ -182,11 +181,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: 'KYC verification required for this battle.' }, { status: 403 });
     }
 
-    const existingRes = await fetch(
       `${sb.url}/rest/v1/vip_participants?battle_id=eq.${encodeURIComponent(battleId)}&user_id=eq.${encodeURIComponent(userId)}&role=eq.${resolvedRole}`,
       { headers: sb.headers, cache: 'no-store' }
     );
-    const existingRows = existingRes.ok ? await existingRes.json() : [];
     let participant = existingRows?.[0];
 
     if (!participant) {
