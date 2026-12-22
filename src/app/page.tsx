@@ -1,5 +1,4 @@
 "use client";
-import { VipBattlesLobby } from '@/components/vip-battle/VipBattlesLobby';
 import { AdminAvatar3D, AdminLogoSectionPicker } from "@/components/AdminAvatar3D";
 import { getAdminLogo, isAdminCosmeticOwner, readAdminLogoId, writeAdminLogoId } from "@/lib/adminCosmetics";
 import { getActiveRuleLabels, type CompetitionRulesMap } from "@/lib/competition-rules";
@@ -1939,7 +1938,7 @@ return (
 
           {tab === "vip-battles" && (
   <div className="space-y-4">
-    <VipBattlesLobby isAdmin={true} />
+    {/* VIP Battles reset for fresh rebuild */}
   </div>
 )}
 {tab === "battles" && (
