@@ -102,6 +102,44 @@ export function TraderCockpit({
   const [entryPrice, setEntryPrice] = useState(2650.5);
   const [slPrice, setSlPrice] = useState<string>('2640.0');
   const [tpPrice, setTpPrice] = useState<string>('2670.0');
+  const [oneClick, setOneClick] = useState(true);
+  const [livePrice, setLivePrice] = useState<number>(2650.5);
+
+    useEffect(() => {
+    let active = true;
+    const sym = symbol.trim().toUpperCase();
+    const isCrypto = sym.endsWith('USDT') || sym === 'BTC' || sym === 'ETH' || sym === 'SOL';
+    const pair = isCrypto ? (sym.endsWith('USDT') ? sym : `${sym}USDT`) : null;
+
+    const pull = async () => {
+      try {
+        if (pair) {
+          const r = await fetch(`https://api.binance.com/api/v3/ticker/price?symbol=${encodeURIComponent(pair)}`, { cache: 'no-store' });
+          if (r.ok) {
+            const j = (await r.json()) as { price?: string };
+            const p = Number(j.price);
+            if (active && Number.isFinite(p) && p > 0) {
+              setLivePrice(p);
+              setEntryPrice(p);
+              return;
+            }
+          }
+        }
+        if (active && sym.includes('XAU')) {
+          setLivePrice((prev) => (prev >= 3000 ? prev : 3598.96));
+          setEntryPrice((prev) => (prev >= 3000 ? prev : 3598.96));
+        }
+      } catch {
+        // keep last known price
+      }
+    };
+    void pull();
+    const id = setInterval(() => void pull(), 3000);
+    return () => {
+      active = false;
+      clearInterval(id);
+    };
+  }, [symbol]);
 
   const refresh = useCallback(async () => {
     const res = await fetch(
@@ -268,7 +306,31 @@ export function TraderCockpit({
       {/* Ticket + Own Open Trades */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <div className="rounded-2xl border border-slate-800 bg-[#0d111a] p-4 space-y-3">
-          <div className="text-sm font-bold text-amber-300">Execution Desk</div>
+                    <div className="flex items-center justify-between gap-2">
+            <div className="text-sm font-bold text-amber-300">Execution Desk · <span className="font-mono text-emerald-400">{livePrice.toLocaleString('en-US')}</span></div>
+            <button
+              type="button"
+              onClick={() => setOneClick((v) => !v)}
+              className={`rounded-lg px-2.5 py-1 text-[11px] font-bold border ${
+                oneClick ? 'border-emerald-400/60 bg-emerald-500/15 text-emerald-300' : 'border-slate-700 bg-slate-800 text-slate-300'
+              }`}
+            >
+              1-Click: {oneClick ? 'ON' : 'OFF'}
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-1.5 text-[11px] font-mono">
+            {['XAUUSD', 'BTCUSDT', 'ETHUSDT', 'EURUSD'].map((s) => (
+              <button
+                key={s}
+                type="button"
+                onClick={() => setSymbol(s)}
+                className={`rounded px-2 py-0.5 ${symbol === s ? 'bg-amber-400 text-slate-950 font-bold' : 'bg-slate-800 text-slate-300'}`}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+          <div className="flex items-center justify-between text-[11px] font-mono text-slate-400"><span>Battle Leverage (Locked)</span><span className="text-amber-300 font-bold">{Number(battle?.leverage ?? 100)}x</span></div>
           <div className="grid grid-cols-2 gap-2 text-xs">
             <input value={symbol} onChange={(e) => setSymbol(e.target.value)} placeholder="Symbol" className="rounded-lg border border-slate-700 bg-[#141b29] px-3 py-2" />
             <input type="number" step="0.01" value={lotSize} onChange={(e) => setLotSize(Number(e.target.value))} placeholder="Lot" className="rounded-lg border border-slate-700 bg-[#141b29] px-3 py-2 font-mono" />
@@ -277,10 +339,10 @@ export function TraderCockpit({
             <input value={tpPrice} onChange={(e) => setTpPrice(e.target.value)} placeholder="TP" className="col-span-2 rounded-lg border border-slate-700 bg-[#141b29] px-3 py-2 font-mono" />
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <button disabled={isBreached} onClick={() => void openTrade('BUY')} className="flex items-center justify-center gap-1 rounded-xl bg-emerald-500 py-2.5 text-sm font-black text-slate-950 disabled:opacity-40">
+            <button disabled={isBreached} onClick={() => { if (!oneClick && !window.confirm('Confirm BUY ' + lotSize + ' ' + symbol + ' @ ' + entryPrice + '?')) return; void openTrade('BUY'); }} className="flex items-center justify-center gap-1 rounded-xl bg-emerald-500 py-2.5 text-sm font-black text-slate-950 disabled:opacity-40">
               <TrendingUp className="h-4 w-4" /> BUY
             </button>
-            <button disabled={isBreached} onClick={() => void openTrade('SELL')} className="flex items-center justify-center gap-1 rounded-xl bg-rose-500 py-2.5 text-sm font-black text-white disabled:opacity-40">
+            <button disabled={isBreached} onClick={() => { if (!oneClick && !window.confirm('Confirm SELL ' + lotSize + ' ' + symbol + ' @ ' + entryPrice + '?')) return; void openTrade('SELL'); }} className="flex items-center justify-center gap-1 rounded-xl bg-rose-500 py-2.5 text-sm font-black text-white disabled:opacity-40">
               <TrendingDown className="h-4 w-4" /> SELL
             </button>
           </div>

@@ -232,6 +232,7 @@ export async function POST(req: NextRequest) {
     const side = String(body.side ?? 'BUY').toUpperCase() === 'SELL' ? 'SELL' : 'BUY';
     const lotSize = Math.max(0.01, Number(body.lotSize ?? 0.1));
     const entryPrice = Number(body.entryPrice ?? 0);
+    const battleLeverage = Math.max(1, Number(battle.leverage ?? 100));
     const slPrice = body.slPrice != null ? Number(body.slPrice) : null;
     const tpPrice = body.tpPrice != null ? Number(body.tpPrice) : null;
 
@@ -253,6 +254,7 @@ export async function POST(req: NextRequest) {
         symbol,
         side,
         lot_size: lotSize,
+        leverage: battleLeverage,
         entry_price: entryPrice,
         sl_price: slPrice,
         tp_price: tpPrice,
