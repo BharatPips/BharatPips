@@ -131,9 +131,7 @@ export async function POST(req: NextRequest) {
   }
 
   const battleId = String(body.battleId ?? '').trim();
-  if (!battleId) {
-    return NextResponse.json({ ok: false, error: 'battleId is required.' }, { status: 400 });
-  }
+  const isCreate = !battleId || String(body?.action ?? '').toUpperCase() === 'CREATE';
 
   const getRes = await fetch(`${sb.url}/rest/v1/vip_battles?id=eq.${encodeURIComponent(battleId)}`, {
     headers: sb.headers,
