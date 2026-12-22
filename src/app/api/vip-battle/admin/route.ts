@@ -286,7 +286,7 @@ export async function PATCH(req: NextRequest) {
   const patchPayload: Record<string, unknown> = { updated_at: nowIso };
 
   if (allowedStatuses.includes(nextStatus)) {
-    patchPayload.status = nextStatus;
+    patchPayload.status = nextStatus; if (nextStatus === 'LIVE') { patchPayload.starts_at = patchPayload.starts_at ?? nowIso; }
     if (nextStatus === 'LIVE') {
             patchPayload.ends_at =
         typeof body.endsAt === 'string' && body.endsAt
