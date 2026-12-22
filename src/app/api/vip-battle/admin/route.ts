@@ -122,9 +122,22 @@ export async function POST(req: NextRequest) {
       headers: sb.headers,
       body: JSON.stringify(payload),
     });
-    if (!res.ok) {
-      return NextResponse.json({ ok: false, error: await res.text() }, { status: 400 });
+      // PGRST204_RETRY: if schema cache lacks ends_at/updated_at, retry status-only patch
+  if (!res.ok) {
+    const errText = await res.text();
+    if (errText.includes('PGRST204') && patchPayload.status) {
+      const fallbackRes = await fetch(`${sb.url}/rest/v1/vip_battles?id=eq.${encodeURIComponent(battleId)}`, {
+        method: 'PATCH',
+        headers: sb.headers,
+        body: JSON.stringify({ status: patchPayload.status }),
+      });
+      if (fallbackRes.ok) {
+        const fbRows = await fallbackRes.json().catch(() => []);
+        return NextResponse.json({ ok: true, battle: fbRows?.[0] ?? null, fallback: true });
+      }
     }
+    return NextResponse.json({ ok: false, error: errText }, { status: 400 });
+  }
     const [created] = await res.json();
     await logEvent(id, 'CREATE', `Created VIP battle "${payload.title}" (${mode}, ${visibility}).`);
     return NextResponse.json({ ok: true, battle: created });
@@ -305,8 +318,21 @@ export async function PATCH(req: NextRequest) {
     body: JSON.stringify(patchPayload),
   });
 
+    // PGRST204_RETRY: if schema cache lacks ends_at/updated_at, retry status-only patch
   if (!res.ok) {
-    return NextResponse.json({ ok: false, error: await res.text() }, { status: 400 });
+    const errText = await res.text();
+    if (errText.includes('PGRST204') && patchPayload.status) {
+      const fallbackRes = await fetch(`${sb.url}/rest/v1/vip_battles?id=eq.${encodeURIComponent(battleId)}`, {
+        method: 'PATCH',
+        headers: sb.headers,
+        body: JSON.stringify({ status: patchPayload.status }),
+      });
+      if (fallbackRes.ok) {
+        const fbRows = await fallbackRes.json().catch(() => []);
+        return NextResponse.json({ ok: true, battle: fbRows?.[0] ?? null, fallback: true });
+      }
+    }
+    return NextResponse.json({ ok: false, error: errText }, { status: 400 });
   }
 
   const rows = await res.json().catch(() => []);
