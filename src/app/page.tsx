@@ -1,5 +1,6 @@
 "use client";
 import { AdminCommandDeck } from '@/components/vip-battle/AdminCommandDeck';
+import { VipBattleSocialHub } from '@/components/vip-battle/VipBattleSocialHub';
 import { AdminAvatar3D, AdminLogoSectionPicker } from "@/components/AdminAvatar3D";
 import { getAdminLogo, isAdminCosmeticOwner, readAdminLogoId, writeAdminLogoId } from "@/lib/adminCosmetics";
 import { getActiveRuleLabels, type CompetitionRulesMap } from "@/lib/competition-rules";
@@ -1939,7 +1940,33 @@ return (
 
           {tab === "vip-battles" && (
   <div className="space-y-4">
-    <AdminCommandDeck userEmail="bharatpipsofficial@gmail.com" userId="BP001" />
+    {(() => {
+      const activeUid = String(
+        (me as any)?.userId || (state as any)?.currentUserId || (state as any)?.activeUserId || ""
+      ).trim().toUpperCase();
+      const activeEmail = String(
+        (me as any)?.email || (state as any)?.currentEmail || authEmail || ""
+      ).trim().toLowerCase();
+      const isVipRootAdmin =
+        activeUid === "BP001" &&
+        (activeEmail === "" || activeEmail === "bharatpipsofficial@gmail.com");
+
+      if (isVipRootAdmin) {
+        return (
+          <AdminCommandDeck
+            userEmail={activeEmail || "bharatpipsofficial@gmail.com"}
+            userId="BP001"
+          />
+        );
+      }
+
+      return (
+        <VipBattleSocialHub
+          currentUserId={activeUid || "USER"}
+          currentName={String((me as any)?.displayName || activeEmail || activeUid || "Trader")}
+        />
+      );
+    })()}
   </div>
 )}
 {tab === "battles" && (
