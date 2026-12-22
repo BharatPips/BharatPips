@@ -93,6 +93,7 @@ export function AdminCommandDeck({
         credentials: 'include',
         headers: { 'Content-Type': 'application/json', 'x-admin-email': userEmail, 'x-admin-user-id': userId },
         body: JSON.stringify({
+          action: 'CREATE',
           title,
           tier,
           mode,
