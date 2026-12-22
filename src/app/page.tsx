@@ -1,4 +1,5 @@
 "use client";
+import { AdminCommandDeck } from '@/components/vip-battle/AdminCommandDeck';
 import { AdminAvatar3D, AdminLogoSectionPicker } from "@/components/AdminAvatar3D";
 import { getAdminLogo, isAdminCosmeticOwner, readAdminLogoId, writeAdminLogoId } from "@/lib/adminCosmetics";
 import { getActiveRuleLabels, type CompetitionRulesMap } from "@/lib/competition-rules";
@@ -1938,7 +1939,7 @@ return (
 
           {tab === "vip-battles" && (
   <div className="space-y-4">
-    {/* VIP Battles reset for fresh rebuild */}
+    <AdminCommandDeck userEmail="bharatpipsofficial@gmail.com" userId="BP001" />
   </div>
 )}
 {tab === "battles" && (
