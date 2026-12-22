@@ -290,15 +290,13 @@ export async function PATCH(req: NextRequest) {
   if (allowedStatuses.includes(nextStatus)) {
     patchPayload.status = nextStatus;
     if (nextStatus === 'LIVE') {
-      patchPayload.started_at = nowIso;
-      patchPayload.ends_at =
+            patchPayload.ends_at =
         typeof body.endsAt === 'string' && body.endsAt
           ? body.endsAt
           : new Date(Date.now() + 60 * 60 * 1000).toISOString();
     }
     if (nextStatus === 'ENDED') {
-      patchPayload.ended_at = nowIso;
-    }
+          }
   }
 
   const res = await fetch(`${sb.url}/rest/v1/vip_battles?id=eq.${encodeURIComponent(battleId)}`, {
