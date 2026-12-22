@@ -119,7 +119,7 @@ export function AdminCommandDeck({
         }),
       });
       const rawText = await res.text(); let data: { ok?: boolean; error?: string; traderPass?: string; spectatorPass?: string; battles?: BattleRow[] } = {}; try { data = rawText ? (JSON.parse(rawText) as { ok?: boolean; error?: string; traderPass?: string; spectatorPass?: string; battles?: BattleRow[] }) : {}; } catch { data = { ok: false, error: rawText || `HTTP ${res.status}` }; }
-      if (!res.ok || !data?.ok) {
+      const isRowUpdated = Array.isArray(data) ? data.length > 0 : Boolean(data?.ok); if (!res.ok || (!data?.ok && !isRowUpdated)) {
         setError(data?.error ?? 'Failed to create battle.');
       } else {
         setNotice(`Battle created: ${title} (${leverage}x)`);
@@ -151,8 +151,8 @@ export function AdminCommandDeck({
         }),
       });
       const rawText = await res.text(); let data: { ok?: boolean; error?: string; traderPass?: string; spectatorPass?: string; battles?: BattleRow[] } = {}; try { data = rawText ? (JSON.parse(rawText) as { ok?: boolean; error?: string; traderPass?: string; spectatorPass?: string; battles?: BattleRow[] }) : {}; } catch { data = { ok: false, error: rawText || `HTTP ${res.status}` }; }
-      if (!res.ok || !data?.ok) {
-        setError(data?.error ?? `Failed to set ${status}`);
+      const isRowUpdated = Array.isArray(data) ? data.length > 0 : Boolean(data?.ok); if (!res.ok || (!data?.ok && !isRowUpdated)) {
+        setError(typeof data?.error === 'string' ? data.error : Failed to set );
       } else {
         setNotice(`Battle ${battleId} set to ${status}`);
         pushAudit('STATUS_CHANGE', `${battleId} -> ${status}`);
@@ -179,7 +179,7 @@ export function AdminCommandDeck({
         }),
       });
       const rawText = await res.text(); let data: { ok?: boolean; error?: string; traderPass?: string; spectatorPass?: string; battles?: BattleRow[] } = {}; try { data = rawText ? (JSON.parse(rawText) as { ok?: boolean; error?: string; traderPass?: string; spectatorPass?: string; battles?: BattleRow[] }) : {}; } catch { data = { ok: false, error: rawText || `HTTP ${res.status}` }; }
-      if (!res.ok || !data?.ok) {
+      const isRowUpdated = Array.isArray(data) ? data.length > 0 : Boolean(data?.ok); if (!res.ok || (!data?.ok && !isRowUpdated)) {
         setError(data?.error ?? 'Failed to rotate passcodes.');
       } else {
         setNotice(`Rotated passes -> Trader: ${data.traderPass} | Watch: ${data.spectatorPass}`);
@@ -202,7 +202,7 @@ export function AdminCommandDeck({
         body: JSON.stringify({ battleId, action, keepTopN: 3 }),
       });
       const rawText = await res.text(); let data: { ok?: boolean; error?: string; traderPass?: string; spectatorPass?: string; battles?: BattleRow[] } = {}; try { data = rawText ? (JSON.parse(rawText) as { ok?: boolean; error?: string; traderPass?: string; spectatorPass?: string; battles?: BattleRow[] }) : {}; } catch { data = { ok: false, error: rawText || `HTTP ${res.status}` }; }
-      if (!res.ok || !data?.ok) {
+      const isRowUpdated = Array.isArray(data) ? data.length > 0 : Boolean(data?.ok); if (!res.ok || (!data?.ok && !isRowUpdated)) {
         setError(data?.error ?? `${action} failed`);
       } else {
         setNotice(`${action} completed for ${battleId}`);
@@ -240,7 +240,7 @@ export function AdminCommandDeck({
       } catch {
         data = { ok: false, error: rawText || `HTTP ${res.status}` };
       }
-      if (!res.ok || !data?.ok) {
+      const isRowUpdated = Array.isArray(data) ? data.length > 0 : Boolean(data?.ok); if (!res.ok || (!data?.ok && !isRowUpdated)) {
         setError(data?.error ?? 'Failed to delete battle.');
       } else {
         setNotice(`Deleted battle ${battleId}`);
@@ -278,7 +278,7 @@ export function AdminCommandDeck({
       } catch {
         data = { ok: false, error: rawText || `HTTP ${res.status}` };
       }
-      if (!res.ok || !data?.ok) {
+      const isRowUpdated = Array.isArray(data) ? data.length > 0 : Boolean(data?.ok); if (!res.ok || (!data?.ok && !isRowUpdated)) {
         setError(data?.error ?? 'Failed to update visibility.');
       } else {
         setNotice(`Visibility set to ${nextVisibility}`);
