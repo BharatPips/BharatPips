@@ -1,267 +1,121 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Crown, Lock, Play, Pause, Snowflake, Square, Trash2, Plus, Save } from 'lucide-react';
-import { isRootAdmin, ROOT_ADMIN_EMAIL, ROOT_ADMIN_USER_ID } from '@/lib/vip-battle/auth';
+import { Crown, Copy, RefreshCw, Play, Pause, Square, Scissors, Eye, TrendingUp } from 'lucide-react';
 
-interface VipBattleRow {
+interface BattleRow {
   id: string;
   title: string;
-  tier: 'BEGINNER' | 'PRO' | 'ELITE';
-  mode: 'SIMPLE' | 'MULTI_ROUND';
-  total_rounds: number;
-  current_round: number;
-  status: 'LOBBY' | 'LIVE' | 'PAUSED' | 'ROUND_FREEZE' | 'ENDED';
-  visibility: 'APP' | 'ADMIN' | 'BOTH';
-  kyc_required: boolean;
-  starting_capital_inr: number;
+  tier: string;
+  mode: string;
+  status: string;
+  visibility: string;
   leverage: number;
-  duration_sec: number;
+  starting_capital_inr: number;
+  duration_seconds: number;
   trader_pass: string;
   spectator_pass: string;
-  rules: Record<string, unknown>;
-}
-
-interface EventRow {
-  id: number;
-  battle_id: string;
-  event_type: string;
-  message: string;
-  created_at: string;
+  kyc_required: boolean;
+  ends_at?: string | null;
+  current_round?: number;
+  total_rounds?: number;
 }
 
 export function AdminCommandDeck({
-  userEmail,
-  userId,
+  userEmail = 'bharatpipsofficial@gmail.com',
+  userId = 'BP001',
 }: {
-  userEmail?: string | null;
-  userId?: string | null;
+  userEmail?: string;
+  userId?: string;
 }) {
-  const authorized = isRootAdmin({ email: userEmail, userId });
-
-  const [battles, setBattles] = useState<VipBattleRow[]>([]);
-  const [events, setEvents] = useState<EventRow[]>([]);
-  const [selectedId, setSelectedId] = useState<string>('');
-  const [statusMsg, setStatusMsg] = useState<string | null>(null);
-
-  // Create form
   const [title, setTitle] = useState('BharatPips VIP Desk #01');
-  const [tier, setTier] = useState<'BEGINNER' | 'PRO' | 'ELITE'>('PRO');
+  const [tier, setTier] = useState('PRO');
   const [mode, setMode] = useState<'SIMPLE' | 'MULTI_ROUND'>('SIMPLE');
-  const [totalRounds, setTotalRounds] = useState(3);
-  const [visibility, setVisibility] = useState<'APP' | 'ADMIN' | 'BOTH'>('BOTH');
+  const [visibility, setVisibility] = useState<'APP' | 'LINK' | 'BOTH'>('BOTH');
   const [kycRequired, setKycRequired] = useState(true);
   const [capital, setCapital] = useState(100000);
   const [leverage, setLeverage] = useState(100);
-  const [durationMin, setDurationMin] = useState(60);
+  const [durationMins, setDurationMins] = useState(60);
   const [traderPass, setTraderPass] = useState('VIP-TRADE-01');
   const [spectatorPass, setSpectatorPass] = useState('VIP-WATCH-01');
-  const [rules, setRules] = useState({
-    dailyDrawdownEnabled: true,
-    dailyDrawdownPct: 3,
-    maxDrawdownEnabled: true,
-    maxDrawdownPct: 6,
-    noHedging: true,
-    maxLotSizeEnabled: false,
-    maxLotSize: 2,
-    maxOpenTradesEnabled: false,
-    maxOpenTrades: 5,
-    requireSl: true,
-    slGraceSec: 180,
-  });
+  const [dailyDd, setDailyDd] = useState(3);
+  const [maxDd, setMaxDd] = useState(6);
+  const [noHedging, setNoHedging] = useState(true);
+  const [slGrace, setSlGrace] = useState(180);
+  const [totalRounds, setTotalRounds] = useState(3);
+  const [allowedSymbols, setAllowedSymbols] = useState('XAUUSD,BTCUSDT,ETHUSDT,EURUSD');
 
-  const headers = {
-    'Content-Type': 'application/json',
-    'x-user-email': userEmail ?? ROOT_ADMIN_EMAIL,
-    'x-user-id': userId ?? ROOT_ADMIN_USER_ID,
-  };
+  const [battles, setBattles] = useState<BattleRow[]>([]);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  const loadAll = useCallback(async () => {
-    if (!authorized) return;
-    const res = await fetch('/api/vip-battle/admin', { headers, cache: 'no-store' });
-    const data = await res.json();
-    if (data?.ok) {
-      setBattles(data.battles ?? []);
-      setEvents(data.events ?? []);
-      if (data.battles?.length && !selectedId) {
-        setSelectedId(data.battles[0].id);
+  const loadBattles = useCallback(async () => {
+    try {
+      const res = await fetch('/api/vip-battle/social', { cache: 'no-store' });
+      const data = await res.json();
+      if (data?.ok && Array.isArray(data.battles)) {
+        setBattles(data.battles);
       }
+    } catch {
+      // ignore fetch error
     }
-  }, [authorized, selectedId]);
+  }, []);
 
   useEffect(() => {
-    void loadAll();
-  }, [loadAll]);
+    void loadBattles();
+  }, [loadBattles]);
 
-  if (!authorized) {
-    return (
-      <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-5 text-xs text-rose-200 flex items-center gap-2">
-        <Lock className="h-4 w-4 shrink-0" />
-        <span>Admin access locked to {ROOT_ADMIN_EMAIL} ({ROOT_ADMIN_USER_ID}).</span>
-      </div>
-    );
-  }
-
-  const selected = battles.find((b) => b.id === selectedId) ?? null;
-
-  const callAdmin = async (body: Record<string, unknown>) => {
-    setStatusMsg(null);
-    const res = await fetch('/api/vip-battle/admin', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(body),
-    });
-    const data = await res.json();
-    if (!data?.ok) {
-      setStatusMsg(data?.error ?? 'Action failed');
-      return;
+  const createDesk = async () => {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch('/api/vip-battle/admin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title,
+          tier,
+          mode,
+          visibility,
+          kycRequired,
+          startingCapitalInr: capital,
+          leverage,
+          durationSeconds: durationMins * 60,
+          traderPass,
+          spectatorPass,
+          totalRounds: mode === 'MULTI_ROUND' ? totalRounds : 1,
+          rules: {
+            daily_dd_pct: dailyDd,
+            max_dd_pct: maxDd,
+            noHedging,
+            slGraceSeconds: slGrace,
+            allowedSymbols: allowedSymbols.split(',').map((s) => s.trim().toUpperCase()).filter(Boolean),
+          },
+          actorEmail: userEmail,
+          actorUserId: userId,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.ok) {
+        setError(data?.error ?? 'Failed to create battle.');
+      } else {
+        setNotice(`Battle created: ${title} (${leverage}x)`);
+        await loadBattles();
+      }
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
     }
-    setStatusMsg('Saved.');
-    await loadAll();
-    if (data.battle?.id) setSelectedId(data.battle.id);
   };
 
-  return (
-    <div className="space-y-5 text-slate-100">
-      <div className="rounded-2xl border border-[#242d40] bg-[#0D1117] p-5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <Crown className="h-5 w-5 text-amber-400" />
-          <div>
-            <h2 className="text-base font-bold text-white">VIP Battle Admin Command</h2>
-            <p className="text-xs text-slate-400">Locked root admin: {ROOT_ADMIN_EMAIL} · {ROOT_ADMIN_USER_ID}</p>
-          </div>
-        </div>
-        {statusMsg && <span className="text-xs font-semibold text-emerald-400">{statusMsg}</span>}
-      </div>
-
-      {/* Create Desk + Rules */}
-      <div className="rounded-2xl border border-[#242d40] bg-[#0D1117] p-5 space-y-4">
-        <div className="text-sm font-bold text-white">Create VIP Battle Desk</div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-          <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Desk Title" className="rounded-xl border border-[#242d40] bg-[#171e2e] px-3 py-2" />
-          <select value={tier} onChange={(e) => setTier(e.target.value as 'BEGINNER' | 'PRO' | 'ELITE')} className="rounded-xl border border-[#242d40] bg-[#171e2e] px-3 py-2">
-            <option value="BEGINNER">BEGINNER</option>
-            <option value="PRO">PRO</option>
-            <option value="ELITE">ELITE</option>
-          </select>
-          <select value={mode} onChange={(e) => setMode(e.target.value as 'SIMPLE' | 'MULTI_ROUND')} className="rounded-xl border border-[#242d40] bg-[#171e2e] px-3 py-2">
-            <option value="SIMPLE">SIMPLE (Timer End Winner)</option>
-            <option value="MULTI_ROUND">MULTI_ROUND (Elimination + Grace)</option>
-          </select>
-          {mode === 'MULTI_ROUND' && (
-            <input type="number" value={totalRounds} onChange={(e) => setTotalRounds(Number(e.target.value))} placeholder="Rounds" className="rounded-xl border border-[#242d40] bg-[#171e2e] px-3 py-2" />
-          )}
-          <select value={visibility} onChange={(e) => setVisibility(e.target.value as 'APP' | 'ADMIN' | 'BOTH')} className="rounded-xl border border-[#242d40] bg-[#171e2e] px-3 py-2">
-            <option value="BOTH">BOTH</option>
-            <option value="APP">APP</option>
-            <option value="ADMIN">ADMIN</option>
-          </select>
-          <label className="rounded-xl border border-[#242d40] bg-[#171e2e] px-3 py-2 flex items-center justify-between">
-            <span>KYC Required</span>
-            <input type="checkbox" checked={kycRequired} onChange={(e) => setKycRequired(e.target.checked)} />
-          </label>
-          <input type="number" value={capital} onChange={(e) => setCapital(Number(e.target.value))} placeholder="Starting Capital INR" className="rounded-xl border border-[#242d40] bg-[#171e2e] px-3 py-2" />
-          <input type="number" value={leverage} onChange={(e) => setLeverage(Number(e.target.value))} placeholder="Leverage" className="rounded-xl border border-[#242d40] bg-[#171e2e] px-3 py-2" />
-          <input type="number" value={durationMin} onChange={(e) => setDurationMin(Number(e.target.value))} placeholder="Duration (min)" className="rounded-xl border border-[#242d40] bg-[#171e2e] px-3 py-2" />
-          <input value={traderPass} onChange={(e) => setTraderPass(e.target.value)} placeholder="Trader Pass" className="rounded-xl border border-[#242d40] bg-[#171e2e] px-3 py-2" />
-          <input value={spectatorPass} onChange={(e) => setSpectatorPass(e.target.value)} placeholder="Spectator Pass" className="rounded-xl border border-[#242d40] bg-[#171e2e] px-3 py-2" />
-        </div>
-
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 text-xs">
-          <label className="rounded-xl border border-[#242d40] bg-[#171e2e] p-2.5 flex items-center justify-between">
-            <span>Daily DD %</span>
-            <input type="number" value={rules.dailyDrawdownPct} onChange={(e) => setRules({ ...rules, dailyDrawdownPct: Number(e.target.value) })} className="w-16 rounded bg-[#0B0F15] px-2 py-1 font-mono" />
-          </label>
-          <label className="rounded-xl border border-[#242d40] bg-[#171e2e] p-2.5 flex items-center justify-between">
-            <span>Max DD %</span>
-            <input type="number" value={rules.maxDrawdownPct} onChange={(e) => setRules({ ...rules, maxDrawdownPct: Number(e.target.value) })} className="w-16 rounded bg-[#0B0F15] px-2 py-1 font-mono" />
-          </label>
-          <label className="rounded-xl border border-[#242d40] bg-[#171e2e] p-2.5 flex items-center justify-between">
-            <span>No Hedging</span>
-            <input type="checkbox" checked={rules.noHedging} onChange={(e) => setRules({ ...rules, noHedging: e.target.checked })} />
-          </label>
-          <label className="rounded-xl border border-[#242d40] bg-[#171e2e] p-2.5 flex items-center justify-between">
-            <span>SL Grace (s)</span>
-            <input type="number" value={rules.slGraceSec} onChange={(e) => setRules({ ...rules, slGraceSec: Number(e.target.value) })} className="w-16 rounded bg-[#0B0F15] px-2 py-1 font-mono" />
-          </label>
-        </div>
-
-        <button
-          type="button"
-          onClick={() =>
-            void callAdmin({
-              action: 'CREATE',
-              title,
-              tier,
-              mode,
-              totalRounds,
-              visibility,
-              kycRequired,
-              startingCapitalInr: capital,
-              leverage,
-              durationSec: durationMin * 60,
-              traderPass,
-              spectatorPass,
-              rules,
-            })
-          }
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#00b386] px-4 py-2 text-xs font-bold text-[#051410]"
-        >
-          <Plus className="h-3.5 w-3.5" /> Create Desk
-        </button>
-      </div>
-
-      {/* Existing Desks Lifecycle */}
-      {selected && (
-        <div className="rounded-2xl border border-[#242d40] bg-[#0D1117] p-5 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <select value={selectedId} onChange={(e) => setSelectedId(e.target.value)} className="rounded-xl border border-[#242d40] bg-[#171e2e] px-3 py-2 text-xs font-bold">
-              {battles.map((b) => (
-                <option key={b.id} value={b.id}>{b.title} ({b.status})</option>
-              ))}
-            </select>
-            <div className="text-xs font-mono text-slate-300">
-              Trader: <span className="text-emerald-400">{selected.trader_pass}</span> · Spectator: <span className="text-amber-300">{selected.spectator_pass}</span>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap gap-2 text-xs">
-            <button type="button" onClick={() => void callAdmin({ action: 'LIFECYCLE', battleId: selected.id, status: 'LIVE' })} className="inline-flex items-center gap-1 rounded-xl bg-[#00b386] px-3.5 py-2 font-bold text-[#051410]"><Play className="h-3.5 w-3.5" /> Start</button>
-            <button type="button" onClick={() => void callAdmin({ action: 'LIFECYCLE', battleId: selected.id, status: 'PAUSED' })} className="inline-flex items-center gap-1 rounded-xl border border-[#242d40] bg-[#171e2e] px-3.5 py-2"><Pause className="h-3.5 w-3.5" /> Pause</button>
-            {selected.mode === 'MULTI_ROUND' && (
-              <button type="button" onClick={() => void callAdmin({ action: 'LIFECYCLE', battleId: selected.id, status: 'ROUND_FREEZE', graceSec: 120 })} className="inline-flex items-center gap-1 rounded-xl border border-sky-500/40 bg-sky-500/10 px-3.5 py-2 text-sky-300"><Snowflake className="h-3.5 w-3.5" /> Round Grace</button>
-            )}
-            <button type="button" onClick={() => void callAdmin({ action: 'LIFECYCLE', battleId: selected.id, status: 'ENDED' })} className="inline-flex items-center gap-1 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2 text-amber-300"><Square className="h-3.5 w-3.5" /> End & Lock</button>
-            {selected.status === 'LOBBY' && (
-              <button type="button" onClick={() => void callAdmin({ action: 'UPDATE_RULES', battleId: selected.id, rules })} className="inline-flex items-center gap-1 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2 text-emerald-300"><Save className="h-3.5 w-3.5" /> Save Rules</button>
-            )}
-            <button type="button" onClick={() => void callAdmin({ action: 'CLOSE', battleId: selected.id })} className="rounded-xl border border-[#242d40] bg-[#171e2e] px-3.5 py-2">Close & Hide</button>
-            <button type="button" onClick={() => void callAdmin({ action: 'DELETE', battleId: selected.id })} className="inline-flex items-center gap-1 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-2 text-rose-300"><Trash2 className="h-3.5 w-3.5" /> Delete</button>
-          </div>
-        </div>
-      )}
-
-      {/* Audit Log */}
-      <div className="rounded-2xl border border-[#242d40] bg-[#0D1117] p-5 space-y-2 text-xs">
-        <div className="font-bold text-white">Audit Log</div>
-        {events.map((ev) => (
-          <div key={ev.id} className="rounded-lg border border-[#242d40]/60 bg-[#171e2e]/60 px-3 py-2 flex justify-between gap-2">
-            <span><strong className="text-amber-300 mr-2">[{ev.event_type}]</strong>{ev.message}</span>
-            <span className="font-mono text-[10px] text-slate-400">{ev.battle_id}</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-// BP_ADMIN_DECK_ENHANCED
-function AdminBattleActions({ battleId, onRefresh }: { battleId: string; onRefresh?: () => void }) {
-  const [busy, setBusy] = React.useState(false);
-
-  const patchStatus = async (status: 'LIVE' | 'PAUSED' | 'ROUND_FREEZE' | 'ENDED') => {
+  const patchStatus = async (battleId: string, status: 'LIVE' | 'PAUSED' | 'ENDED') => {
     setBusy(true);
+    setError(null);
     try {
-      const endsAt = status === 'LIVE' ? new Date(Date.now() + 60 * 60 * 1000).toISOString() : undefined;
+      const endsAt = status === 'LIVE' ? new Date(Date.now() + durationMins * 60 * 1000).toISOString() : undefined;
       await fetch('/api/vip-battle/admin', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -269,38 +123,243 @@ function AdminBattleActions({ battleId, onRefresh }: { battleId: string; onRefre
           battleId,
           status,
           endsAt,
-          actorEmail: 'bharatpipsofficial@gmail.com',
-          actorUserId: 'BP001',
+          actorEmail: userEmail,
+          actorUserId: userId,
         }),
       });
-      onRefresh?.();
+      setNotice(`Battle ${battleId} set to ${status}`);
+      await loadBattles();
     } finally {
       setBusy(false);
     }
   };
 
-  const runRoundCut = async () => {
+  const runTickOrCut = async (battleId: string, action: 'TICK' | 'ROUND_CUT') => {
     setBusy(true);
+    setError(null);
     try {
-      await fetch('/api/vip-battle/tick', {
+      const res = await fetch('/api/vip-battle/tick', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ battleId, action: 'ROUND_CUT', keepTopN: 3 }),
+        body: JSON.stringify({ battleId, action, keepTopN: 3 }),
       });
-      onRefresh?.();
+      const data = await res.json();
+      setNotice(data?.ok ? `${action} completed for ${battleId}` : `${action} failed`);
+      await loadBattles();
     } finally {
       setBusy(false);
     }
+  };
+
+  const copyText = (val: string) => {
+    navigator.clipboard?.writeText(val);
+    setNotice(`Copied: ${val}`);
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-1.5 pt-2 text-xs">
-      <button disabled={busy} type="button" onClick={() => void patchStatus('LIVE')} className="rounded bg-emerald-500 px-2.5 py-1 font-bold text-slate-950">Start LIVE</button>
-      <button disabled={busy} type="button" onClick={() => void patchStatus('PAUSED')} className="rounded bg-slate-700 px-2.5 py-1 font-bold text-white">Pause</button>
-      <button disabled={busy} type="button" onClick={() => void runRoundCut()} className="rounded bg-amber-400 px-2.5 py-1 font-bold text-slate-950">Round Cut</button>
-      <button disabled={busy} type="button" onClick={() => void patchStatus('ENDED')} className="rounded bg-rose-600 px-2.5 py-1 font-bold text-white">End</button>
-      <a href={`/vip-battle/${battleId}`} className="rounded border border-emerald-400/50 bg-emerald-500/10 px-2.5 py-1 font-bold text-emerald-300">Join Trader</a>
-      <a href={`/vip-battle/${battleId}/spectate`} className="rounded border border-amber-400/50 bg-amber-500/10 px-2.5 py-1 font-bold text-amber-300">Join Spectator</a>
+    <div className="space-y-5 text-slate-100">
+      {/* Header */}
+      <div className="rounded-2xl border border-slate-800 bg-[#0d111a] p-4 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5">
+          <Crown className="h-5 w-5 text-amber-400" />
+          <div>
+            <div className="text-sm font-black text-white">VIP Battle Admin Command</div>
+            <div className="text-xs text-slate-400 font-mono">Locked root admin: {userEmail} · {userId}</div>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => void loadBattles()}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-semibold hover:bg-slate-700"
+        >
+          <RefreshCw className="h-3.5 w-3.5" /> Refresh
+        </button>
+      </div>
+
+      {error && <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-300 font-mono">{error}</div>}
+      {notice && <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs text-emerald-300 font-mono">{notice}</div>}
+
+      {/* Create Desk Form */}
+      <div className="rounded-2xl border border-slate-800 bg-[#0d111a] p-5 space-y-4">
+        <div className="text-sm font-bold text-amber-300">Create VIP Battle Desk</div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+          <label className="space-y-1">
+            <span className="text-slate-400 font-mono">Battle Title</span>
+            <input value={title} onChange={(e) => setTitle(e.target.value)} className="w-full rounded-lg border border-slate-700 bg-[#141b29] px-3 py-2 text-white" />
+          </label>
+          <label className="space-y-1">
+            <span className="text-slate-400 font-mono">Tier</span>
+            <select value={tier} onChange={(e) => setTier(e.target.value)} className="w-full rounded-lg border border-slate-700 bg-[#141b29] px-3 py-2 text-white">
+              <option value="PRO">PRO</option>
+              <option value="ELITE">ELITE</option>
+              <option value="BEGINNER">BEGINNER</option>
+            </select>
+          </label>
+          <label className="space-y-1">
+            <span className="text-slate-400 font-mono">Mode</span>
+            <select value={mode} onChange={(e) => setMode(e.target.value as 'SIMPLE' | 'MULTI_ROUND')} className="w-full rounded-lg border border-slate-700 bg-[#141b29] px-3 py-2 text-white">
+              <option value="SIMPLE">SIMPLE (Timer End Winner)</option>
+              <option value="MULTI_ROUND">MULTI_ROUND (Elimination)</option>
+            </select>
+          </label>
+
+          <label className="space-y-1">
+            <span className="text-slate-400 font-mono">Visibility</span>
+            <select value={visibility} onChange={(e) => setVisibility(e.target.value as 'APP' | 'LINK' | 'BOTH')} className="w-full rounded-lg border border-slate-700 bg-[#141b29] px-3 py-2 text-white">
+              <option value="BOTH">BOTH (App + Link)</option>
+              <option value="APP">APP Only</option>
+              <option value="LINK">LINK Only</option>
+            </select>
+          </label>
+          <label className="space-y-1">
+            <span className="text-slate-400 font-mono">Starting Capital (₹)</span>
+            <input type="number" value={capital} onChange={(e) => setCapital(Number(e.target.value) || 0)} className="w-full rounded-lg border border-slate-700 bg-[#141b29] px-3 py-2 font-mono text-white" />
+          </label>
+          <label className="space-y-1">
+            <span className="text-slate-400 font-mono">Duration (Minutes)</span>
+            <input type="number" value={durationMins} onChange={(e) => setDurationMins(Number(e.target.value) || 1)} className="w-full rounded-lg border border-slate-700 bg-[#141b29] px-3 py-2 font-mono text-white" />
+          </label>
+        </div>
+
+        {/* Locked Battle Leverage */}
+        <div className="space-y-1.5 text-xs">
+          <div className="text-slate-400 font-mono">Battle Leverage (Locked for entire battle)</div>
+          <div className="flex flex-wrap items-center gap-2">
+            {[10, 25, 50, 100, 200].map((lv) => (
+              <button
+                key={lv}
+                type="button"
+                onClick={() => setLeverage(lv)}
+                className={`rounded-lg px-3 py-1.5 font-mono font-bold ${leverage === lv ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-300'}`}
+              >
+                {lv}x
+              </button>
+            ))}
+            <input
+              type="number"
+              min={1}
+              max={500}
+              value={leverage}
+              onChange={(e) => setLeverage(Math.max(1, Number(e.target.value) || 1))}
+              className="w-24 rounded-lg border border-slate-700 bg-[#141b29] px-2.5 py-1.5 font-mono text-white"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+          <label className="space-y-1">
+            <span className="text-slate-400 font-mono">Trader Passcode</span>
+            <input value={traderPass} onChange={(e) => setTraderPass(e.target.value)} className="w-full rounded-lg border border-slate-700 bg-[#141b29] px-3 py-2 font-mono text-white" />
+          </label>
+          <label className="space-y-1">
+            <span className="text-slate-400 font-mono">Spectator Passcode</span>
+            <input value={spectatorPass} onChange={(e) => setSpectatorPass(e.target.value)} className="w-full rounded-lg border border-slate-700 bg-[#141b29] px-3 py-2 font-mono text-white" />
+          </label>
+          <label className="space-y-1">
+            <span className="text-slate-400 font-mono">Allowed Symbols (comma separated)</span>
+            <input value={allowedSymbols} onChange={(e) => setAllowedSymbols(e.target.value)} className="w-full rounded-lg border border-slate-700 bg-[#141b29] px-3 py-2 font-mono text-white" />
+          </label>
+        </div>
+
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-3 text-xs">
+          <label className="space-y-1 rounded-xl border border-slate-800 bg-[#141b29] p-2.5">
+            <span className="text-slate-400">Daily DD %</span>
+            <input type="number" value={dailyDd} onChange={(e) => setDailyDd(Number(e.target.value) || 0)} className="w-full bg-transparent font-mono font-bold text-white outline-none" />
+          </label>
+          <label className="space-y-1 rounded-xl border border-slate-800 bg-[#141b29] p-2.5">
+            <span className="text-slate-400">Max DD %</span>
+            <input type="number" value={maxDd} onChange={(e) => setMaxDd(Number(e.target.value) || 0)} className="w-full bg-transparent font-mono font-bold text-white outline-none" />
+          </label>
+          <label className="space-y-1 rounded-xl border border-slate-800 bg-[#141b29] p-2.5">
+            <span className="text-slate-400">SL Grace (s)</span>
+            <input type="number" value={slGrace} onChange={(e) => setSlGrace(Number(e.target.value) || 0)} className="w-full bg-transparent font-mono font-bold text-white outline-none" />
+          </label>
+          <label className="flex items-center justify-between rounded-xl border border-slate-800 bg-[#141b29] p-2.5">
+            <span className="text-slate-300">KYC Req</span>
+            <input type="checkbox" checked={kycRequired} onChange={(e) => setKycRequired(e.target.checked)} />
+          </label>
+          <label className="flex items-center justify-between rounded-xl border border-slate-800 bg-[#141b29] p-2.5">
+            <span className="text-slate-300">No Hedging</span>
+            <input type="checkbox" checked={noHedging} onChange={(e) => setNoHedging(e.target.checked)} />
+          </label>
+        </div>
+
+        {mode === 'MULTI_ROUND' && (
+          <label className="block max-w-xs space-y-1 text-xs">
+            <span className="text-slate-400 font-mono">Total Rounds</span>
+            <input type="number" min={2} max={10} value={totalRounds} onChange={(e) => setTotalRounds(Number(e.target.value) || 2)} className="w-full rounded-lg border border-slate-700 bg-[#141b29] px-3 py-2 font-mono text-white" />
+          </label>
+        )}
+
+        <button
+          disabled={busy}
+          type="button"
+          onClick={() => void createDesk()}
+          className="rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-black text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
+        >
+          + Create Desk
+        </button>
+      </div>
+
+      {/* Active Desks Management */}
+      <div className="rounded-2xl border border-slate-800 bg-[#0d111a] p-5 space-y-3">
+        <div className="text-sm font-bold text-white">Active VIP Battle Desks ({battles.length})</div>
+        {battles.length === 0 ? (
+          <div className="text-xs text-slate-400">No published battles found yet. Create one above.</div>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            {battles.map((b) => (
+              <div key={b.id} className="rounded-xl border border-slate-800 bg-[#141b29] p-4 space-y-2.5 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="font-black text-white text-sm">{b.title}</div>
+                  <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-amber-300">{b.status}</span>
+                </div>
+                <div className="text-slate-400 font-mono">
+                  {b.tier} · {b.mode} · {b.visibility} · {b.leverage ?? 100}x
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {b.trader_pass && (
+                    <button type="button" onClick={() => copyText(b.trader_pass)} className="inline-flex items-center gap-1 rounded bg-slate-800 px-2 py-1 font-mono text-slate-300">
+                      <Copy className="h-3 w-3" /> Trader: {b.trader_pass}
+                    </button>
+                  )}
+                  {b.spectator_pass && (
+                    <button type="button" onClick={() => copyText(b.spectator_pass)} className="inline-flex items-center gap-1 rounded bg-slate-800 px-2 py-1 font-mono text-slate-300">
+                      <Copy className="h-3 w-3" /> Watch: {b.spectator_pass}
+                    </button>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                  <button disabled={busy} type="button" onClick={() => void patchStatus(b.id, 'LIVE')} className="inline-flex items-center gap-1 rounded bg-emerald-500 px-2.5 py-1 font-bold text-slate-950">
+                    <Play className="h-3 w-3" /> Start LIVE
+                  </button>
+                  <button disabled={busy} type="button" onClick={() => void patchStatus(b.id, 'PAUSED')} className="inline-flex items-center gap-1 rounded bg-slate-700 px-2.5 py-1 font-bold text-white">
+                    <Pause className="h-3 w-3" /> Pause
+                  </button>
+                  <button disabled={busy} type="button" onClick={() => void runTickOrCut(b.id, 'TICK')} className="rounded bg-sky-500 px-2.5 py-1 font-bold text-slate-950">
+                    Run Tick
+                  </button>
+                  {b.mode === 'MULTI_ROUND' && (
+                    <button disabled={busy} type="button" onClick={() => void runTickOrCut(b.id, 'ROUND_CUT')} className="inline-flex items-center gap-1 rounded bg-amber-400 px-2.5 py-1 font-bold text-slate-950">
+                      <Scissors className="h-3 w-3" /> Round Cut
+                    </button>
+                  )}
+                  <button disabled={busy} type="button" onClick={() => void patchStatus(b.id, 'ENDED')} className="inline-flex items-center gap-1 rounded bg-rose-600 px-2.5 py-1 font-bold text-white">
+                    <Square className="h-3 w-3" /> End
+                  </button>
+                  <a href={`/vip-battle/${b.id}`} className="inline-flex items-center gap-1 rounded border border-emerald-400/50 bg-emerald-500/10 px-2.5 py-1 font-bold text-emerald-300">
+                    <TrendingUp className="h-3 w-3" /> Join Trader
+                  </a>
+                  <a href={`/vip-battle/${b.id}/spectate`} className="inline-flex items-center gap-1 rounded border border-amber-400/50 bg-amber-500/10 px-2.5 py-1 font-bold text-amber-300">
+                    <Eye className="h-3 w-3" /> Join Spectator
+                  </a>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
