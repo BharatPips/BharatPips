@@ -180,10 +180,11 @@ export async function POST(req: NextRequest) {
     if (resolvedRole === 'TRADER' && battle.kyc_required && !body.kycVerified) {
       return NextResponse.json({ ok: false, error: 'KYC verification required for this battle.' }, { status: 403 });
     }
-
-      `${sb.url}/rest/v1/vip_participants?battle_id=eq.${encodeURIComponent(battleId)}&user_id=eq.${encodeURIComponent(userId)}&role=eq.${resolvedRole}`,
+    const existingRes = await fetch(
+      ${sb.url}/rest/v1/vip_participants?battle_id=eq.&user_id=eq.&role=eq.,
       { headers: sb.headers, cache: 'no-store' }
     );
+    const existingRows = existingRes.ok ? await existingRes.json() : [];
     let participant = existingRows?.[0];
 
     if (!participant) {
