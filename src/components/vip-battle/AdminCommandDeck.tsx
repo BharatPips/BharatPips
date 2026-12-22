@@ -90,7 +90,7 @@ export function AdminCommandDeck({
     try {
       const res = await fetch('/api/vip-battle/admin', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-admin-email': userEmail, 'x-admin-user-id': userId },
         body: JSON.stringify({
           title,
           tier,
@@ -138,7 +138,7 @@ export function AdminCommandDeck({
       const endsAt = status === 'LIVE' ? new Date(Date.now() + durationMins * 60 * 1000).toISOString() : undefined;
       const res = await fetch('/api/vip-battle/admin', {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-admin-email': userEmail, 'x-admin-user-id': userId },
         body: JSON.stringify({
           battleId,
           status,
@@ -166,7 +166,7 @@ export function AdminCommandDeck({
     try {
       const res = await fetch('/api/vip-battle/admin', {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-admin-email': userEmail, 'x-admin-user-id': userId },
         body: JSON.stringify({
           action: 'ROTATE_PASS',
           battleId,
@@ -193,7 +193,7 @@ export function AdminCommandDeck({
     try {
       const res = await fetch('/api/vip-battle/tick', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-admin-email': userEmail, 'x-admin-user-id': userId },
         body: JSON.stringify({ battleId, action, keepTopN: 3 }),
       });
       const data = await res.json();

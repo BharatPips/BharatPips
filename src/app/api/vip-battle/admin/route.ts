@@ -26,7 +26,7 @@ function authorize(req: NextRequest, body?: Record<string, unknown>) {
 
 export async function GET(req: NextRequest) {
   if (!authorize(req)) {
-    return NextResponse.json({ ok: false, error: 'Forbidden: root admin only.' }, { status: 403 });
+    return NextResponse.json({ ok: false, error: 'Forbidden: root admin only (check bp_email/actorEmail).' }, { status: 403 });
   }
   const sb = getSupabaseAdmin();
   if (!sb) {
@@ -42,10 +42,28 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ ok: true, battles, events });
 }
 
+const ROOT_ADMIN_EMAILS = new Set([
+  'bharatpipsofficial@gmail.com',
+  String(process.env.VIP_BATTLE_ROOT_ADMIN_EMAIL ?? '').trim().toLowerCase(),
+].filter(Boolean));
+
+function isAuthorizedRootAdmin(req: NextRequest, body?: Record<string, unknown>): boolean {
+  const hdrEmail = String(req.headers.get('x-admin-email') ?? '').trim().toLowerCase();
+  const hdrUser = String(req.headers.get('x-admin-user-id') ?? '').trim().toUpperCase();
+  const bodyEmail = String(body?.actorEmail ?? body?.userEmail ?? body?.email ?? '').trim().toLowerCase();
+  const bodyUser = String(body?.actorUserId ?? body?.userId ?? '').trim().toUpperCase();
+  const cookieEmail = String(req.cookies.get('bp_email')?.value ?? '').trim().toLowerCase();
+  const cookieUser = String(req.cookies.get('bp_user_id')?.value ?? '').trim().toUpperCase();
+
+  const emailMatch = [hdrEmail, bodyEmail, cookieEmail].some((e) => e && ROOT_ADMIN_EMAILS.has(e));
+  const idMatch = [hdrUser, bodyUser, cookieUser].some((u) => u === 'BP001');
+  return emailMatch || idMatch;
+}
+
 export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   if (!authorize(req, body)) {
-    return NextResponse.json({ ok: false, error: 'Forbidden: root admin only.' }, { status: 403 });
+    return NextResponse.json({ ok: false, error: 'Forbidden: root admin only (check bp_email/actorEmail).' }, { status: 403 });
   }
 
   const sb = getSupabaseAdmin();
