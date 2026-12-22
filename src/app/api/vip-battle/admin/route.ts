@@ -19,6 +19,7 @@ function getSupabaseAdmin() {
 }
 
 function authorize(req: NextRequest, body?: Record<string, unknown>) {
+  if (isAuthorizedRootAdmin(req, body)) return true;
   const email = req.headers.get('x-user-email') ?? (body?.adminEmail as string | undefined);
   const userId = req.headers.get('x-user-id') ?? (body?.adminUserId as string | undefined);
   return isRootAdmin({ email, userId });
