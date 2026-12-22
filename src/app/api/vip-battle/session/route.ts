@@ -143,7 +143,14 @@ export async function POST(req: NextRequest) {
   // 1) JOIN via separate passcodes (no auto-conversion on breach)
   if (action === 'JOIN') {
     const passcode = String(body.passcode ?? '').trim();
-    const resolvedRole = resolvePassRole(passcode, String(battle.trader_pass ?? ''), String(battle.spectator_pass ?? ''));
+    const reqEmail = String(body.userEmail ?? '').trim().toLowerCase();
+    const isRootAdminSpectator =
+      String(body.asSpectator ?? '').toLowerCase() === 'true' ||
+      (body.asSpectator === true && (userId.toUpperCase() === 'BP001' || reqEmail === 'bharatpipsofficial@gmail.com'));
+    const resolvedRole =
+      isRootAdminSpectator && (userId.toUpperCase() === 'BP001' || reqEmail === 'bharatpipsofficial@gmail.com')
+        ? 'SPECTATOR'
+        : resolvePassRole(passcode, String(battle.trader_pass ?? ''), String(battle.spectator_pass ?? ''));
     if (!resolvedRole) {
       return NextResponse.json({ ok: false, error: 'Invalid passcode.' }, { status: 401 });
     }
