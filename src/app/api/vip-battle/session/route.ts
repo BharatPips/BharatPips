@@ -36,11 +36,7 @@ export async function GET(req: NextRequest) {
 
   const [bRes, pRes, eRes] = await Promise.all([
     fetch(`${sb.url}/rest/v1/vip_battles?id=eq.${encodeURIComponent(battleId)}`, { headers: sb.headers, cache: 'no-store' }),
-    const existingRes = await fetch(
-      `${sb.url}/rest/v1/vip_participants?battle_id=eq.${encodeURIComponent(battleId)}&user_id=eq.${encodeURIComponent(userId)}&role=eq.${resolvedRole}`,
-      { headers: sb.headers, cache: 'no-store' }
-    );
-    const existingRows = existingRes.ok ? await existingRes.json() : [];
+    fetch(`${sb.url}/rest/v1/vip_participants?battle_id=eq.${encodeURIComponent(battleId)}`, { headers: sb.headers, cache: 'no-store' }),
     fetch(`${sb.url}/rest/v1/vip_battle_events?battle_id=eq.${encodeURIComponent(battleId)}&order=created_at.desc&limit=30`, {
       headers: sb.headers,
       cache: 'no-store',
@@ -147,36 +143,7 @@ export async function POST(req: NextRequest) {
   // 1) JOIN via separate passcodes (no auto-conversion on breach)
   if (action === 'JOIN') {
     const passcode = String(body.passcode ?? '').trim();
-    const reqEmail = String(body.userEmail ?? '').trim().toLowerCase();
-    const isRootAdminSpectator =
-      String(body.asSpectator ?? '').toLowerCase() === 'true' ||
-      (body.asSpectator === true && (userId.toUpperCase() === 'BP001' || reqEmail === 'bharatpipsofficial@gmail.com'));
-        const existingRes = await fetch(
-      `${sb.url}/rest/v1/vip_participants?battle_id=eq.${encodeURIComponent(battleId)}&user_id=eq.${encodeURIComponent(userId)}`,
-      { headers: sb.headers, cache: 'no-store' }
-    );
-    const existingRows = existingRes.ok ? await existingRes.json() : [];
-    const existing = Array.isArray(existingRows) ? existingRows[0] : null;
-    const isRootAdmin = userId.toUpperCase() === 'BP001' || reqEmail === 'bharatpipsofficial@gmail.com';
-    const requestedRole = String(body.requestedRole ?? '').toUpperCase();
-
-    if (existing && !isRootAdmin) {
-      return NextResponse.json({
-        ok: true,
-        alreadyJoined: true,
-        role: existing.role,
-        participant: existing,
-        battle,
-      });
-    }
-        const resolvedRole = isRootAdmin && (requestedRole === 'TRADER' || requestedRole === 'SPECTATOR')
-      ? requestedRole
-      : existing?.role
-      ? String(existing.role)
-      :
-      isRootAdminSpectator && (userId.toUpperCase() === 'BP001' || reqEmail === 'bharatpipsofficial@gmail.com')
-        ? 'SPECTATOR'
-        : resolvePassRole(passcode, String(battle.trader_pass ?? ''), String(battle.spectator_pass ?? ''));
+    const resolvedRole = resolvePassRole(passcode, String(battle.trader_pass ?? ''), String(battle.spectator_pass ?? ''));
     if (!resolvedRole) {
       return NextResponse.json({ ok: false, error: 'Invalid passcode.' }, { status: 401 });
     }
@@ -184,8 +151,9 @@ export async function POST(req: NextRequest) {
     if (resolvedRole === 'TRADER' && battle.kyc_required && !body.kycVerified) {
       return NextResponse.json({ ok: false, error: 'KYC verification required for this battle.' }, { status: 403 });
     }
+
     const existingRes = await fetch(
-      ${sb.url}/rest/v1/vip_participants?battle_id=eq.&user_id=eq.&role=eq.,
+      `${sb.url}/rest/v1/vip_participants?battle_id=eq.${encodeURIComponent(battleId)}&user_id=eq.${encodeURIComponent(userId)}&role=eq.${resolvedRole}`,
       { headers: sb.headers, cache: 'no-store' }
     );
     const existingRows = existingRes.ok ? await existingRes.json() : [];
@@ -264,7 +232,6 @@ export async function POST(req: NextRequest) {
     const side = String(body.side ?? 'BUY').toUpperCase() === 'SELL' ? 'SELL' : 'BUY';
     const lotSize = Math.max(0.01, Number(body.lotSize ?? 0.1));
     const entryPrice = Number(body.entryPrice ?? 0);
-    const battleLeverage = Math.max(1, Number(battle.leverage ?? 100));
     const slPrice = body.slPrice != null ? Number(body.slPrice) : null;
     const tpPrice = body.tpPrice != null ? Number(body.tpPrice) : null;
 
@@ -286,7 +253,6 @@ export async function POST(req: NextRequest) {
         symbol,
         side,
         lot_size: lotSize,
-        leverage: battleLeverage,
         entry_price: entryPrice,
         sl_price: slPrice,
         tp_price: tpPrice,
