@@ -120,7 +120,7 @@ export function AdminCommandDeck({
       });
       const rawText = await res.text(); let data: { ok?: boolean; error?: string; traderPass?: string; spectatorPass?: string; battles?: BattleRow[] } = {}; try { data = rawText ? (JSON.parse(rawText) as { ok?: boolean; error?: string; traderPass?: string; spectatorPass?: string; battles?: BattleRow[] }) : {}; } catch { data = { ok: false, error: rawText || `HTTP ${res.status}` }; }
       const isRowUpdated = Array.isArray(data) ? data.length > 0 : Boolean(data?.ok); if (!res.ok || (!data?.ok && !isRowUpdated)) {
-        setError(data?.error ?? 'Failed to create battle.');
+        setError((data && typeof data === "object" && !Array.isArray(data) && typeof (data as { error?: unknown }).error === "string") ? String((data as { error?: unknown }).error) : `Request failed (HTTP ${res.status})`);
       } else {
         setNotice(`Battle created: ${title} (${leverage}x)`);
         pushAudit('CREATE_DESK', `${title} · ${leverage}x · Fee ${entryFeeBp} / Pool ${prizePoolBp}`);
@@ -180,7 +180,7 @@ export function AdminCommandDeck({
       });
       const rawText = await res.text(); let data: { ok?: boolean; error?: string; traderPass?: string; spectatorPass?: string; battles?: BattleRow[] } = {}; try { data = rawText ? (JSON.parse(rawText) as { ok?: boolean; error?: string; traderPass?: string; spectatorPass?: string; battles?: BattleRow[] }) : {}; } catch { data = { ok: false, error: rawText || `HTTP ${res.status}` }; }
       const isRowUpdated = Array.isArray(data) ? data.length > 0 : Boolean(data?.ok); if (!res.ok || (!data?.ok && !isRowUpdated)) {
-        setError(data?.error ?? 'Failed to rotate passcodes.');
+        setError((data && typeof data === "object" && !Array.isArray(data) && typeof (data as { error?: unknown }).error === "string") ? String((data as { error?: unknown }).error) : `Request failed (HTTP ${res.status})`);
       } else {
         setNotice(`Rotated passes -> Trader: ${data.traderPass} | Watch: ${data.spectatorPass}`);
         pushAudit('ROTATE_PASS', `${battleId} -> ${data.traderPass}/${data.spectatorPass}`);
@@ -203,7 +203,7 @@ export function AdminCommandDeck({
       });
       const rawText = await res.text(); let data: { ok?: boolean; error?: string; traderPass?: string; spectatorPass?: string; battles?: BattleRow[] } = {}; try { data = rawText ? (JSON.parse(rawText) as { ok?: boolean; error?: string; traderPass?: string; spectatorPass?: string; battles?: BattleRow[] }) : {}; } catch { data = { ok: false, error: rawText || `HTTP ${res.status}` }; }
       const isRowUpdated = Array.isArray(data) ? data.length > 0 : Boolean(data?.ok); if (!res.ok || (!data?.ok && !isRowUpdated)) {
-        setError(data?.error ?? `${action} failed`);
+        setError((data && typeof data === "object" && !Array.isArray(data) && typeof (data as { error?: unknown }).error === "string") ? String((data as { error?: unknown }).error) : `Request failed (HTTP ${res.status})`);
       } else {
         setNotice(`${action} completed for ${battleId}`);
         pushAudit(action, battleId);
@@ -241,7 +241,7 @@ export function AdminCommandDeck({
         data = { ok: false, error: rawText || `HTTP ${res.status}` };
       }
       const isRowUpdated = Array.isArray(data) ? data.length > 0 : Boolean(data?.ok); if (!res.ok || (!data?.ok && !isRowUpdated)) {
-        setError(data?.error ?? 'Failed to delete battle.');
+        setError((data && typeof data === "object" && !Array.isArray(data) && typeof (data as { error?: unknown }).error === "string") ? String((data as { error?: unknown }).error) : `Request failed (HTTP ${res.status})`);
       } else {
         setNotice(`Deleted battle ${battleId}`);
         pushAudit('DELETE_BATTLE', battleId);
@@ -279,7 +279,7 @@ export function AdminCommandDeck({
         data = { ok: false, error: rawText || `HTTP ${res.status}` };
       }
       const isRowUpdated = Array.isArray(data) ? data.length > 0 : Boolean(data?.ok); if (!res.ok || (!data?.ok && !isRowUpdated)) {
-        setError(data?.error ?? 'Failed to update visibility.');
+        setError((data && typeof data === "object" && !Array.isArray(data) && typeof (data as { error?: unknown }).error === "string") ? String((data as { error?: unknown }).error) : `Request failed (HTTP ${res.status})`);
       } else {
         setNotice(`Visibility set to ${nextVisibility}`);
         pushAudit('VISIBILITY', `${battleId} -> ${nextVisibility}`);
