@@ -1963,7 +1963,7 @@ return (
       return (
         <VipBattleSocialHub
           currentUserId={activeUid || "USER"}
-          currentName={String((me as any)?.displayName || activeEmail || activeUid || "Trader")}
+          currentName={String((me as any)?.kycName || (me as any)?.fullName || (me as any)?.displayName || activeEmail || activeUid || "Trader")}
         />
       );
     })()}
