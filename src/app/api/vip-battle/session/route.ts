@@ -36,7 +36,11 @@ export async function GET(req: NextRequest) {
 
   const [bRes, pRes, eRes] = await Promise.all([
     fetch(`${sb.url}/rest/v1/vip_battles?id=eq.${encodeURIComponent(battleId)}`, { headers: sb.headers, cache: 'no-store' }),
-    fetch(`${sb.url}/rest/v1/vip_participants?battle_id=eq.${encodeURIComponent(battleId)}`, { headers: sb.headers, cache: 'no-store' }),
+    const existingRes = await fetch(
+      `${sb.url}/rest/v1/vip_participants?battle_id=eq.${encodeURIComponent(battleId)}&user_id=eq.${encodeURIComponent(userId)}&role=eq.${resolvedRole}`,
+      { headers: sb.headers, cache: 'no-store' }
+    );
+    const existingRows = existingRes.ok ? await existingRes.json() : [];
     fetch(`${sb.url}/rest/v1/vip_battle_events?battle_id=eq.${encodeURIComponent(battleId)}&order=created_at.desc&limit=30`, {
       headers: sb.headers,
       cache: 'no-store',
