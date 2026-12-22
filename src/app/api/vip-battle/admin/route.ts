@@ -48,8 +48,8 @@ export async function GET(req: NextRequest) {
     fetch(`${sb.url}/rest/v1/vip_battles?order=created_at.desc`, { headers: sb.headers, cache: 'no-store' }),
     fetch(`${sb.url}/rest/v1/vip_battle_events?order=created_at.desc&limit=50`, { headers: sb.headers, cache: 'no-store' }),
   ]);
-  const battles = bRes.ok ? await safeJson(bRes, []) : [];
-  const events = eRes.ok ? await safeJson(eRes, []) : [];
+  const battles = bRes.ok ? await safeJson<Array<Record<string, any>>>(bRes, []) : [];
+  const events = eRes.ok ? await safeJson<Array<Record<string, any>>>(eRes, []) : [];
   return NextResponse.json({ ok: true, battles, events });
 }
 
@@ -133,7 +133,7 @@ export async function POST(req: NextRequest) {
       body: JSON.stringify(payload),
     });
         return NextResponse.json({ ok: false, error: await res.text() }, { status: 400 });
-    const [created] = await safeJson(res, []);
+    const [created] = await safeJson<Array<Record<string, any>>>(res, []);
     await logEvent(id, 'CREATE', `Created VIP battle "${payload.title}" (${mode}, ${visibility}).`);
     return NextResponse.json({ ok: true, battle: created });
   }
@@ -145,7 +145,7 @@ export async function POST(req: NextRequest) {
     headers: sb.headers,
     cache: 'no-store',
   });
-  const rows = getRes.ok ? await safeJson(getRes, []) : [];
+  const rows = getRes.ok ? await safeJson<Array<Record<string, any>>>(getRes, []) : [];
   const current = rows?.[0];
   if (!current) {
     return NextResponse.json({ ok: false, error: 'Battle not found.' }, { status: 404 });
@@ -176,7 +176,7 @@ export async function POST(req: NextRequest) {
       headers: sb.headers,
       body: JSON.stringify(patch),
     });
-    const [updated] = await safeJson(res, []);
+    const [updated] = await safeJson<Array<Record<string, any>>>(res, []);
     await logEvent(battleId, 'EDIT_RULES', 'Updated pre-start rules & battle settings.');
     return NextResponse.json({ ok: true, battle: updated });
   }
@@ -202,7 +202,7 @@ export async function POST(req: NextRequest) {
       headers: sb.headers,
       body: JSON.stringify(patch),
     });
-    const [updated] = await safeJson(res, []);
+    const [updated] = await safeJson<Array<Record<string, any>>>(res, []);
     await logEvent(battleId, nextStatus === 'LIVE' ? 'START' : nextStatus === 'ROUND_FREEZE' ? 'ROUND_FREEZE' : 'SETTLE', `Status -> ${nextStatus}`);
     return NextResponse.json({ ok: true, battle: updated });
   }
@@ -219,7 +219,7 @@ export async function POST(req: NextRequest) {
         updated_at: nowIso,
       }),
     });
-    const [updated] = await safeJson(res, []);
+    const [updated] = await safeJson<Array<Record<string, any>>>(res, []);
     await logEvent(battleId, 'CLOSE', 'Closed battle and set visibility to ADMIN.');
     return NextResponse.json({ ok: true, battle: updated });
   }
@@ -315,7 +315,7 @@ export async function PATCH(req: NextRequest) {
 
       return NextResponse.json({ ok: false, error: await res.text() }, { status: 400 });
 
-  const rows = await safeJson(res, []).catch(() => []);
+  const rows = await safeJson<Array<Record<string, any>>>(res, []).catch(() => []);
   await fetch(`${sb!.url}/rest/v1/vip_battle_events`, {
     method: 'POST',
     headers: { ...sb!.headers, Prefer: 'return=minimal' },

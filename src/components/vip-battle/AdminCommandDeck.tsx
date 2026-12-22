@@ -150,7 +150,7 @@ export function AdminCommandDeck({
         await loadBattles();
       }
     } catch (e) {
-      setError(extractAdminError(data, res.status, 'Admin action failed'));
+      setError(e instanceof Error ? e.message : String(e || 'Admin action failed'));
     } finally {
       setBusy(false);
     }
