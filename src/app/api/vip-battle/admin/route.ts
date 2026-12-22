@@ -226,3 +226,103 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({ ok: false, error: 'Unsupported action.' }, { status: 400 });
 }
+
+export async function PATCH(req: NextRequest) {
+  const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!authorize(req, body)) {
+    return NextResponse.json(
+      { ok: false, error: 'Forbidden: root admin only (check bp_email/actorEmail).' },
+      { status: 403 }
+    );
+  }
+
+  const sb = getSupabaseAdmin();
+  if (!sb) {
+    return NextResponse.json({ ok: false, error: 'SUPABASE_SERVICE_ROLE_KEY missing.' }, { status: 500 });
+  }
+
+  const battleId = String(body.battleId ?? body.id ?? '').trim();
+  if (!battleId) {
+    return NextResponse.json({ ok: false, error: 'battleId is required.' }, { status: 400 });
+  }
+
+  const action = String(body.action ?? '').toUpperCase();
+  const nowIso = new Date().toISOString();
+
+  if (action === 'ROTATE_PASS') {
+    const suffix = Math.random().toString(36).slice(2, 6).toUpperCase();
+    const traderPass = String(body.traderPass ?? `VIP-T-${suffix}`).trim();
+    const spectatorPass = String(body.spectatorPass ?? `VIP-W-${suffix}`).trim();
+
+    const upd = await fetch(`${sb.url}/rest/v1/vip_battles?id=eq.${encodeURIComponent(battleId)}`, {
+      method: 'PATCH',
+      headers: sb.headers,
+      body: JSON.stringify({
+        trader_pass: traderPass,
+        spectator_pass: spectatorPass,
+        updated_at: nowIso,
+      }),
+    });
+
+    if (!upd.ok) {
+      return NextResponse.json({ ok: false, error: await upd.text() }, { status: 400 });
+    }
+
+    await fetch(`${sb.url}/rest/v1/vip_battle_events`, {
+      method: 'POST',
+      headers: { ...sb.headers, Prefer: 'return=minimal' },
+      body: JSON.stringify({
+        battle_id: battleId,
+        event_type: 'ROTATE_PASS',
+        actor_user_id: 'BP001',
+        message: `Rotated passcodes (${traderPass} / ${spectatorPass}).`,
+        payload: { traderPass, spectatorPass },
+      }),
+    }).catch(() => {});
+
+    return NextResponse.json({ ok: true, traderPass, spectatorPass });
+  }
+
+  const nextStatus = String(body.status ?? '').toUpperCase();
+  const allowedStatuses = ['LOBBY', 'LIVE', 'PAUSED', 'ROUND_FREEZE', 'ENDED'];
+  const patchPayload: Record<string, unknown> = { updated_at: nowIso };
+
+  if (allowedStatuses.includes(nextStatus)) {
+    patchPayload.status = nextStatus;
+    if (nextStatus === 'LIVE') {
+      patchPayload.started_at = nowIso;
+      patchPayload.ends_at =
+        typeof body.endsAt === 'string' && body.endsAt
+          ? body.endsAt
+          : new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    }
+    if (nextStatus === 'ENDED') {
+      patchPayload.ended_at = nowIso;
+    }
+  }
+
+  const res = await fetch(`${sb.url}/rest/v1/vip_battles?id=eq.${encodeURIComponent(battleId)}`, {
+    method: 'PATCH',
+    headers: sb.headers,
+    body: JSON.stringify(patchPayload),
+  });
+
+  if (!res.ok) {
+    return NextResponse.json({ ok: false, error: await res.text() }, { status: 400 });
+  }
+
+  const rows = await res.json().catch(() => []);
+  await fetch(`${sb.url}/rest/v1/vip_battle_events`, {
+    method: 'POST',
+    headers: { ...sb.headers, Prefer: 'return=minimal' },
+    body: JSON.stringify({
+      battle_id: battleId,
+      event_type: 'STATUS_CHANGE',
+      actor_user_id: 'BP001',
+      message: `Status updated to ${nextStatus || 'UPDATED'}.`,
+      payload: patchPayload,
+    }),
+  }).catch(() => {});
+
+  return NextResponse.json({ ok: true, battle: rows?.[0] ?? null });
+}
