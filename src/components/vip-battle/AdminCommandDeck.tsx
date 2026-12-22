@@ -1,3 +1,14 @@
+function computeBattleRemainingSec(battle: { status?: string; ends_at?: string | null; remaining_seconds?: number | null; duration_seconds?: number | null; duration_sec?: number | null } | null): number {
+  if (!battle) return 0;
+  if (battle.status === 'LIVE' && battle.ends_at) {
+    const diff = Math.floor((new Date(battle.ends_at).getTime() - Date.now()) / 1000);
+    if (!Number.isNaN(diff)) return Math.max(0, diff);
+  }
+  if (typeof battle.remaining_seconds === 'number') return Math.max(0, battle.remaining_seconds);
+  if (typeof battle.duration_seconds === 'number') return Math.max(0, battle.duration_seconds);
+  if (typeof battle.duration_sec === 'number') return Math.max(0, battle.duration_sec);
+  return 0;
+}
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
@@ -152,7 +163,7 @@ export function AdminCommandDeck({
       });
       const rawText = await res.text(); let data: { ok?: boolean; error?: string; traderPass?: string; spectatorPass?: string; battles?: BattleRow[] } = {}; try { data = rawText ? (JSON.parse(rawText) as { ok?: boolean; error?: string; traderPass?: string; spectatorPass?: string; battles?: BattleRow[] }) : {}; } catch { data = { ok: false, error: rawText || `HTTP ${res.status}` }; }
       const isRowUpdated = Array.isArray(data) ? data.length > 0 : Boolean(data?.ok); if (!res.ok || (!data?.ok && !isRowUpdated)) {
-        setError(typeof data?.error === 'string' ? data.error : `Failed to set ${status}`);
+        setError(Array.isArray(data) ? null : (typeof (data as { error?: unknown })?.error === 'string' ? String((data as { error?: unknown }).error) : Request failed (HTTP )));
       } else {
         setNotice(`Battle ${battleId} set to ${status}`);
         pushAudit('STATUS_CHANGE', `${battleId} -> ${status}`);
