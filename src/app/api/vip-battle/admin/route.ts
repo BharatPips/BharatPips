@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isRootAdmin, SETTLEMENT_LOCK_SECONDS } from '@/lib/vip-battle/types';
 import { isRootAdmin } from '@/lib/vip-battle/auth';
 
 export const dynamic = 'force-dynamic';
@@ -377,4 +378,12 @@ export async function DELETE(req: NextRequest) {
   }
 
   return NextResponse.json({ ok: true, deletedId: battleId });
+}
+function computeExtendedEndsAt(currentEndsAt: string | null | undefined, addMinutes: number): string {
+  const baseMs = currentEndsAt && !Number.isNaN(Date.parse(currentEndsAt)) ? Math.max(Date.now(), Date.parse(currentEndsAt)) : Date.now();
+  return new Date(baseMs + addMinutes * 60 * 1000).toISOString();
+}
+
+function computeLockEndsAt(): string {
+  return new Date(Date.now() + SETTLEMENT_LOCK_SECONDS * 1000).toISOString();
 }

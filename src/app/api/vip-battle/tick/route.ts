@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { MAX_SL_STRIKES, SETTLEMENT_LOCK_SECONDS, SL_GRACE_SECONDS } from '@/lib/vip-battle/types';
 
 export const dynamic = 'force-dynamic';
 
@@ -182,4 +183,14 @@ export async function POST(req: NextRequest) {
     closedAutoCount,
     snapshotsWritten: snapshotRows.length,
   });
+}
+function isGraceExpired(deadlineIso: string | null | undefined, nowMs = Date.now()): boolean {
+  if (!deadlineIso) return false;
+  const ms = Date.parse(deadlineIso);
+  return !Number.isNaN(ms) && nowMs >= ms;
+}
+
+function nextStrikeState(currentStrikes: number): { strikes: number; breached: boolean; graceSeconds: number } {
+  const strikes = Math.max(0, Number(currentStrikes || 0)) + 1;
+  return { strikes, breached: strikes >= MAX_SL_STRIKES, graceSeconds: SL_GRACE_SECONDS };
 }

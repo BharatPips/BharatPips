@@ -45,3 +45,15 @@ export function isRootAdmin(email?: string | null, userId?: string | null): bool
   const u = String(userId ?? '').trim().toUpperCase();
   return e === ROOT_ADMIN_EMAIL || u === ROOT_ADMIN_ID;
 }
+
+export type AdminBattleAction = 'LIVE' | 'PAUSED' | 'RESUME' | 'EXTEND_5M' | 'EXTEND_15M' | 'LOCKING' | 'ENDED' | 'ROTATE_PASS';
+
+export function normalizeActionStatus(action: string): BattleStatus | null {
+  const a = String(action || '').trim().toUpperCase();
+  if (a === 'LIVE' || a === 'START_LIVE') return 'LIVE';
+  if (a === 'PAUSED' || a === 'PAUSE') return 'PAUSED';
+  if (a === 'RESUME') return 'LIVE';
+  if (a === 'LOCKING' || a === 'LOCK_10S') return 'LOCKING';
+  if (a === 'ENDED' || a === 'END' || a === 'SETTLE') return 'ENDED';
+  return null;
+}
