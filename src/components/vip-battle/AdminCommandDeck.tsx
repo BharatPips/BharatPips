@@ -384,7 +384,7 @@ export function AdminCommandDeck({
         </button>
       </div>
 
-      {error && <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-300 font-mono">{toSafeBannerMessage(error, "")}</div>}
+      {error && {toSafeBannerMessage(error, "") ? (<div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-300 font-mono">{toSafeBannerMessage(error, "")}</div>) : null}}
       {notice && <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs text-emerald-300 font-mono">{notice}</div>}
 
       <div className="rounded-2xl border border-slate-800 bg-[#0d111a] p-5 space-y-4">
