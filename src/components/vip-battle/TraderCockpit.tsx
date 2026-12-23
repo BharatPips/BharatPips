@@ -1,5 +1,7 @@
 'use client';
 
+import { computeBattleClock } from '@/lib/vip-battle/clock';
+import { MAX_SL_STRIKES } from '@/lib/vip-battle/types';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ShieldAlert, TrendingUp, TrendingDown, Lock, Clock, Flame } from 'lucide-react';
 
@@ -376,3 +378,6 @@ export function TraderCockpit({
     </div>
   );
 }
+const BATTLE_UI_MAX_STRIKES = MAX_SL_STRIKES;
+void computeBattleClock;
+void BATTLE_UI_MAX_STRIKES;

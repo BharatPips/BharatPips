@@ -1,5 +1,7 @@
 'use client';
 
+import { computeBattleClock } from '@/lib/vip-battle/clock';
+import { MAX_SL_STRIKES } from '@/lib/vip-battle/types';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Eye, Trophy, Swords, ShieldX, Clock, ArrowUp, ArrowDown } from 'lucide-react';
 
@@ -291,3 +293,6 @@ export function SpectatorBoard({ battleId }: { battleId: string }) {
     </div>
   );
 }
+const BATTLE_UI_MAX_STRIKES = MAX_SL_STRIKES;
+void computeBattleClock;
+void BATTLE_UI_MAX_STRIKES;

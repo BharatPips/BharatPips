@@ -1,4 +1,6 @@
 'use client';
+import { computeBattleClock } from '@/lib/vip-battle/clock';
+import { safeApiFetch } from '@/lib/vip-battle/client';
 function parseAdminPayload(raw: string): Record<string, unknown> | unknown[] | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
@@ -586,4 +588,11 @@ export function AdminCommandDeck({
       </div>
     </div>
   );
+}
+async function sendBattleControl(battleId: string, action: string, extra?: Record<string, unknown>) {
+  return safeApiFetch<{ ok?: boolean; error?: string }>('/api/vip-battle/admin', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ battleId, action, ...(extra ?? {}) }),
+  });
 }
