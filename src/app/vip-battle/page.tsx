@@ -80,6 +80,7 @@ interface BattleSummary {
   rule_template?: string;
   seat_cap: number;
   leverage?: number;
+  max_leverage?: number;
   max_drawdown_pct?: number;
   duration_minutes?: number;
   symbols: string[];
