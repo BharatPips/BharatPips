@@ -1,11 +1,11 @@
-export interface SafeApiResult<T> {
+export interface ApiResponse<T> {
   ok: boolean;
   status: number;
   data: T | null;
   error: string | null;
 }
 
-export async function safeApiFetch<T>(url: string, init?: RequestInit): Promise<SafeApiResult<T>> {
+export async function vipApi<T>(url: string, init?: RequestInit): Promise<ApiResponse<T>> {
   try {
     const res = await fetch(url, { cache: 'no-store', credentials: 'include', ...init });
     const raw = await res.text().catch(() => '');
@@ -19,29 +19,22 @@ export async function safeApiFetch<T>(url: string, init?: RequestInit): Promise<
     }
 
     if (!res.ok) {
-      const objError =
+      const msg =
         parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-          ? (parsed as { error?: unknown; message?: unknown }).error ?? (parsed as { message?: unknown }).message
-          : null;
-      const msg = typeof objError === 'string' && objError.trim() ? objError.trim() : `Request failed (${res.status})`;
-      return { ok: false, status: res.status, data: null, error: msg };
+          ? String((parsed as { error?: unknown; message?: unknown }).error ?? (parsed as { message?: unknown }).message ?? '')
+          : '';
+      return { ok: false, status: res.status, data: null, error: msg.trim() || `Request failed (${res.status})` };
     }
 
-    if (Array.isArray(parsed)) {
-      return { ok: true, status: res.status, data: parsed as unknown as T, error: null };
-    }
-
-    if (parsed && typeof parsed === 'object') {
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
       const obj = parsed as { ok?: unknown; error?: unknown };
       if (obj.ok === false) {
-        const msg = typeof obj.error === 'string' && obj.error.trim() ? obj.error.trim() : `Action failed (${res.status})`;
-        return { ok: false, status: res.status, data: parsed as T, error: msg };
+        return { ok: false, status: res.status, data: parsed as T, error: String(obj.error ?? 'Action failed') };
       }
-      return { ok: true, status: res.status, data: parsed as T, error: null };
     }
 
-    return { ok: true, status: res.status, data: null, error: null };
-  } catch (err) {
-    return { ok: false, status: 0, data: null, error: err instanceof Error ? err.message : 'Network error' };
+    return { ok: true, status: res.status, data: (parsed as T) ?? null, error: null };
+  } catch (e) {
+    return { ok: false, status: 0, data: null, error: e instanceof Error ? e.message : 'Network error' };
   }
 }

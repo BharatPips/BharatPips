@@ -47,3 +47,8 @@ button:not(:disabled):active,
   transform: scale(0.98);
   transition: transform 80ms ease-out;
 }
+
+/* bp-clean-brand-guard */
+img, svg { -webkit-user-drag: none; user-select: none; }
+[data-brand-logo], [data-brand-logo] * { caret-color: transparent; outline: none; }
+[data-nextjs-toast], [data-nextjs-dev-overlay], nextjs-portal { display: none !important; }

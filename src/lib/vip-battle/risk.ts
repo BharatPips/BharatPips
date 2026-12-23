@@ -1,57 +1,58 @@
-export type OrderExecutionMode = 'MARKET' | 'LIMIT';
-export type TradeSide = 'BUY' | 'SELL';
+import { clampLeverage, OrderType, TradeSide } from './types';
 
-export interface RiskPreviewInput {
+export interface BrokerPreviewInput {
   side: TradeSide;
-  mode: OrderExecutionMode;
+  orderType: OrderType;
   marketPrice: number;
-  limitPrice?: number;
+  targetPrice?: number | null;
   quantity: number;
-  leverage: number;
+  battleLeverage: number;
   contractMultiplier?: number;
   stopLoss?: number | null;
   takeProfit?: number | null;
+  availableBalanceInr?: number;
 }
 
-export interface RiskPreviewOutput {
+export interface BrokerPreviewOutput {
+  effectiveLeverage: number;
   entryPrice: number;
-  notionalValue: number;
-  requiredMargin: number;
-  estLoss: number | null;
-  estProfit: number | null;
-  rrRatio: string;
+  notionalInr: number;
+  requiredMarginInr: number;
+  marginOk: boolean;
+  estLossInr: number | null;
+  estProfitInr: number | null;
+  rrLabel: string;
 }
 
-export function computeTradeRiskPreview(input: RiskPreviewInput): RiskPreviewOutput {
+export function computeBrokerPreview(input: BrokerPreviewInput): BrokerPreviewOutput {
+  const effectiveLeverage = clampLeverage(input.battleLeverage, 100);
   const qty = Math.max(0, Number(input.quantity || 0));
-  const lev = Math.max(1, Number(input.leverage || 1));
   const mult = Math.max(1, Number(input.contractMultiplier || 1));
   const entryPrice =
-    input.mode === 'LIMIT' && input.limitPrice && input.limitPrice > 0
-      ? Number(input.limitPrice)
+    input.orderType !== 'MARKET' && input.targetPrice && input.targetPrice > 0
+      ? Number(input.targetPrice)
       : Math.max(0, Number(input.marketPrice || 0));
 
-  const notionalValue = entryPrice * qty * mult;
-  const requiredMargin = notionalValue / lev;
+  const notionalInr = entryPrice * qty * mult;
+  const requiredMarginInr = notionalInr / effectiveLeverage;
+  const avail = typeof input.availableBalanceInr === 'number' ? input.availableBalanceInr : Infinity;
+  const marginOk = requiredMarginInr <= avail;
 
   const dir = input.side === 'BUY' ? 1 : -1;
+  const estLossInr =
+    input.stopLoss && input.stopLoss > 0 && entryPrice > 0
+      ? Number(Math.max(0, (entryPrice - input.stopLoss) * dir * qty * mult).toFixed(2))
+      : null;
 
-  let estLoss: number | null = null;
-  if (typeof input.stopLoss === 'number' && Number.isFinite(input.stopLoss) && input.stopLoss > 0 && entryPrice > 0) {
-    const rawLoss = (entryPrice - input.stopLoss) * dir * qty * mult;
-    estLoss = Number(Math.max(0, rawLoss).toFixed(2));
-  }
+  const estProfitInr =
+    input.takeProfit && input.takeProfit > 0 && entryPrice > 0
+      ? Number(Math.max(0, (input.takeProfit - entryPrice) * dir * qty * mult).toFixed(2))
+      : null;
 
-  let estProfit: number | null = null;
-  if (typeof input.takeProfit === 'number' && Number.isFinite(input.takeProfit) && input.takeProfit > 0 && entryPrice > 0) {
-    const rawProfit = (input.takeProfit - entryPrice) * dir * qty * mult;
-    estProfit = Number(Math.max(0, rawProfit).toFixed(2));
-  }
-
-  const rrRatio =
-    estLoss && estLoss > 0 && estProfit !== null
-      ? `1:${(estProfit / estLoss).toFixed(2)}`
+  const rrLabel =
+    estLossInr && estLossInr > 0 && estProfitInr !== null
+      ? `1:${(estProfitInr / estLossInr).toFixed(2)}`
       : '?';
 
-  return { entryPrice, notionalValue, requiredMargin, estLoss, estProfit, rrRatio };
+  return { effectiveLeverage, entryPrice, notionalInr, requiredMarginInr, marginOk, estLossInr, estProfitInr, rrLabel };
 }
