@@ -135,6 +135,7 @@ export function TraderCockpit({ battleId, userId = 'TRADER-01' }: Props) {
       availableBalanceInr: portfolio.freeMargin,
     });
 
+    if (currentPreview.requiredMarginInr > portfolio.freeMargin) { setStatusMsg('Insufficient free margin for this quantity.'); return; }
     const res = await vipApi<{ trade?: LivePositionRow }>('/api/vip-battle/session', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

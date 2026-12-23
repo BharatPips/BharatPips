@@ -24,11 +24,10 @@ export function BattleLiveChart({ symbol, prices, stopLoss, takeProfit }: Props)
 
     for (let i = 0; i < series.length; i += bucketSize) {
       const slice = series.slice(i, i + bucketSize);
-      const open = slice[0];
       const close = slice[slice.length - 1];
       const high = Math.max(...slice);
       const low = Math.min(...slice);
-      const prevClose = list.length ? list[list.length - 1].close : open;
+      const prevClose = list.length ? list[list.length - 1].close : slice[0];
       list.push({
         open: prevClose,
         high: Math.max(high, prevClose, close),
@@ -37,17 +36,14 @@ export function BattleLiveChart({ symbol, prices, stopLoss, takeProfit }: Props)
       });
     }
 
-    const extraLevels = [
+    const extra = [
       ...(typeof stopLoss === 'number' && stopLoss > 0 ? [stopLoss] : []),
       ...(typeof takeProfit === 'number' && takeProfit > 0 ? [takeProfit] : []),
     ];
-    const allPrices = [...series, ...extraLevels];
-    const rawMin = Math.min(...allPrices);
-    const rawMax = Math.max(...allPrices);
-    const pad = Math.max(0.0001, (rawMax - rawMin) * 0.12);
-    const minVal = rawMin - pad;
-    const maxVal = rawMax + pad;
-
+    const all = [...series, ...extra];
+    const rawMin = Math.min(...all);
+    const rawMax = Math.max(...all);
+    const pad = Math.max(0.0001, (rawMax - rawMin) * 0.14);
     const first = series[0];
     const last = series[series.length - 1];
     const pct = first > 0 ? ((last - first) / first) * 100 : 0;
@@ -55,16 +51,16 @@ export function BattleLiveChart({ symbol, prices, stopLoss, takeProfit }: Props)
     return {
       candles: list,
       lastPrice: last,
-      minP: minVal,
-      maxP: maxVal,
+      minP: rawMin - pad,
+      maxP: rawMax + pad,
       deltaPct: pct,
       isUp: last >= first,
     };
   }, [prices, stopLoss, takeProfit]);
 
-  const W = 640;
-  const H = 220;
-  const AXIS_W = 68;
+  const W = 680;
+  const H = 230;
+  const AXIS_W = 74;
   const PLOT_W = W - AXIS_W;
   const decimals = symbol === 'EURUSD' ? 5 : 2;
 
@@ -73,7 +69,7 @@ export function BattleLiveChart({ symbol, prices, stopLoss, takeProfit }: Props)
     return H - ((val - minP) / span) * (H - 28) - 14;
   };
 
-  const gridLevels = [0.15, 0.35, 0.55, 0.75, 0.9].map((ratio) => {
+  const gridLevels = [0.15, 0.35, 0.55, 0.75, 0.92].map((ratio) => {
     const p = maxP - (maxP - minP) * ratio;
     return { y: toY(p), label: p.toFixed(decimals) };
   });
@@ -96,8 +92,7 @@ export function BattleLiveChart({ symbol, prices, stopLoss, takeProfit }: Props)
         </div>
       </div>
 
-      <svg viewBox={'0 0 ' + W + ' ' + H} className="h-52 w-full">
-        {/* Horizontal Grid + Right Price Axis */}
+      <svg viewBox={'0 0 ' + W + ' ' + H} className="h-56 w-full">
         {gridLevels.map((g, idx) => (
           <g key={idx}>
             <line x1="0" x2={PLOT_W} y1={g.y} y2={g.y} stroke="#1e293b" strokeWidth="1" strokeDasharray="3 3" />
@@ -107,7 +102,6 @@ export function BattleLiveChart({ symbol, prices, stopLoss, takeProfit }: Props)
           </g>
         ))}
 
-        {/* OHLC Candlesticks */}
         {candles.map((c, i) => {
           const cx = i * stepW + stepW / 2;
           const bull = c.close >= c.open;
@@ -125,14 +119,12 @@ export function BattleLiveChart({ symbol, prices, stopLoss, takeProfit }: Props)
           );
         })}
 
-        {/* Current Market Price Line + Tag */}
         <line x1="0" x2={PLOT_W} y1={toY(lastPrice)} y2={toY(lastPrice)} stroke={isUp ? '#34d399' : '#fb7185'} strokeWidth="1" strokeDasharray="4 4" />
         <rect x={PLOT_W + 2} y={toY(lastPrice) - 8} width={AXIS_W - 4} height="16" rx="3" fill={isUp ? '#059669' : '#e11d48'} />
         <text x={PLOT_W + 6} y={toY(lastPrice) + 3} fill="#ffffff" fontSize="10" fontWeight="bold" fontFamily="monospace">
           {lastPrice.toFixed(decimals)}
         </text>
 
-        {/* SL Line */}
         {typeof stopLoss === 'number' && stopLoss > 0 && (
           <g>
             <line x1="0" x2={PLOT_W} y1={toY(stopLoss)} y2={toY(stopLoss)} stroke="#fb7185" strokeDasharray="5 4" strokeWidth="1.5" />
@@ -142,7 +134,6 @@ export function BattleLiveChart({ symbol, prices, stopLoss, takeProfit }: Props)
           </g>
         )}
 
-        {/* TP Line */}
         {typeof takeProfit === 'number' && takeProfit > 0 && (
           <g>
             <line x1="0" x2={PLOT_W} y1={toY(takeProfit)} y2={toY(takeProfit)} stroke="#38bdf8" strokeDasharray="5 4" strokeWidth="1.5" />
