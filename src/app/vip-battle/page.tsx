@@ -9,16 +9,91 @@ import { BattleChatDrawer, type BattleMessage, type ChatRole } from "@/component
 const OWNER_IDS = new Set(["BP001"]);
 const OWNER_EMAILS = new Set(["bharatpipsofficial@gmail.com"]);
 
+const RULE_TEMPLATES = {
+  SCALP_VIP: {
+    label: "Scalp VIP (Fast)",
+    leverage: 100,
+    maxDrawdownPct: 8,
+    dailyLossLimitPct: 4,
+    minLot: 0.05,
+    maxLot: 15,
+    maxOpenPositions: 12,
+    marginCallPct: 80,
+    stopOutPct: 50,
+    durationMinutes: 60,
+    seatCap: 30,
+    symbols: ["XAUUSD", "XAGUSD", "BTCUSD", "ETHUSD"],
+  },
+  PROP_CHALLENGE: {
+    label: "Prop Funded Rules",
+    leverage: 30,
+    maxDrawdownPct: 10,
+    dailyLossLimitPct: 5,
+    minLot: 0.01,
+    maxLot: 5,
+    maxOpenPositions: 6,
+    marginCallPct: 85,
+    stopOutPct: 60,
+    durationMinutes: 1440,
+    seatCap: 50,
+    symbols: ["XAUUSD", "EURUSD", "GBPUSD", "BTCUSD"],
+  },
+  ULTRA_LEVERAGE: {
+    label: "High Volatility Arena",
+    leverage: 200,
+    maxDrawdownPct: 15,
+    dailyLossLimitPct: 8,
+    minLot: 0.1,
+    maxLot: 25,
+    maxOpenPositions: 20,
+    marginCallPct: 75,
+    stopOutPct: 40,
+    durationMinutes: 180,
+    seatCap: 100,
+    symbols: ["BTCUSD", "ETHUSD", "US30", "NAS100", "XAUUSD"],
+  },
+  SAFE_SWING: {
+    label: "Conservative Swing",
+    leverage: 10,
+    maxDrawdownPct: 6,
+    dailyLossLimitPct: 3,
+    minLot: 0.01,
+    maxLot: 2,
+    maxOpenPositions: 4,
+    marginCallPct: 90,
+    stopOutPct: 70,
+    durationMinutes: 4320,
+    seatCap: 20,
+    symbols: ["EURUSD", "GBPUSD", "USDJPY", "XAUUSD"],
+  },
+} as const;
+
+const LEVERAGE_PRESETS = [1, 5, 10, 20, 30, 50, 100, 200, 500];
+const ALL_SYMBOLS = ["BTCUSD", "ETHUSD", "XAUUSD", "XAGUSD", "EURUSD", "GBPUSD", "USDJPY", "US30", "NAS100"];
+
 interface BattleSummary {
   id: string;
+  battle_code?: string;
   title: string;
   status: "LOBBY" | "LIVE" | "PAUSED" | "LOCKING" | "ENDED";
+  visibility?: string;
+  rule_template?: string;
   seat_cap: number;
+  leverage?: number;
+  max_drawdown_pct?: number;
+  duration_minutes?: number;
   symbols: string[];
   starting_capital_inr: number;
 }
 
 type BattleView = "JOIN" | "ADMIN" | "TRADER" | "SPECTATOR";
+
+function genPass(prefix: string) {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let code = "";
+  for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+  return `${prefix}-${code}`;
+}
 
 export default function VipBattlePage({
   currentUserId = "BP001",
@@ -28,8 +103,7 @@ export default function VipBattlePage({
   currentUserEmail?: string;
 }) {
   const cleanId = currentUserId.replace(/^#/, "").toUpperCase();
-  const isOwnerAdmin =
-    OWNER_IDS.has(cleanId) || OWNER_EMAILS.has(currentUserEmail.trim().toLowerCase());
+  const isOwnerAdmin = OWNER_IDS.has(cleanId) || OWNER_EMAILS.has(currentUserEmail.trim().toLowerCase());
 
   const [battles, setBattles] = useState<BattleSummary[]>([]);
   const [battleId, setBattleId] = useState<string>("");
@@ -40,15 +114,31 @@ export default function VipBattlePage({
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Admin battle creator form state
+  // Full Admin Builder State
+  const [ruleTemplate, setRuleTemplate] = useState<string>("SCALP_VIP");
   const [title, setTitle] = useState("");
-  const [traderPass, setTraderPass] = useState("");
-  const [spectatorPass, setSpectatorPass] = useState("");
-  const [seatCap, setSeatCap] = useState(25);
+  const [description, setDescription] = useState("");
+  const [traderPass, setTraderPass] = useState(() => genPass("TRD"));
+  const [spectatorPass, setSpectatorPass] = useState(() => genPass("SPC"));
+  const [visibility, setVisibility] = useState<"PUBLIC" | "PRIVATE">("PUBLIC");
+  const [seatCap, setSeatCap] = useState(30);
+  const [spectatorCap, setSpectatorCap] = useState(200);
   const [startingCapitalInr, setStartingCapitalInr] = useState(100000);
-  const [maxLeverage, setMaxLeverage] = useState(20);
-  const [maxDrawdownPct, setMaxDrawdownPct] = useState(10);
-  const [isPublic, setIsPublic] = useState(true);
+  const [leverage, setLeverage] = useState(100);
+  const [maxDrawdownPct, setMaxDrawdownPct] = useState(8);
+  const [dailyLossLimitPct, setDailyLossLimitPct] = useState(4);
+  const [minLot, setMinLot] = useState(0.05);
+  const [maxLot, setMaxLot] = useState(15);
+  const [maxOpenPositions, setMaxOpenPositions] = useState(12);
+  const [marginCallPct, setMarginCallPct] = useState(80);
+  const [stopOutPct, setStopOutPct] = useState(50);
+  const [durationMinutes, setDurationMinutes] = useState(60);
+  const [entryFeeInr, setEntryFeeInr] = useState(0);
+  const [prizePoolInr, setPrizePoolInr] = useState(0);
+  const [allowHedging, setAllowHedging] = useState(true);
+  const [allowChatTraders, setAllowChatTraders] = useState(true);
+  const [allowChatSpectators, setAllowChatSpectators] = useState(true);
+  const [hideLiveTrades, setHideLiveTrades] = useState(true);
   const [symbols, setSymbols] = useState<string[]>(["BTCUSD", "ETHUSD", "XAUUSD", "XAGUSD"]);
 
   const [joinedCount, setJoinedCount] = useState(0);
@@ -62,6 +152,23 @@ export default function VipBattlePage({
   const [messages, setMessages] = useState<BattleMessage[]>([]);
 
   const selectedBattle = battles.find((b) => b.id === battleId) ?? null;
+
+  function applyTemplate(key: keyof typeof RULE_TEMPLATES) {
+    const t = RULE_TEMPLATES[key];
+    setRuleTemplate(key);
+    setLeverage(t.leverage);
+    setMaxDrawdownPct(t.maxDrawdownPct);
+    setDailyLossLimitPct(t.dailyLossLimitPct);
+    setMinLot(t.minLot);
+    setMaxLot(t.maxLot);
+    setMaxOpenPositions(t.maxOpenPositions);
+    setMarginCallPct(t.marginCallPct);
+    setStopOutPct(t.stopOutPct);
+    setDurationMinutes(t.durationMinutes);
+    setSeatCap(t.seatCap);
+    setSymbols([...t.symbols]);
+    setStatusMsg(`Template applied: ${t.label}`);
+  }
 
   async function loadBattles() {
     setErrorMsg(null);
@@ -162,13 +269,29 @@ export default function VipBattlePage({
       },
       body: JSON.stringify({
         title,
+        description,
+        ruleTemplate,
+        visibility,
         traderPass,
         spectatorPass,
         seatCap,
+        spectatorCap,
         startingCapitalInr,
-        maxLeverage,
+        leverage,
         maxDrawdownPct,
-        isPublic,
+        dailyLossLimitPct,
+        minLot,
+        maxLot,
+        maxOpenPositions,
+        marginCallPct,
+        stopOutPct,
+        durationMinutes,
+        entryFeeInr,
+        prizePoolInr,
+        allowHedging,
+        allowChatTraders,
+        allowChatSpectators,
+        hideLiveTrades,
         symbols,
       }),
     });
@@ -177,10 +300,7 @@ export default function VipBattlePage({
       setErrorMsg(data.error || "BATTLE_CREATE_FAILED");
       return;
     }
-    setStatusMsg(`Battle created: ${data.battle.title}`);
-    setTitle("");
-    setTraderPass("");
-    setSpectatorPass("");
+    setStatusMsg(`Published: ${data.battle.title} (${data.battle.battle_code || data.battle.id}) — Trader: ${traderPass} | Spectator: ${spectatorPass}`);
     setBattleId(data.battle.id);
     await loadBattles();
   }
@@ -273,7 +393,7 @@ export default function VipBattlePage({
             {!battles.length && <option value="">No battles in DB</option>}
             {battles.map((b) => (
               <option key={b.id} value={b.id}>
-                {b.title} ({b.status})
+                {b.title} · {b.visibility || "PUBLIC"} ({b.status})
               </option>
             ))}
           </select>
@@ -310,7 +430,7 @@ export default function VipBattlePage({
           <input
             value={passcode}
             onChange={(e) => setPasscode(e.target.value)}
-            placeholder="Trader or Spectator Pass"
+            placeholder="Trader or Spectator Passcode"
             className="w-full rounded-lg border border-white/15 bg-[#090D14] px-3 py-2 text-sm"
           />
           <input
@@ -332,47 +452,173 @@ export default function VipBattlePage({
 
       {view === "ADMIN" && isOwnerAdmin && (
         <div className="space-y-4">
-          <form onSubmit={handleCreateBattle} className="grid grid-cols-1 gap-3 rounded-2xl border border-white/10 bg-[#0E131B] p-5 md:grid-cols-3">
-            <h2 className="text-sm font-bold text-cyan-300 md:col-span-3">Create Public / Private VIP Battle</h2>
-            <input
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Battle Title (e.g. Gold Scalpers Arena)"
-              className="rounded-lg border border-white/15 bg-[#090D14] px-3 py-2 text-xs"
-            />
-            <input
-              value={traderPass}
-              onChange={(e) => setTraderPass(e.target.value)}
-              placeholder="Trader Passcode (min 4 chars)"
-              className="rounded-lg border border-white/15 bg-[#090D14] px-3 py-2 text-xs"
-            />
-            <input
-              value={spectatorPass}
-              onChange={(e) => setSpectatorPass(e.target.value)}
-              placeholder="Spectator Passcode (min 4 chars)"
-              className="rounded-lg border border-white/15 bg-[#090D14] px-3 py-2 text-xs"
-            />
-            <input type="number" value={seatCap} onChange={(e) => setSeatCap(Number(e.target.value))} placeholder="Seat Cap" className="rounded-lg border border-white/15 bg-[#090D14] px-3 py-2 text-xs" />
-            <input type="number" value={startingCapitalInr} onChange={(e) => setStartingCapitalInr(Number(e.target.value))} placeholder="Starting Capital INR" className="rounded-lg border border-white/15 bg-[#090D14] px-3 py-2 text-xs" />
-            <input type="number" value={maxLeverage} onChange={(e) => setMaxLeverage(Number(e.target.value))} placeholder="Max Leverage" className="rounded-lg border border-white/15 bg-[#090D14] px-3 py-2 text-xs" />
-            <input type="number" value={maxDrawdownPct} onChange={(e) => setMaxDrawdownPct(Number(e.target.value))} placeholder="Max Drawdown %" className="rounded-lg border border-white/15 bg-[#090D14] px-3 py-2 text-xs" />
-            <div className="flex flex-wrap gap-2 text-xs">
-              {(["BTCUSD", "ETHUSD", "XAUUSD", "XAGUSD"] as const).map((sym) => (
-                <button
-                  key={sym}
-                  type="button"
-                  onClick={() => setSymbols((prev) => (prev.includes(sym) ? prev.filter((x) => x !== sym) : [...prev, sym]))}
-                  className={`rounded px-2 py-1 ${symbols.includes(sym) ? "bg-cyan-400 text-slate-950 font-bold" : "border border-white/15"}`}
-                >
-                  {sym}
-                </button>
-              ))}
+          <form onSubmit={handleCreateBattle} className="space-y-4 rounded-2xl border border-white/10 bg-[#0E131B] p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-cyan-300">Pro VIP Battle Builder (Templates + Rules + Passcodes)</h2>
+              <div className="flex flex-wrap gap-1.5">
+                {(Object.keys(RULE_TEMPLATES) as Array<keyof typeof RULE_TEMPLATES>).map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => applyTemplate(k)}
+                    className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
+                      ruleTemplate === k ? "bg-amber-400 text-slate-950" : "border border-white/15 text-slate-200"
+                    }`}
+                  >
+                    {RULE_TEMPLATES[k].label}
+                  </button>
+                ))}
+              </div>
             </div>
-            <label className="flex items-center gap-2 text-xs">
-              <input type="checkbox" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} />
-              Public Battle (visible in lobby)
+
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+              <label className="space-y-1 text-xs">
+                <span className="text-slate-400">Battle Title</span>
+                <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. BharatPips Gold Arena" className="w-full rounded-lg border border-white/15 bg-[#090D14] px-3 py-2 text-sm" />
+              </label>
+
+              <label className="space-y-1 text-xs">
+                <span className="flex items-center justify-between text-slate-400">
+                  <span>Trader Passcode</span>
+                  <button type="button" onClick={() => setTraderPass(genPass("TRD"))} className="text-cyan-300 underline">Auto</button>
+                </span>
+                <input value={traderPass} onChange={(e) => setTraderPass(e.target.value)} className="w-full rounded-lg border border-white/15 bg-[#090D14] px-3 py-2 font-mono text-sm" />
+              </label>
+
+              <label className="space-y-1 text-xs">
+                <span className="flex items-center justify-between text-slate-400">
+                  <span>Spectator Passcode</span>
+                  <button type="button" onClick={() => setSpectatorPass(genPass("SPC"))} className="text-purple-300 underline">Auto</button>
+                </span>
+                <input value={spectatorPass} onChange={(e) => setSpectatorPass(e.target.value)} className="w-full rounded-lg border border-white/15 bg-[#090D14] px-3 py-2 font-mono text-sm" />
+              </label>
+            </div>
+
+            <label className="block space-y-1 text-xs">
+              <span className="text-slate-400">Battle Description / Announcement</span>
+              <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Rules, timing, settlement notes..." className="w-full rounded-lg border border-white/15 bg-[#090D14] px-3 py-2 text-sm" />
             </label>
-            <button type="submit" className="rounded-lg bg-emerald-400 py-2 text-xs font-bold text-slate-950 md:col-span-3">
+
+            <div className="space-y-1.5 text-xs">
+              <span className="text-slate-400">Leverage Presets (1x – 500x)</span>
+              <div className="flex flex-wrap gap-1.5">
+                {LEVERAGE_PRESETS.map((lev) => (
+                  <button
+                    key={lev}
+                    type="button"
+                    onClick={() => setLeverage(lev)}
+                    className={`rounded-md px-2.5 py-1 font-mono ${leverage === lev ? "bg-cyan-400 font-bold text-slate-950" : "border border-white/15"}`}
+                  >
+                    {lev}x
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+              <label className="space-y-1 text-xs">
+                <span className="text-slate-400">Visibility</span>
+                <select value={visibility} onChange={(e) => setVisibility(e.target.value as "PUBLIC" | "PRIVATE")} className="w-full rounded-lg border border-white/15 bg-[#090D14] px-3 py-2 text-sm">
+                  <option value="PUBLIC">PUBLIC (Lobby)</option>
+                  <option value="PRIVATE">PRIVATE (Invite/Pass)</option>
+                </select>
+              </label>
+              <label className="space-y-1 text-xs">
+                <span className="text-slate-400">Trader Seat Cap</span>
+                <input type="number" value={seatCap} onChange={(e) => setSeatCap(Number(e.target.value))} className="w-full rounded-lg border border-white/15 bg-[#090D14] px-3 py-2 text-sm" />
+              </label>
+              <label className="space-y-1 text-xs">
+                <span className="text-slate-400">Spectator Cap</span>
+                <input type="number" value={spectatorCap} onChange={(e) => setSpectatorCap(Number(e.target.value))} className="w-full rounded-lg border border-white/15 bg-[#090D14] px-3 py-2 text-sm" />
+              </label>
+              <label className="space-y-1 text-xs">
+                <span className="text-slate-400">Duration (mins)</span>
+                <input type="number" value={durationMinutes} onChange={(e) => setDurationMinutes(Number(e.target.value))} className="w-full rounded-lg border border-white/15 bg-[#090D14] px-3 py-2 text-sm" />
+              </label>
+
+              <label className="space-y-1 text-xs">
+                <span className="text-slate-400">Starting Capital (INR)</span>
+                <input type="number" value={startingCapitalInr} onChange={(e) => setStartingCapitalInr(Number(e.target.value))} className="w-full rounded-lg border border-white/15 bg-[#090D14] px-3 py-2 text-sm" />
+              </label>
+              <label className="space-y-1 text-xs">
+                <span className="text-slate-400">Max Leverage (x)</span>
+                <input type="number" value={leverage} onChange={(e) => setLeverage(Number(e.target.value))} className="w-full rounded-lg border border-white/15 bg-[#090D14] px-3 py-2 text-sm" />
+              </label>
+              <label className="space-y-1 text-xs">
+                <span className="text-slate-400">Max Drawdown (%)</span>
+                <input type="number" value={maxDrawdownPct} onChange={(e) => setMaxDrawdownPct(Number(e.target.value))} className="w-full rounded-lg border border-white/15 bg-[#090D14] px-3 py-2 text-sm" />
+              </label>
+              <label className="space-y-1 text-xs">
+                <span className="text-slate-400">Daily Loss Limit (%)</span>
+                <input type="number" value={dailyLossLimitPct} onChange={(e) => setDailyLossLimitPct(Number(e.target.value))} className="w-full rounded-lg border border-white/15 bg-[#090D14] px-3 py-2 text-sm" />
+              </label>
+
+              <label className="space-y-1 text-xs">
+                <span className="text-slate-400">Min Lot</span>
+                <input type="number" step="0.01" value={minLot} onChange={(e) => setMinLot(Number(e.target.value))} className="w-full rounded-lg border border-white/15 bg-[#090D14] px-3 py-2 text-sm" />
+              </label>
+              <label className="space-y-1 text-xs">
+                <span className="text-slate-400">Max Lot</span>
+                <input type="number" step="0.01" value={maxLot} onChange={(e) => setMaxLot(Number(e.target.value))} className="w-full rounded-lg border border-white/15 bg-[#090D14] px-3 py-2 text-sm" />
+              </label>
+              <label className="space-y-1 text-xs">
+                <span className="text-slate-400">Max Open Positions</span>
+                <input type="number" value={maxOpenPositions} onChange={(e) => setMaxOpenPositions(Number(e.target.value))} className="w-full rounded-lg border border-white/15 bg-[#090D14] px-3 py-2 text-sm" />
+              </label>
+              <label className="space-y-1 text-xs">
+                <span className="text-slate-400">Margin Call / Stop-Out %</span>
+                <div className="grid grid-cols-2 gap-1">
+                  <input type="number" value={marginCallPct} onChange={(e) => setMarginCallPct(Number(e.target.value))} className="w-full rounded-lg border border-white/15 bg-[#090D14] px-2 py-2 text-sm" />
+                  <input type="number" value={stopOutPct} onChange={(e) => setStopOutPct(Number(e.target.value))} className="w-full rounded-lg border border-white/15 bg-[#090D14] px-2 py-2 text-sm" />
+                </div>
+              </label>
+
+              <label className="space-y-1 text-xs">
+                <span className="text-slate-400">Entry Fee (INR)</span>
+                <input type="number" value={entryFeeInr} onChange={(e) => setEntryFeeInr(Number(e.target.value))} className="w-full rounded-lg border border-white/15 bg-[#090D14] px-3 py-2 text-sm" />
+              </label>
+              <label className="space-y-1 text-xs">
+                <span className="text-slate-400">Prize Pool (INR)</span>
+                <input type="number" value={prizePoolInr} onChange={(e) => setPrizePoolInr(Number(e.target.value))} className="w-full rounded-lg border border-white/15 bg-[#090D14] px-3 py-2 text-sm" />
+              </label>
+            </div>
+
+            <div className="space-y-1.5 text-xs">
+              <span className="text-slate-400">Allowed Symbols</span>
+              <div className="flex flex-wrap gap-1.5">
+                {ALL_SYMBOLS.map((sym) => (
+                  <button
+                    key={sym}
+                    type="button"
+                    onClick={() => setSymbols((prev) => (prev.includes(sym) ? prev.filter((x) => x !== sym) : [...prev, sym]))}
+                    className={`rounded-md px-2.5 py-1 font-mono ${symbols.includes(sym) ? "bg-emerald-400 font-bold text-slate-950" : "border border-white/15"}`}
+                  >
+                    {sym}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 text-xs md:grid-cols-4">
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={allowHedging} onChange={(e) => setAllowHedging(e.target.checked)} />
+                Allow Hedging
+              </label>
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={allowChatTraders} onChange={(e) => setAllowChatTraders(e.target.checked)} />
+                Trader Room Chat
+              </label>
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={allowChatSpectators} onChange={(e) => setAllowChatSpectators(e.target.checked)} />
+                Spectator Room Chat
+              </label>
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={hideLiveTrades} onChange={(e) => setHideLiveTrades(e.target.checked)} />
+                Hide Live Trades (Anti-Copy)
+              </label>
+            </div>
+
+            <button type="submit" className="w-full rounded-lg bg-emerald-400 py-2.5 text-xs font-bold text-slate-950">
               Publish Battle to DB
             </button>
           </form>
