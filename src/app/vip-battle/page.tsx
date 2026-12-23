@@ -332,6 +332,57 @@ export default function VipBattlePage({
     await loadRoomData(battleId);
   }
 
+  async function handleSaveRules() {
+    if (!battleId) return;
+    await handleAdminAction("UPDATE_RULES", {
+      title,
+      description,
+      visibility,
+      seatCap,
+      spectatorCap,
+      startingCapitalInr,
+      leverage,
+      maxDrawdownPct,
+      dailyLossLimitPct,
+      minLot,
+      maxLot,
+      maxOpenPositions,
+      marginCallPct,
+      stopOutPct,
+      durationMinutes,
+      entryFeeInr,
+      prizePoolInr,
+      allowHedging,
+      allowChatTraders,
+      allowChatSpectators,
+      hideLiveTrades,
+    });
+  }
+
+  async function handleDeleteBattle(targetId: string) {
+    if (!targetId) return;
+    setErrorMsg(null);
+    setStatusMsg(null);
+    const res = await fetch("/api/vip-battle/admin", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-bp-user-id": cleanId,
+        "x-bp-email": currentUserEmail,
+      },
+      body: JSON.stringify({ action: "DELETE", battleId: targetId }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setErrorMsg(data.error || "Delete failed.");
+      return;
+    }
+    setStatusMsg("Battle archived and deleted from DB.");
+    const nextList = battles.filter((b) => b.id !== targetId);
+    setBattles(nextList);
+    setBattleId(nextList[0]?.id ?? "");
+  }
+
   async function handleAdminAction(action: string, payload?: Record<string, unknown>) {
     setErrorMsg(null);
     setStatusMsg(null);
@@ -622,6 +673,39 @@ export default function VipBattlePage({
               Publish Battle to DB
             </button>
           </form>
+
+          <div className="rounded-2xl border border-white/10 bg-[#0E131B] p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-cyan-300">Manage Battles (DB)</h3>
+              <div className="flex flex-wrap gap-2 text-xs">
+                <button type="button" onClick={handleSaveRules} className="rounded-lg bg-cyan-400 px-3 py-1.5 font-bold text-slate-950">
+                  Save Rules to DB
+                </button>
+                <button type="button" onClick={() => handleAdminAction("ROTATE_PASS", { traderPass, spectatorPass })} className="rounded-lg bg-amber-400 px-3 py-1.5 font-bold text-slate-950">
+                  Rotate Passcodes
+                </button>
+                {battleId && (
+                  <button type="button" onClick={() => handleDeleteBattle(battleId)} className="rounded-lg bg-rose-500 px-3 py-1.5 font-bold text-white">
+                    Delete Selected Battle
+                  </button>
+                )}
+              </div>
+            </div>
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+              {battles.map((b) => (
+                <div key={b.id} className="flex items-center justify-between rounded-xl border border-white/10 bg-[#090D14] px-3 py-2 text-xs">
+                  <div>
+                    <p className="font-semibold text-slate-100">{b.title}</p>
+                    <p className="font-mono text-[11px] text-slate-400">{b.status} · {b.visibility || "PUBLIC"} · {b.leverage ?? b.max_leverage ?? 20}x</p>
+                  </div>
+                  <div className="flex gap-1.5">
+                    <button type="button" onClick={() => setBattleId(b.id)} className="rounded border border-white/15 px-2 py-1">Select</button>
+                    <button type="button" onClick={() => handleDeleteBattle(b.id)} className="rounded bg-rose-600/80 px-2 py-1 font-semibold text-white">Delete</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
 
           {selectedBattle && (
             <AdminBuilder

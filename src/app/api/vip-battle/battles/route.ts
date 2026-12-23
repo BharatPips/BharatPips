@@ -13,7 +13,7 @@ export async function GET() {
     .from("vip_battles")
     .select("*")
     .order("created_at", { ascending: false })
-    .limit(50);
+    .limit(100);
 
   if (error) {
     return NextResponse.json({ error: error.message || "BATTLES_QUERY_FAILED", battles: [] }, { status: 500 });
@@ -40,6 +40,10 @@ export async function POST(req: NextRequest) {
   const traderPass = String(body?.traderPass ?? "").trim();
   const spectatorPass = String(body?.spectatorPass ?? "").trim();
 
+  if (title.length < 3 || traderPass.length < 4 || spectatorPass.length < 4) {
+    return NextResponse.json({ error: "TITLE_AND_PASSCODES_REQUIRED" }, { status: 400 });
+  }
+
   const seatCap = Math.min(500, Math.max(2, Number(body?.seatCap ?? 25)));
   const spectatorCap = Math.min(5000, Math.max(10, Number(body?.spectatorCap ?? 200)));
   const startingCapitalInr = Math.max(10000, Number(body?.startingCapitalInr ?? 100000));
@@ -54,13 +58,8 @@ export async function POST(req: NextRequest) {
   const durationMinutes = Math.min(10080, Math.max(5, Number(body?.durationMinutes ?? 120)));
   const entryFeeInr = Math.max(0, Number(body?.entryFeeInr ?? 0));
   const prizePoolInr = Math.max(0, Number(body?.prizePoolInr ?? 0));
-
   const visibility = body?.visibility === "PRIVATE" ? "PRIVATE" : "PUBLIC";
   const isPublic = visibility === "PUBLIC";
-  const allowHedging = Boolean(body?.allowHedging ?? true);
-  const allowChatTraders = Boolean(body?.allowChatTraders ?? true);
-  const allowChatSpectators = Boolean(body?.allowChatSpectators ?? true);
-  const hideLiveTrades = Boolean(body?.hideLiveTrades ?? true);
 
   const allowedSyms = ["BTCUSD", "ETHUSD", "XAUUSD", "XAGUSD", "EURUSD", "GBPUSD", "USDJPY", "US30", "NAS100"];
   const rawSymbols = Array.isArray(body?.symbols) ? body.symbols : ["BTCUSD", "ETHUSD", "XAUUSD", "XAGUSD"];
@@ -68,13 +67,9 @@ export async function POST(req: NextRequest) {
     .map((s: unknown) => String(s).toUpperCase().trim())
     .filter((s: string) => allowedSyms.includes(s));
 
-  if (title.length < 3 || traderPass.length < 4 || spectatorPass.length < 4) {
-    return NextResponse.json({ error: "TITLE_AND_PASSCODES_REQUIRED" }, { status: 400 });
-  }
-
   const battleCode = `VIP-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
 
-  const payload = {
+  const fullPayload: Record<string, unknown> = {
     battle_code: battleCode,
     title,
     description,
@@ -97,27 +92,47 @@ export async function POST(req: NextRequest) {
     duration_minutes: durationMinutes,
     entry_fee_inr: entryFeeInr,
     prize_pool_inr: prizePoolInr,
-    allow_hedging: allowHedging,
-    allow_chat_traders: allowChatTraders,
-    allow_chat_spectators: allowChatSpectators,
-    hide_live_trades: hideLiveTrades,
+    allow_hedging: Boolean(body?.allowHedging ?? true),
+    allow_chat_traders: Boolean(body?.allowChatTraders ?? true),
+    allow_chat_spectators: Boolean(body?.allowChatSpectators ?? true),
+    hide_live_trades: Boolean(body?.hideLiveTrades ?? true),
+    rules_locked: false,
     symbols: symbols.length ? symbols : ["XAUUSD"],
     trader_pass: traderPass,
-    trader_pass_hash: traderPass,
     spectator_pass: spectatorPass,
+    trader_pass_hash: traderPass,
     spectator_pass_hash: spectatorPass,
     pass_version: 1,
     created_by: auth.actorId,
   };
 
-  const { data, error } = await supabase
-    .from("vip_battles")
-    .insert(payload)
-    .select("*")
-    .single();
+  let { data, error } = await supabase.from("vip_battles").insert(fullPayload).select("*").single();
 
+  // Fallback if an older DB lacks optional columns
   if (error) {
-    return NextResponse.json({ error: error.message || "BATTLE_CREATE_FAILED" }, { status: 500 });
+    const minimalPayload: Record<string, unknown> = {
+      title,
+      status: "LOBBY",
+      seat_cap: seatCap,
+      starting_capital_inr: startingCapitalInr,
+      max_leverage: leverage,
+      max_drawdown_pct: maxDrawdownPct,
+      is_public: isPublic,
+      symbols: symbols.length ? symbols : ["XAUUSD"],
+      trader_pass: traderPass,
+      spectator_pass: spectatorPass,
+      trader_pass_hash: traderPass,
+      spectator_pass_hash: spectatorPass,
+      pass_version: 1,
+      created_by: auth.actorId,
+    };
+    const retry = await supabase.from("vip_battles").insert(minimalPayload).select("*").single();
+    data = retry.data;
+    error = retry.error;
+  }
+
+  if (error || !data) {
+    return NextResponse.json({ error: error?.message || "BATTLE_CREATE_FAILED" }, { status: 500 });
   }
 
   await supabase.from("vip_battle_audit_logs").insert({
