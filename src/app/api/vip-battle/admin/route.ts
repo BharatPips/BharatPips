@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { isRootAdmin, SETTLEMENT_LOCK_SECONDS } from '@/lib/vip-battle/types';
+import { SETTLEMENT_LOCK_SECONDS } from '@/lib/vip-battle/types';
 import { isRootAdmin } from '@/lib/vip-battle/auth';
 
 export const dynamic = 'force-dynamic';
