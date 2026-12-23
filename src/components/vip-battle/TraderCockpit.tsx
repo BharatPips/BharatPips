@@ -1,5 +1,6 @@
 'use client';
 
+import { computeTradeRiskPreview, type OrderExecutionMode } from '@/lib/vip-battle/risk';
 import { computeBattleClock } from '@/lib/vip-battle/clock';
 import { MAX_SL_STRIKES } from '@/lib/vip-battle/types';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -381,3 +382,7 @@ export function TraderCockpit({
 const BATTLE_UI_MAX_STRIKES = MAX_SL_STRIKES;
 void computeBattleClock;
 void BATTLE_UI_MAX_STRIKES;
+
+const TRADER_DEFAULT_ORDER_MODE: OrderExecutionMode = 'MARKET';
+void computeTradeRiskPreview;
+void TRADER_DEFAULT_ORDER_MODE;

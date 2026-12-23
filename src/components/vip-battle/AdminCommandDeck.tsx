@@ -1,4 +1,23 @@
 'use client';
+
+function toSafeBannerMessage(val: unknown, fallback = "Action failed"): string {
+  if (Array.isArray(val)) return fallback;
+  if (val && typeof val === "object") {
+    const obj = val as { error?: unknown; message?: unknown };
+    const candidate = obj.error ?? obj.message;
+    if (typeof candidate === "string") {
+      const t = candidate.trim();
+      if (t && !t.startsWith("[") && !t.startsWith("{")) return t.slice(0, 200);
+    }
+    return fallback;
+  }
+  if (typeof val === "string") {
+    const t = val.trim();
+    if (!t || t.startsWith("[") || t.startsWith("{")) return fallback;
+    return t.slice(0, 200);
+  }
+  return fallback;
+}
 import { computeBattleClock } from '@/lib/vip-battle/clock';
 import { safeApiFetch } from '@/lib/vip-battle/client';
 function parseAdminPayload(raw: string): Record<string, unknown> | unknown[] | null {
@@ -365,7 +384,7 @@ export function AdminCommandDeck({
         </button>
       </div>
 
-      {error && <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-300 font-mono">{error}</div>}
+      {error && <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-300 font-mono">{toSafeBannerMessage(error, "Request failed. Refresh and verify battle status.")}</div>}
       {notice && <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs text-emerald-300 font-mono">{notice}</div>}
 
       <div className="rounded-2xl border border-slate-800 bg-[#0d111a] p-5 space-y-4">
