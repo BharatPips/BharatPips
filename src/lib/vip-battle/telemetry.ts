@@ -14,6 +14,7 @@ export interface LivePositionRow {
   markPrice: number;
   stopLoss?: number | null;
   takeProfit?: number | null;
+  exitPrice?: number | null;
   realizedPnl: number;
   openedAt: string;
   closedAt?: string | null;
