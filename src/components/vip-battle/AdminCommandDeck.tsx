@@ -10,6 +10,23 @@ function parseAdminPayload(raw: string): Record<string, unknown> | unknown[] | n
     return { error: trimmed.slice(0, 240) };
   }
 }
+
+function sanitizeUiError(err: unknown, fallback = "Action failed"): string {
+  if (Array.isArray(err)) return fallback;
+  if (err && typeof err === "object") {
+    const msg = (err as { error?: unknown; message?: unknown }).error ?? (err as { message?: unknown }).message;
+    if (typeof msg === "string" && msg.trim() && !msg.trim().startsWith("[") && !msg.trim().startsWith("{")) {
+      return msg.trim();
+    }
+    return fallback;
+  }
+  if (typeof err === "string") {
+    const s = err.trim();
+    if (!s || s.startsWith("[") || s.startsWith("{")) return fallback;
+    return s.slice(0, 180);
+  }
+  return fallback;
+}
 function extractAdminError(payload: unknown, status: number, fallbackLabel: string): string {
   if (typeof payload === 'string') {
     const trimmed = payload.trim();
