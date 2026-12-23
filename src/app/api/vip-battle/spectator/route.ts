@@ -1,69 +1,62 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { getVipSupabase, vipMemoryStore } from '@/lib/vip-battle/db';
-import { clampLeverage } from '@/lib/vip-battle/types';
-
-export const dynamic = 'force-dynamic';
+import { NextRequest, NextResponse } from "next/server";
+import { getVipBattleSupabase } from "@/lib/vip-battle/supabaseAdmin";
+import { sortRankBoard } from "@/lib/vip-battle/rankBoard";
 
 export async function GET(req: NextRequest) {
-  const battleId = req.nextUrl.searchParams.get('battleId') ?? '';
-  const sb = getVipSupabase();
-  let battle: Record<string, any> | null = null;
-  let leaderboard: Array<Record<string, any>> = [];
-  let rawTrades: Array<Record<string, any>> = [];
+  const battleId = (req.nextUrl.searchParams.get("battleId") ?? "").trim();
+  const lastSyncMs = Number(req.nextUrl.searchParams.get("lastSyncMs") ?? "0");
+  if (!battleId) return NextResponse.json({ error: "BATTLE_ID_REQUIRED" }, { status: 400 });
 
-  if (sb && battleId) {
-    const { data: b } = await sb.from('vip_battles').select('*').eq('id', battleId).maybeSingle();
-    if (b) battle = b;
-    const { data: p } = await sb
-      .from('vip_battle_participants')
-      .select('*')
-      .eq('battle_id', battleId)
-      .eq('role', 'TRADER')
-      .order('equity_inr', { ascending: false });
-    if (Array.isArray(p)) {
-      leaderboard = p.map((row: any) => ({
-        userId: row.user_id,
-        displayName: row.display_name ?? row.user_id,
-        equityInr: Number(row.equity_inr ?? 100000),
-        pnlInr: Number(row.pnl_inr ?? 0),
-        slStrikes: Number(row.sl_strikes ?? 0),
-        breached: Boolean(row.breached),
-      }));
-    }
-    const { data: t } = await sb.from('vip_trades').select('*').eq('battle_id', battleId).order('opened_at', { ascending: false }).limit(100);
-    if (Array.isArray(t)) rawTrades = t;
+  const stale = !lastSyncMs || Date.now() - lastSyncMs > 5000;
+  const supabase = getVipBattleSupabase();
+  if (!supabase) {
+    return NextResponse.json({
+      battleId,
+      readOnly: true,
+      throttleMs: 1500,
+      seq: 1,
+      stale,
+      board: [],
+    });
   }
 
-  if (!battle && battleId) {
-    battle = vipMemoryStore.battles.find((b) => String(b.id) === battleId) ?? null;
-  }
-  if (rawTrades.length === 0 && battleId) {
-    rawTrades = vipMemoryStore.trades.filter((t) => String(t.battle_id) === battleId);
-  }
+  const [{ data: battle }, { data: parts }, { count: watchersCount }] = await Promise.all([
+    supabase.from("vip_battles").select("title, status, starting_capital_inr").eq("id", battleId).maybeSingle(),
+    supabase
+      .from("vip_battle_participants")
+      .select("user_id, nickname, equity_inr, status, breached_at, sl_strikes, joined_at")
+      .eq("battle_id", battleId)
+      .eq("role", "TRADER"),
+    supabase
+      .from("vip_battle_participants")
+      .select("id", { count: "exact", head: true })
+      .eq("battle_id", battleId)
+      .eq("role", "SPECTATOR"),
+  ]);
 
-  const lev = clampLeverage(battle?.leverage, 100);
-  const trades = rawTrades.map((row: any) => ({
-    id: String(row.id ?? ''),
-    userId: String(row.user_id ?? 'TRADER-01'),
-    displayName: String(row.display_name ?? row.user_id ?? 'TRADER-01'),
-    symbol: String(row.symbol ?? 'XAUUSD'),
-    side: String(row.side ?? 'BUY').toUpperCase() === 'SELL' ? 'SELL' : 'BUY',
-    orderType: String(row.order_type ?? 'MARKET').toUpperCase(),
-    status: String(row.status ?? 'OPEN').toUpperCase(),
-    quantity: Number(row.quantity ?? 1),
-    leverage: clampLeverage(row.leverage ?? lev, lev),
-    entryPrice: Number(row.entry_price ?? 0),
-    markPrice: Number(row.entry_price ?? 0),
-    exitPrice: row.exit_price != null ? Number(row.exit_price) : null,
-    stopLoss: row.stop_loss != null ? Number(row.stop_loss) : null,
-    takeProfit: row.take_profit != null ? Number(row.take_profit) : null,
-    realizedPnl: Number(row.realized_pnl ?? 0),
-    openedAt: String(row.opened_at ?? new Date().toISOString()),
-    closedAt: row.closed_at ?? null,
-    closedReason: row.closed_reason ?? null,
-    slGraceDeadline: row.sl_grace_deadline ?? null,
-    slStrikes: Number(row.sl_strikes ?? 0),
-  }));
+  const cap = Number(battle?.starting_capital_inr ?? 100000);
+  const board = sortRankBoard(
+    (parts ?? []).map((p) => ({
+      userId: p.user_id,
+      handle: p.nickname,
+      equityInr: Number(p.equity_inr),
+      startingCapitalInr: cap,
+      status: p.status,
+      breachedAtMs: p.breached_at ? new Date(p.breached_at).getTime() : null,
+      slStrikes: p.sl_strikes,
+      qualifiedAtMs: p.joined_at ? new Date(p.joined_at).getTime() : 0,
+    }))
+  );
 
-  return NextResponse.json({ ok: true, battle, leaderboard, trades });
+  return NextResponse.json({
+    battleId,
+    title: battle?.title ?? "VIP Battle",
+    status: battle?.status ?? "LOBBY",
+    readOnly: true,
+    throttleMs: 1500,
+    seq: Math.floor(Date.now() / 1500),
+    stale,
+    watchersCount: watchersCount ?? 0,
+    board,
+  });
 }

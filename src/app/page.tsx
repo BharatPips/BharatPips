@@ -1,11 +1,10 @@
 "use client";
-import { AdminCommandDeck } from '@/components/vip-battle/AdminCommandDeck';
-import { VipBattleSocialHub } from '@/components/vip-battle/VipBattleSocialHub';
 import { AdminAvatar3D, AdminLogoSectionPicker } from "@/components/AdminAvatar3D";
 import { getAdminLogo, isAdminCosmeticOwner, readAdminLogoId, writeAdminLogoId } from "@/lib/adminCosmetics";
 import { getActiveRuleLabels, type CompetitionRulesMap } from "@/lib/competition-rules";
 import { isRootAdminSession } from "@/lib/rootAdmin";
 import React, { useEffect, useState } from "react";
+import VipBattlePage from "@/app/vip-battle/page";
 import {
   Activity,
   Award,
@@ -70,6 +69,25 @@ type NavTab =
   | "vip-battles"
   | "admin";
 
+class VipBattleErrorBoundary extends React.Component<{ children: React.ReactNode }, { error: string | null }> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { error: null };
+  }
+  static getDerivedStateFromError(err: Error) {
+    return { error: err?.message || "Render failed" };
+  }
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="rounded-xl border border-rose-500/50 bg-rose-950/40 p-4 text-xs text-rose-200">
+          VIP Battles error: {this.state.error}
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 export default function BharatPipsApp() {
   const {
     state,
@@ -1938,37 +1956,7 @@ return (
             </div>
           )}
 
-          {tab === "vip-battles" && (
-  <div className="space-y-4">
-    {(() => {
-      const activeUid = String(
-        (me as any)?.userId || (state as any)?.currentUserId || (state as any)?.activeUserId || ""
-      ).trim().toUpperCase();
-      const activeEmail = String(
-        (me as any)?.email || (state as any)?.currentEmail || authEmail || ""
-      ).trim().toLowerCase();
-      const isVipRootAdmin =
-        activeUid === "BP001" &&
-        (activeEmail === "" || activeEmail === "bharatpipsofficial@gmail.com");
-
-      if (isVipRootAdmin) {
-        return (
-          <AdminCommandDeck
-            userEmail={activeEmail || "bharatpipsofficial@gmail.com"}
-            userId="BP001"
-          />
-        );
-      }
-
-      return (
-        <VipBattleSocialHub
-          currentUserId={activeUid || "USER"}
-          currentName={String((me as any)?.kycName || (me as any)?.fullName || (me as any)?.displayName || activeEmail || activeUid || "Trader")}
-        />
-      );
-    })()}
-  </div>
-)}
+          {tab === "vip-battles" && (<VipBattleErrorBoundary><VipBattlePage currentUserId="BP001" /></VipBattleErrorBoundary>)}
 {tab === "battles" && (
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
               <div className="space-y-4">
