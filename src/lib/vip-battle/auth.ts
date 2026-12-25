@@ -1,4 +1,4 @@
-﻿const OWNER_IDS = new Set(["BP001"]);
+const OWNER_IDS = new Set(["BP001"]);
 const OWNER_EMAILS = new Set(["bharatpipsofficial@gmail.com"]);
 
 export function normalizeVipUserId(userId?: string | null): string {
