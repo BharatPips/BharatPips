@@ -57,8 +57,8 @@ export default function VipBattlePage(props: {
 }) {
   
     const [resolvedUser, setResolvedUser] = useState<{ id: string; email: string }>({
-    id: resolvedUser.id,
-    email: resolvedUser.email,
+    id: props.currentUserId ?? "",
+    email: props.currentUserEmail ?? "",
   });
 
   useEffect(() => {
