@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { isVipOwnerAdmin } from "@/lib/vip-battle/auth";
@@ -306,7 +306,7 @@ export default function VipBattlePage(props: {
         <div>
           <h1 className="text-xl font-extrabold text-white">VIP Battles</h1>
           <p className="text-xs text-slate-400">
-            {isAdmin ? "Admin command deck active." : "2-tab lobby: Live/Available & Ended VIP Battles."}
+            {isAdmin ? "{isAdmin ? "Admin command deck active." : "2-tab lobby: Live/Available & Ended VIP Battles."}" : "2-tab lobby: Live/Available & Ended VIP Battles."}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -519,3 +519,4 @@ export default function VipBattlePage(props: {
     </div>
   );
 }
+
