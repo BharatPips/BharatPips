@@ -1,0 +1,3923 @@
+
+==================== D:\bharatpips\src\components\VipBattleArena.tsx ====================
+
+"use client";
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { LiveInrChartTerminal, type ClosedTradeRecord } from "@/components/LiveInrChartTerminal";
+import { DEFAULT_USD_INR, formatInr, type OpenTrade } from "@/lib/tradingEngine";
+
+export interface VipRulesConfig {
+  dailyDrawdown?: { enabled: boolean; limitPct: number };
+  maxDrawdown?: { enabled: boolean; limitPct: number };
+  noHedging?: { enabled: boolean };
+  maxLotSize?: { enabled: boolean; maxLot: number };
+  maxOpenTrades?: { enabled: boolean; maxCount: number };
+  requireSl?: { enabled: boolean };
+}
+
+export interface VipBattleRecord {
+  id: string;
+  title: string;
+  starting_capital: number;
+  leverage: number;
+  duration_minutes: number;
+  rules: VipRulesConfig;
+  status: "LOBBY" | "LIVE" | "ENDED";
+  visibility?: "APP" | "ADMIN" | "BOTH";
+  starts_at: string | null;
+  ends_at: string | null;
+  settled_at: string | null;
+}
+
+export interface VipParticipantRecord {
+  id: string;
+  battle_id: string;
+  user_id: string;
+  display_name: string;
+  role: "TRADER" | "SPECTATOR";
+  status: "ACTIVE" | "BREACHED";
+  breach_reason: string | null;
+  balance: number;
+  floating_pnl_inr: number;
+  realized_pnl_inr: number;
+  equity: number;
+  pnl_pct: number;
+  open_trades_count: number;
+  win_count: number;
+  loss_count: number;
+  final_rank: number | null;
+}
+
+export interface VipTradeRecord {
+  id: string;
+  battle_id: string;
+  participant_id: string;
+  user_id: string;
+  symbol: string;
+  side: "BUY" | "SELL";
+  status: "RUNNING" | "CLOSED";
+  lot_size: number;
+  entry_price: number;
+  exit_price: number | null;
+  floating_pnl_inr: number;
+  realized_pnl_inr: number | null;
+  close_reason: string | null;
+  opened_at: string;
+}
+
+interface Props {
+  userId: string;
+  displayName: string;
+  isAdmin?: boolean;
+  usdInrRate?: number;
+  onNotify?: (msg: string, type?: "ok" | "err") => void;
+}
+
+function vibrate(pattern: number | number[]) {
+  if (typeof window === "undefined" || typeof navigator === "undefined") return;
+  try {
+    if (typeof navigator.vibrate === "function") navigator.vibrate(pattern);
+  } catch {}
+}
+
+function formatCountdown(endsAt: string | null, nowMs: number) {
+  if (!endsAt) return "00:00:00";
+  const diff = Math.max(0, Math.floor((new Date(endsAt).getTime() - nowMs) / 1000));
+  const h = Math.floor(diff / 3600);
+  const m = Math.floor((diff % 3600) / 60);
+  const s = diff % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
+function formatTraderCode(userId?: string, index = 0): string {
+  const raw = String(userId || "").replace(/[^a-zA-Z0-9]/g, "");
+  if (!raw) return `BP${String(index + 1).padStart(3, "0")}`;
+  let sum = 0;
+  for (let i = 0; i < raw.length; i++) sum = (sum * 31 + raw.charCodeAt(i)) % 999;
+  return `BP${String((sum % 999) + 1).padStart(3, "0")}`;
+}
+
+function formatTraderLabel(participant: any, index = 0): string {
+  const code = participant?.trader_code || participant?.code || formatTraderCode(participant?.user_id, index);
+  const name = (participant?.display_name || participant?.full_name || participant?.name || "").trim();
+  const cleanName = name && name.toLowerCase() !== "trader" ? name : "Trader";
+  return `${code} · ${cleanName}`;
+}
+export function VipBattleArena({
+  userId,
+  displayName,
+  isAdmin = false,
+  usdInrRate = DEFAULT_USD_INR,
+  onNotify,
+}: Props) {
+  const [battles, setBattles] = useState<VipBattleRecord[]>([]);
+  const [memberships, setMemberships] = useState<VipParticipantRecord[]>([]);
+  const [selectedBattleId, setSelectedBattleId] = useState<string>("");
+  const [battle, setBattle] = useState<VipBattleRecord | null>(null);
+  const [me, setMe] = useState<VipParticipantRecord | null>(null);
+  const [participants, setParticipants] = useState<VipParticipantRecord[]>([]);
+  const [trades, setTrades] = useState<VipTradeRecord[]>([]);
+  const [selectedSpectatorTraderId, setSelectedSpectatorTraderId] = useState<string>("");
+
+  // Passcode modal
+  const [joinModal, setJoinModal] = useState<{ battleId: string; title: string; role: "TRADER" | "SPECTATOR" } | null>(null);
+  const [passcodeInput, setPasscodeInput] = useState("");
+  const [joinShake, setJoinShake] = useState(false);
+
+  // Admin VIP Builder
+  const [showBuilder, setShowBuilder] = useState(false);
+  const [editingBattleId, setEditingBattleId] = useState<string | null>(null);
+  const [titleInput, setTitleInput] = useState("");
+  const [traderPassInput, setTraderPassInput] = useState("");
+  const [spectatorPassInput, setSpectatorPassInput] = useState("");
+  const [capitalInput, setCapitalInput] = useState("10000");
+  const [leverageInput, setLeverageInput] = useState("10");
+  const [durationInput, setDurationInput] = useState("30");
+  const [visibilityInput, setVisibilityInput] = useState<"APP" | "ADMIN" | "BOTH">("BOTH");
+  const [isSaving, setIsSaving] = useState(false);
+  const [rules, setRules] = useState<VipRulesConfig>({
+    dailyDrawdown: { enabled: true, limitPct: 5 },
+    maxDrawdown: { enabled: true, limitPct: 10 },
+    noHedging: { enabled: true },
+    maxLotSize: { enabled: false, maxLot: 1 },
+    maxOpenTrades: { enabled: false, maxCount: 5 },
+    requireSl: { enabled: false },
+  });
+
+  // Live trading state for VIP Trader
+  const [openTrades, setOpenTrades] = useState<OpenTrade[]>([]);
+  const [closedTrades, setClosedTrades] = useState<ClosedTradeRecord[]>([]);
+  const [breachShake, setBreachShake] = useState(false);
+  const [rankDeltaMap, setRankDeltaMap] = useState<Record<string, "UP" | "DOWN" | "SAME">>({});
+  const prevRanksRef = useRef<Record<string, number>>({});
+  const prevEndedRef = useRef<boolean>(false);
+  const lastTickSecRef = useRef<number>(-1);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  const loadLobby = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/vip-battles?userId=${encodeURIComponent(userId)}&isAdmin=${isAdmin ? "1" : "0"}`, { cache: "no-store" });
+      const data = await res.json().catch(() => null);
+      if (!data?.ok) return;
+      const list: VipBattleRecord[] = Array.isArray(data.battles) ? data.battles : [];
+      const mems: VipParticipantRecord[] = Array.isArray(data.memberships) ? data.memberships : [];
+      setBattles(list);
+      setMemberships(mems);
+      if (!selectedBattleId && list.length > 0) {
+        const preferred = mems[0]?.battle_id || list[0].id;
+        setSelectedBattleId(preferred);
+      }
+    } catch {}
+  }, [userId, selectedBattleId]);
+
+  const loadBattleDetail = useCallback(
+    async (id: string) => {
+      if (!id) return;
+      try {
+        const res = await fetch(
+          `/api/vip-battles?battleId=${encodeURIComponent(id)}&userId=${encodeURIComponent(userId)}`,
+          { cache: "no-store" }
+        );
+        const data = await res.json().catch(() => null);
+        if (!data?.ok) return;
+        setBattle(data.battle);
+        setMe(data.me || null);
+
+        const parts: VipParticipantRecord[] = Array.isArray(data.participants) ? data.participants : [];
+        const tradersOnly = parts
+          .filter((p) => p.role === "TRADER")
+          .sort((a, b) => {
+            if (a.final_rank && b.final_rank) return a.final_rank - b.final_rank;
+            if (a.status !== b.status) return a.status === "ACTIVE" ? -1 : 1;
+            return Number(b.equity || 0) - Number(a.equity || 0);
+          });
+
+        const nextDeltas: Record<string, "UP" | "DOWN" | "SAME"> = {};
+        tradersOnly.forEach((p, idx) => {
+          const rank = idx + 1;
+          const prev = prevRanksRef.current[p.user_id];
+          if (prev !== undefined && prev !== rank) {
+            nextDeltas[p.user_id] = rank < prev ? "UP" : "DOWN";
+            if (p.user_id === userId && rank < prev) vibrate([15, 25, 35]);
+          } else {
+            nextDeltas[p.user_id] = "SAME";
+          }
+          prevRanksRef.current[p.user_id] = rank;
+        });
+        setRankDeltaMap(nextDeltas);
+        setParticipants(parts);
+
+        const tList: VipTradeRecord[] = Array.isArray(data.trades) ? data.trades : [];
+        setTrades(tList);
+
+        if (!selectedSpectatorTraderId && tradersOnly[0]) {
+          setSelectedSpectatorTraderId(tradersOnly[0].user_id);
+        }
+
+        if (data.battle?.status === "ENDED" && !prevEndedRef.current) {
+          prevEndedRef.current = true;
+          vibrate([30, 40, 30, 40, 80]);
+        }
+      } catch {}
+    },
+    [userId, selectedSpectatorTraderId]
+  );
+
+  useEffect(() => {
+    void loadLobby();
+  }, [loadLobby]);
+
+  useEffect(() => {
+    if (!selectedBattleId) return;
+    prevEndedRef.current = false;
+    void loadBattleDetail(selectedBattleId);
+    const iv = window.setInterval(() => {
+      void loadBattleDetail(selectedBattleId);
+    }, 1800);
+  
+
+
+  return () => window.clearInterval(iv);
+  }, [selectedBattleId, loadBattleDetail]);
+
+  // Live countdown + final 10s haptic tick
+  useEffect(() => {
+    const iv = window.setInterval(() => {
+      const cur = Date.now();
+      setNowMs(cur);
+      if (battle?.status === "LIVE" && battle.ends_at) {
+        const remSec = Math.max(0, Math.floor((new Date(battle.ends_at).getTime() - cur) / 1000));
+        if (remSec > 0 && remSec <= 10 && remSec !== lastTickSecRef.current) {
+          lastTickSecRef.current = remSec;
+          vibrate(12);
+        }
+        if (remSec === 0 && selectedBattleId) {
+          void loadBattleDetail(selectedBattleId);
+        }
+      }
+    }, 500);
+    return () => window.clearInterval(iv);
+  }, [battle?.status, battle?.ends_at, selectedBattleId, loadBattleDetail]);
+
+  const handleJoinSubmit = async () => {
+    if (!joinModal) return;
+    vibrate(18);
+    const res = await fetch("/api/vip-battles", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "JOIN",
+        battleId: joinModal.battleId,
+        userId,
+        displayName,
+        role: joinModal.role,
+        passcode: passcodeInput.trim(),
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!data?.ok) {
+      vibrate([60, 30, 60]);
+      setJoinShake(true);
+      window.setTimeout(() => setJoinShake(false), 380);
+      onNotify?.(data?.error || "Invalid passcode", "err");
+      return;
+    }
+    vibrate([25, 40, 25]);
+    setJoinModal(null);
+    setPasscodeInput("");
+    setSelectedBattleId(joinModal.battleId);
+    onNotify?.(`Joined ${joinModal.title} as ${joinModal.role}`, "ok");
+    await loadLobby();
+    await loadBattleDetail(joinModal.battleId);
+  };
+
+  const handleSaveBattle = async () => {
+    if (isSaving) return;
+    setIsSaving(true);
+    vibrate(20);
+    const payload = editingBattleId
+      ? {
+          action: "UPDATE_RULES",
+          battleId: editingBattleId,
+          title: titleInput,
+          traderPass: traderPassInput || undefined,
+          spectatorPass: spectatorPassInput || undefined,
+          startingCapital: Number(capitalInput) || 10000,
+          leverage: Number(leverageInput) || 10,
+          durationMinutes: Number(durationInput) || 30,
+          visibility: visibilityInput,
+          rules,
+        }
+      : {
+          action: "CREATE",
+          adminId: userId,
+          title: titleInput,
+          traderPass: traderPassInput,
+          spectatorPass: spectatorPassInput,
+          startingCapital: Number(capitalInput) || 10000,
+          leverage: Number(leverageInput) || 10,
+          durationMinutes: Number(durationInput) || 30,
+          visibility: visibilityInput,
+          rules,
+        };
+
+    const res = await fetch("/api/vip-battles", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!data?.ok) {
+      setIsSaving(false);
+      vibrate([60, 30, 60]);
+      onNotify?.(data?.error || "Could not save VIP battle", "err");
+      return;
+    }
+    vibrate([25, 40, 25]);
+    setShowBuilder(false);
+    setEditingBattleId(null);
+    setIsSaving(false);
+    onNotify?.(editingBattleId ? "VIP rules updated" : "VIP Battle created", "ok");
+    await loadLobby();
+    if (data?.battle?.id) {
+      setSelectedBattleId(data.battle.id);
+      await loadBattleDetail(data.battle.id);
+    }
+  };
+
+  
+  const handleAdminManage = async (
+    action: "CLOSE" | "DELETE" | "SET_VISIBILITY",
+    battleId: string,
+    visibility?: "APP" | "ADMIN" | "BOTH"
+  ) => {
+    if (action === "DELETE" && typeof window !== "undefined") {
+      const ok = window.confirm("Is VIP Battle ko permanently remove karna hai?");
+      if (!ok) return;
+    }
+    vibrate(action === "DELETE" ? [80, 40, 80] : 20);
+    const res = await fetch("/api/vip-battles", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action, battleId, visibility }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!data?.ok) {
+      onNotify?.(data?.error || "Action failed", "err");
+      return;
+    }
+    if (action === "DELETE") {
+      setSelectedBattleId("");
+      setBattle(null);
+      onNotify?.("VIP Battle removed", "ok");
+    } else if (action === "CLOSE") {
+      onNotify?.("VIP Battle closed & hidden from app", "ok");
+    } else {
+      onNotify?.(`Visibility set to ${visibility}`, "ok");
+    }
+    await loadLobby();
+    if (action !== "DELETE") await loadBattleDetail(battleId);
+  };
+
+  const handleAdminAction = async (action: "START" | "END", battleId: string) => {
+    vibrate(action === "START" ? [25, 40, 25] : [80, 40, 80]);
+    const res = await fetch("/api/vip-battles", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action, battleId }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!data?.ok) {
+      onNotify?.(data?.error || "Action failed", "err");
+      return;
+    }
+    onNotify?.(action === "START" ? "VIP Battle is now LIVE" : "VIP Battle settled & locked", "ok");
+    await loadLobby();
+    await loadBattleDetail(battleId);
+  };
+
+  // Sync live trader equity + active rules to server
+  const syncTraderState = useCallback(
+    async (nextOpen: OpenTrade[], nextClosed: ClosedTradeRecord[]) => {
+      if (!battle || battle.status !== "LIVE" || !me || me.role !== "TRADER" || me.status === "BREACHED") return;
+      const realizedInr = nextClosed.reduce((acc, t) => acc + Number(t.realizedPnlInr || 0), 0);
+      const balance = Number(battle.starting_capital) + realizedInr;
+      const res = await fetch("/api/vip-battles", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "SYNC",
+          battleId: battle.id,
+          userId,
+          balance,
+          floatingPnlInr: 0,
+          realizedPnlInr: realizedInr,
+          openTrades: nextOpen.map((t: any) => ({
+            ...t,
+            openedAt: t?.openedAt || t?.opened_at || new Date().toISOString(),
+          })),
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (data?.breached) {
+        vibrate([100, 50, 100, 50, 150]);
+        setBreachShake(true);
+        window.setTimeout(() => setBreachShake(false), 500);
+        setOpenTrades([]);
+        onNotify?.(`BREACHED: ${data.breachReason}`, "err");
+        await loadBattleDetail(battle.id);
+      }
+    },
+    [battle, me, userId, onNotify, loadBattleDetail]
+  );
+
+  const rankedTraders = useMemo(() => {
+    return participants
+      .filter((p) => p.role === "TRADER")
+      .sort((a, b) => {
+        if (a.final_rank && b.final_rank) return a.final_rank - b.final_rank;
+        if (a.status !== b.status) return a.status === "ACTIVE" ? -1 : 1;
+        return Number(b.equity || 0) - Number(a.equity || 0);
+      });
+  }, [participants]);
+  const focusedTrader = useMemo(
+    () => (rankedTraders || []).find((t: any) => t.user_id === selectedSpectatorTraderId) || (rankedTraders || [])[0] || null,
+    [rankedTraders, selectedSpectatorTraderId]
+  );
+
+
+
+  const countdownStr = formatCountdown(battle?.ends_at || null, nowMs);
+  const remSec = battle?.ends_at ? Math.max(0, Math.floor((new Date(battle.ends_at).getTime() - nowMs) / 1000)) : 9999;
+  const isBreachedTrader = me?.role === "TRADER" && me?.status === "BREACHED";
+  const isSpectator = me?.role === "SPECTATOR";
+  const isEnded = battle?.status === "ENDED";
+
+  // BP_LIVE_TELEMETRY_POLL
+  useEffect(() => {
+    if (!selectedBattleId || battle?.status !== "LIVE") return;
+    const iv = window.setInterval(() => {
+      if (typeof loadBattleDetail === "function") {
+        void loadBattleDetail(selectedBattleId);
+      }
+    }, 1200);
+    return () => window.clearInterval(iv);
+  }, [selectedBattleId, battle?.status, loadBattleDetail]);
+
+  const spectatorFocusTrades = useMemo(
+    () => trades.filter((t) => t.user_id === selectedSpectatorTraderId),
+    [trades, selectedSpectatorTraderId]
+  );
+
+  // BP_CLEAN_TELEMETRY_FALLBACK
+  const focusedStats = useMemo(() => {
+    const rawTrades: any[] = Array.isArray(spectatorFocusTrades) ? spectatorFocusTrades : [];
+    const fallbackOpenCount = Number((focusedTrader as any)?.open_trades_count ?? (focusedTrader as any)?.openCount ?? 0);
+    const fallbackWins = Number((focusedTrader as any)?.wins ?? 0);
+    const fallbackLosses = Number((focusedTrader as any)?.losses ?? 0);
+    const list = rawTrades;
+    const openList = list.filter((t: any) => t?.status === "RUNNING");
+    const closedList = list.filter((t: any) => t?.status === "CLOSED");
+    const pnls = closedList.map((t: any) => Number(t?.realized_pnl_inr ?? 0));
+    const wins = pnls.filter((v: number) => v > 0).length;
+    const losses = pnls.filter((v: number) => v < 0).length;
+    const bestTrade = pnls.length ? Math.max(...pnls) : 0;
+    const worstTrade = pnls.length ? Math.min(...pnls) : 0;
+    const avgCloseSec = closedList.length
+      ? Math.round(
+          closedList.reduce((acc: number, t: any) => {
+            const a = t?.opened_at ? new Date(t.opened_at).getTime() : 0;
+            const b = t?.closed_at ? new Date(t.closed_at).getTime() : Date.now();
+            return acc + (a && b && b >= a ? (b - a) / 1000 : 0);
+          }, 0) / closedList.length
+        )
+      : 0;
+    const openCount = openList.length || (closedList.length === 0 ? fallbackOpenCount : 0);
+    const winsFinal = wins || (closedList.length === 0 ? fallbackWins : 0);
+    const lossesFinal = losses || (closedList.length === 0 ? fallbackLosses : 0);
+    const total = Math.max(list.length, openCount + winsFinal + lossesFinal);
+    return { total, openCount, closedCount: closedList.length, wins: winsFinal, losses: lossesFinal, bestTrade, worstTrade, avgCloseSec };
+  }, [spectatorFocusTrades]);
+
+  return (
+    <div
+      className={`space-y-4 rounded-3xl border border-amber-400/30 bg-[#07090f] p-4 sm:p-6 text-slate-100 shadow-[0_0_60px_rgba(245,158,11,0.08)] transition-transform ${
+        breachShake ? "animate-bounce" : ""
+      }`}
+    >
+      {/* VIP Arena Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-400/20 pb-4">
+        <div>
+          <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-500/10 px-3 py-0.5 text-[11px] font-mono uppercase tracking-widest text-amber-300">
+            VIP Battle Arena
+          </div>
+          <h2 className="mt-1.5 text-xl sm:text-2xl font-extrabold tracking-tight text-white">
+            {battle ? battle.title : "Live Stage VIP Battles"}
+          </h2>
+          <p className="text-xs text-slate-400">
+            Permanent membership • Separate Trader &amp; Spectator passes • Live equity rank • Auto-breach &amp; auto-settle
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          {battle?.status === "LIVE" && (
+            <div
+              className={`rounded-2xl border px-4 py-2 font-mono text-lg sm:text-xl font-black tracking-wider ${
+                remSec <= 60
+                  ? "border-rose-500/60 bg-rose-950/50 text-rose-300 animate-pulse"
+                  : remSec <= 300
+                  ? "border-amber-400/60 bg-amber-950/40 text-amber-300"
+                  : "border-emerald-400/50 bg-emerald-950/30 text-emerald-300"
+              }`}
+            >
+              {countdownStr}
+            </div>
+          )}
+
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => {
+                vibrate(18);
+                setEditingBattleId(null);
+                setTitleInput("");
+                setTraderPassInput("");
+                setSpectatorPassInput("");
+                setShowBuilder((v) => !v);
+              }}
+              className="rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 px-4 py-2 text-xs font-mono font-bold text-slate-950 active:scale-[0.97] transition"
+            >
+              {showBuilder ? "Close Builder" : "+ Create VIP Battle"}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Permanent "My VIP Battles" Strip + All Battles */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+        <div className="lg:col-span-2 flex flex-wrap gap-2">
+          {battles.map((b) => {
+            const joined = memberships.find((m) => m.battle_id === b.id);
+            const active = b.id === selectedBattleId;
+            return (
+              <button
+                key={b.id}
+                type="button"
+                onClick={() => {
+                  vibrate(14);
+                  setSelectedBattleId(b.id);
+                }}
+                className={`rounded-2xl border px-3.5 py-2.5 text-left transition active:scale-[0.98] ${
+                  active
+                    ? "border-amber-400 bg-amber-500/15 shadow-[0_0_24px_rgba(245,158,11,0.18)]"
+                    : "border-slate-800 bg-[#0d121d] hover:border-amber-400/40"
+                }`}
+              >
+                <div className="flex items-center gap-2 text-xs font-mono font-bold text-white">
+                  <span>{b.title}</span>
+                  <span
+                    className={`rounded px-1.5 py-0.5 text-[10px] ${
+                      b.status === "LIVE"
+                        ? "bg-emerald-500/20 text-emerald-300"
+                        : b.status === "ENDED"
+                        ? "bg-slate-700 text-slate-200"
+                        : "bg-amber-500/20 text-amber-300"
+                    }`}
+                  >
+                    {b.status}
+                  </span>
+                  {isAdmin && b.visibility === "ADMIN" && (
+                    <span className="rounded bg-rose-500/20 px-1.5 py-0.5 text-[10px] text-rose-300">ADMIN ONLY</span>
+                  )}
+                </div>
+                <div className="mt-1 text-[11px] font-mono text-amber-200/80">
+                  {joined ? `Saved: ${joined.role}${joined.status === "BREACHED" ? " • BREACHED" : ""}` : "Passcode required"}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Join / Switch Buttons for Selected Battle */}
+        {battle && (
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {(!me || me.role !== "TRADER") && !isEnded && (
+              <button
+                type="button"
+                onClick={() => {
+                  vibrate(18);
+                  setPasscodeInput("");
+                  setJoinModal({ battleId: battle.id, title: battle.title, role: "TRADER" });
+                }}
+                className="rounded-xl border border-amber-400/50 bg-amber-500/15 px-3.5 py-2 text-xs font-mono font-bold text-amber-200 hover:bg-amber-500/25 active:scale-[0.97] transition"
+              >
+                Join as Trader (Pass)
+              </button>
+            )}
+            {(!me || me.role !== "SPECTATOR") && (
+              <button
+                type="button"
+                onClick={() => {
+                  vibrate(18);
+                  setPasscodeInput("");
+                  setJoinModal({ battleId: battle.id, title: battle.title, role: "SPECTATOR" });
+                }}
+                className="rounded-xl border border-sky-400/40 bg-sky-500/10 px-3.5 py-2 text-xs font-mono font-bold text-sky-200 hover:bg-sky-500/20 active:scale-[0.97] transition"
+              >
+                {isBreachedTrader ? "Switch to Spectator" : "Spectator Pass"}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Admin VIP Builder / Pre-Start Rules Editor */}
+      {isAdmin && showBuilder && (
+        <div className="rounded-2xl border border-amber-400/40 bg-[#0d121d] p-4 space-y-3">
+          <div className="text-sm font-bold text-amber-300 font-mono">
+            {editingBattleId ? "Edit VIP Battle Rules (Pre-Start Only)" : "Create VIP Battle & Custom Rules"}
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs font-mono">
+            <input value={titleInput} onChange={(e) => setTitleInput(e.target.value)} placeholder="Battle Title" className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
+            <input value={traderPassInput} onChange={(e) => setTraderPassInput(e.target.value)} placeholder="Trader Passcode" className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
+            <input value={spectatorPassInput} onChange={(e) => setSpectatorPassInput(e.target.value)} placeholder="Spectator Passcode" className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
+            <input type="number" value={capitalInput} onChange={(e) => setCapitalInput(e.target.value)} placeholder="Capital (INR)" className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
+            <input type="number" value={leverageInput} onChange={(e) => setLeverageInput(e.target.value)} placeholder="Leverage" className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
+            <input type="number" value={durationInput} onChange={(e) => setDurationInput(e.target.value)} placeholder="Duration (mins)" className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
+            <select value={visibilityInput} onChange={(e) => setVisibilityInput(e.target.value as "APP" | "ADMIN" | "BOTH")} className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-amber-300">
+              <option value="BOTH">Show: App + Admin (Both)</option>
+              <option value="APP">Show: App Only</option>
+              <option value="ADMIN">Show: Admin Only (Hidden on App)</option>
+            </select>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs font-mono">
+            <label className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950 px-3 py-2">
+              <span className="flex items-center gap-2">
+                <input type="checkbox" checked={Boolean(rules.dailyDrawdown?.enabled)} onChange={(e) => setRules((r) => ({ ...r, dailyDrawdown: { enabled: e.target.checked, limitPct: r.dailyDrawdown?.limitPct ?? 5 } }))} />
+                Daily DD %
+              </span>
+              <input type="number" className="w-16 rounded bg-slate-900 px-2 py-1 text-amber-300" value={rules.dailyDrawdown?.limitPct ?? 5} onChange={(e) => setRules((r) => ({ ...r, dailyDrawdown: { enabled: r.dailyDrawdown?.enabled ?? true, limitPct: Number(e.target.value) || 5 } }))} />
+            </label>
+
+            <label className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950 px-3 py-2">
+              <span className="flex items-center gap-2">
+                <input type="checkbox" checked={Boolean(rules.maxDrawdown?.enabled)} onChange={(e) => setRules((r) => ({ ...r, maxDrawdown: { enabled: e.target.checked, limitPct: r.maxDrawdown?.limitPct ?? 10 } }))} />
+                Max DD %
+              </span>
+              <input type="number" className="w-16 rounded bg-slate-900 px-2 py-1 text-amber-300" value={rules.maxDrawdown?.limitPct ?? 10} onChange={(e) => setRules((r) => ({ ...r, maxDrawdown: { enabled: r.maxDrawdown?.enabled ?? true, limitPct: Number(e.target.value) || 10 } }))} />
+            </label>
+
+            <label className="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-950 px-3 py-2">
+              <input type="checkbox" checked={Boolean(rules.noHedging?.enabled)} onChange={(e) => setRules((r) => ({ ...r, noHedging: { enabled: e.target.checked } }))} />
+              No Hedging
+            </label>
+
+            <label className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950 px-3 py-2">
+              <span className="flex items-center gap-2">
+                <input type="checkbox" checked={Boolean(rules.maxLotSize?.enabled)} onChange={(e) => setRules((r) => ({ ...r, maxLotSize: { enabled: e.target.checked, maxLot: r.maxLotSize?.maxLot ?? 1 } }))} />
+                Max Lot
+              </span>
+              <input type="number" step="0.1" className="w-16 rounded bg-slate-900 px-2 py-1 text-amber-300" value={rules.maxLotSize?.maxLot ?? 1} onChange={(e) => setRules((r) => ({ ...r, maxLotSize: { enabled: r.maxLotSize?.enabled ?? true, maxLot: Number(e.target.value) || 1 } }))} />
+            </label>
+
+            <label className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950 px-3 py-2">
+              <span className="flex items-center gap-2">
+                <input type="checkbox" checked={Boolean(rules.maxOpenTrades?.enabled)} onChange={(e) => setRules((r) => ({ ...r, maxOpenTrades: { enabled: e.target.checked, maxCount: r.maxOpenTrades?.maxCount ?? 5 } }))} />
+                Max Trades
+              </span>
+              <input type="number" className="w-16 rounded bg-slate-900 px-2 py-1 text-amber-300" value={rules.maxOpenTrades?.maxCount ?? 5} onChange={(e) => setRules((r) => ({ ...r, maxOpenTrades: { enabled: r.maxOpenTrades?.enabled ?? true, maxCount: Number(e.target.value) || 5 } }))} />
+            </label>
+
+            <label className="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-950 px-3 py-2">
+              <input type="checkbox" checked={Boolean(rules.requireSl?.enabled)} onChange={(e) => setRules((r) => ({ ...r, requireSl: { enabled: e.target.checked } }))} />
+              Require SL
+            </label>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleSaveBattle}
+            disabled={isSaving}
+            className="rounded-xl bg-amber-400 px-5 py-2 text-xs font-mono font-bold text-slate-950 active:scale-[0.97] disabled:opacity-50"
+          >
+            {isSaving ? "Saving..." : editingBattleId ? "Save Rules" : "Launch VIP Battle"}
+          </button>
+        </div>
+      )}
+
+      {/* Admin Controls for Selected Battle */}
+      {isAdmin && battle && (
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-800 bg-[#0d121d] px-4 py-2.5 text-xs font-mono">
+          <span className="text-amber-300 font-bold">Host Controls:</span>
+          {battle.status === "LOBBY" && (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingBattleId(battle.id);
+                  setTitleInput(battle.title);
+                  setCapitalInput(String(battle.starting_capital));
+                  setLeverageInput(String(battle.leverage));
+                  setDurationInput(String(battle.duration_minutes));
+                  setRules(battle.rules || {});
+                  setShowBuilder(true);
+                }}
+                className="rounded-lg border border-amber-400/40 bg-amber-500/10 px-3 py-1 text-amber-200 active:scale-[0.97]"
+              >
+                Edit Rules
+              </button>
+              <button
+                type="button"
+                onClick={() => handleAdminAction("START", battle.id)}
+                className="rounded-lg bg-emerald-500 px-3 py-1 font-bold text-slate-950 active:scale-[0.97]"
+              >
+                Start Battle
+              </button>
+            </>
+          )}
+
+          <select
+            value={battle.visibility || "BOTH"}
+            onChange={(e) => handleAdminManage("SET_VISIBILITY", battle.id, e.target.value as "APP" | "ADMIN" | "BOTH")}
+            className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-amber-200"
+          >
+            <option value="BOTH">Both (App + Admin)</option>
+            <option value="APP">App</option>
+            <option value="ADMIN">Admin Only</option>
+          </select>
+          <button
+            type="button"
+            onClick={() => handleAdminManage("CLOSE", battle.id)}
+            className="rounded-lg border border-amber-400/40 bg-amber-500/15 px-3 py-1 font-bold text-amber-200 active:scale-[0.97]"
+          >
+            Close
+          </button>
+          <button
+            type="button"
+            onClick={() => handleAdminManage("DELETE", battle.id)}
+            className="rounded-lg border border-rose-500/50 bg-rose-600/20 px-3 py-1 font-bold text-rose-300 active:scale-[0.97]"
+          >
+            Remove
+          </button>
+          {battle.status === "LIVE" && (
+            <button
+              type="button"
+              onClick={() => handleAdminAction("END", battle.id)}
+              className="rounded-lg bg-rose-600 px-3 py-1 font-bold text-white active:scale-[0.97]"
+            >
+              End &amp; Settle Now
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* ENDED VIEW: Only Winner Podium (1st, 2nd, 3rd...) + Frozen Ranks, NO Trading */}
+      {battle && isEnded && (
+        <div className="space-y-4 rounded-2xl border border-amber-400/40 bg-gradient-to-b from-amber-500/10 to-[#0c101a] p-5">
+          <div className="text-center">
+            <div className="text-xs font-mono uppercase tracking-widest text-amber-300">Battle Settled • Trading Locked</div>
+            <h3 className="mt-1 text-2xl font-black text-white">Final VIP Winner Podium</h3>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {rankedTraders.slice(0, 3).map((p, i) => (
+              <div
+                key={p.id}
+                className={`rounded-2xl border p-4 text-center font-mono ${
+                  i === 0
+                    ? "border-amber-400 bg-amber-500/15 shadow-[0_0_30px_rgba(245,158,11,0.2)]"
+                    : i === 1
+                    ? "border-slate-300/50 bg-slate-800/40"
+                    : "border-orange-400/50 bg-orange-950/30"
+                }`}
+              >
+                <div className="text-2xl font-black text-amber-300">#{i + 1}</div>
+                <div className="mt-1 text-base font-bold text-white">{p.display_name}</div>
+                <div className="mt-1 text-sm text-emerald-300">{formatInr(p.equity)}</div>
+                <div className="text-xs text-slate-300">{p.pnl_pct >= 0 ? `+${p.pnl_pct}%` : `${p.pnl_pct}%`}</div>
+              </div>
+            ))}
+          </div>
+
+          <div className="space-y-1.5">
+            {rankedTraders.map((p, i) => (
+              <div
+                key={p.id}
+                className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950/80 px-4 py-2.5 text-xs font-mono"
+              >
+                <div className="flex items-center gap-3">
+                  <span className="font-black text-amber-300">#{p.final_rank || i + 1}</span>
+                  <span className="font-bold text-white">{p.display_name}</span>
+                  {p.status === "BREACHED" && (
+                    <span className="rounded bg-rose-500/20 px-2 py-0.5 text-rose-300">BREACHED</span>
+                  )}
+                </div>
+                <div className="flex items-center gap-4">
+                  <span className="text-slate-300">{formatInr(p.equity)}</span>
+                  <span className={p.pnl_pct >= 0 ? "text-emerald-400 font-bold" : "text-rose-400 font-bold"}>
+                    {p.pnl_pct >= 0 ? `+${p.pnl_pct}%` : `${p.pnl_pct}%`}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* LIVE / LOBBY ARENA */}
+      {battle && !isEnded && (
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+          {/* Left / Main: Trader Terminal OR Spectator Live Board */}
+          <div className="xl:col-span-8 space-y-3">
+            {isBreachedTrader && (
+              <div className="rounded-2xl border border-rose-500/50 bg-rose-950/60 p-4 font-mono space-y-2">
+                <div className="text-sm font-black text-rose-300">ACCOUNT BREACHED — AUTO-EXITED FROM VIP TRADING</div>
+                <div className="text-xs text-rose-100">{me?.breach_reason || "Rule violation detected. Open trades auto-closed."}</div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    vibrate(18);
+                    setPasscodeInput("");
+                    setJoinModal({ battleId: battle.id, title: battle.title, role: "SPECTATOR" });
+                  }}
+                  className="rounded-xl bg-sky-500 px-4 py-2 text-xs font-bold text-slate-950 active:scale-[0.97]"
+                >
+                  Enter Spectator Pass to Watch Live Board
+                </button>
+              </div>
+            )}
+
+            {me?.role === "TRADER" && !isBreachedTrader ? (
+              <LiveInrChartTerminal
+                accountKey={`vip_${battle.id}_${userId}`}
+                accountEnded={battle.status !== "LIVE"}
+                accountLabel={`${battle.title} • ${displayName}`}
+                competitionLabel="VIP Battle"
+                balance={Number(battle.starting_capital || 10000)}
+                leverage={Number(battle.leverage || 10)}
+                usdInrRate={usdInrRate}
+                onTradesChange={(nextOpen, nextClosed) => {
+                  setOpenTrades(nextOpen);
+                  setClosedTrades(nextClosed);
+                  void syncTraderState(nextOpen, nextClosed);
+                }}
+                onNotify={onNotify}
+              />
+            ) : (
+              /* VIP Live Board (Spectator / Lobby Preview) */
+              <div className="rounded-2xl border border-amber-400/25 bg-[#0d121d] p-4 space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="text-xs font-mono uppercase tracking-wider text-amber-300">
+                      {isSpectator ? "Spectator Mode • Trading Disabled" : "VIP Live Board Preview"}
+                    </div>
+                    <h3 className="text-base font-bold text-white">Live Trader Telemetry &amp; Drill-Down</h3>
+                  </div>
+                  <span className="rounded-full bg-emerald-500/15 px-3 py-1 text-[11px] font-mono text-emerald-300">
+                    {rankedTraders.filter((t) => t.status === "ACTIVE").length} Active Traders
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {rankedTraders.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => {
+                        vibrate(12);
+                        setSelectedSpectatorTraderId(t.user_id);
+                      }}
+                      className={`rounded-xl border px-3 py-1.5 text-xs font-mono transition ${
+                        selectedSpectatorTraderId === t.user_id
+                          ? "border-amber-400 bg-amber-500/15 text-amber-200"
+                          : "border-slate-800 bg-slate-950 text-slate-300"
+                      }`}
+                    >
+                      {t.display_name} • {formatInr(t.equity)}
+                    </button>
+                  ))}
+                </div>
+
+                
+                {focusedTrader && (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono">
+                    <div className="rounded-xl border border-slate-800 bg-slate-950 p-2.5">
+                      <div className="text-[10px] text-slate-400">Total / Open / Closed</div>
+                      <div className="font-bold text-white">{focusedStats.total} / <span className="text-amber-300">{focusedStats.openCount}</span> / <span className="text-sky-300">{focusedStats.closedCount}</span></div>
+                    </div>
+                    <div className="rounded-xl border border-slate-800 bg-slate-950 p-2.5">
+                      <div className="text-[10px] text-slate-400">Profit / Loss Trades</div>
+                      <div className="font-bold"><span className="text-emerald-400">{focusedStats.wins}W</span> · <span className="text-rose-400">{focusedStats.losses}L</span></div>
+                    </div>
+                    <div className="rounded-xl border border-slate-800 bg-slate-950 p-2.5">
+                      <div className="text-[10px] text-slate-400">Best / Worst Trade</div>
+                      <div className="font-bold"><span className="text-emerald-400">{formatInr(focusedStats.bestTrade)}</span> / <span className="text-rose-400">{formatInr(focusedStats.worstTrade)}</span></div>
+                    </div>
+                    <div className="rounded-xl border border-slate-800 bg-slate-950 p-2.5">
+                      <div className="text-[10px] text-slate-400">Avg Closing Time</div>
+                      <div className="font-bold text-amber-300">{focusedStats.avgCloseSec}s</div>
+                    </div>
+                  </div>
+                )}
+
+<div className="space-y-2">
+                  {spectatorFocusTrades.length === 0 ? (
+                    <p className="text-xs font-mono text-slate-400">No trade telemetry for selected trader yet.</p>
+                  ) : (
+                    spectatorFocusTrades.map((tr) => (
+                      <div
+                        key={tr.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs font-mono"
+                      >
+                        <div>
+                          <span className={tr.side === "BUY" ? "text-emerald-400 font-bold" : "text-rose-400 font-bold"}>
+                            {tr.side}
+                          </span>{" "}
+                          {tr.lot_size} {tr.symbol} @ {Number(tr.entry_price).toFixed(2)} •{" "}
+                          <span className="text-slate-400">{tr.status}</span>
+                        </div>
+                        <div className={Number(tr.realized_pnl_inr ?? tr.floating_pnl_inr) >= 0 ? "text-emerald-400 font-bold" : "text-rose-400 font-bold"}>
+                          {formatInr(Number(tr.realized_pnl_inr ?? tr.floating_pnl_inr))}
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Right: Dedicated VIP Rank Board (Only VIP Traders, Live Equity) */}
+          <div className="xl:col-span-4 space-y-3">
+            <div className="rounded-2xl border border-amber-400/30 bg-[#0d121d] p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-black uppercase tracking-wider text-amber-300 font-mono">
+                  VIP Rank Board
+                </h3>
+                <span className="text-[11px] font-mono text-slate-400">Live Equity</span>
+              </div>
+
+              <div className="space-y-2">
+                {rankedTraders.length === 0 ? (
+                  <p className="text-xs font-mono text-slate-400">Waiting for VIP traders to join...</p>
+                ) : (
+                  rankedTraders.map((p, idx) => {
+                    const delta = rankDeltaMap[p.user_id];
+                    return (
+                      <div
+                        key={p.id}
+                        onClick={() => { vibrate(12); setSelectedSpectatorTraderId(p.user_id); // BP_RANK_CLICK_SYNC
+    if (selectedBattleId && typeof loadBattleDetail === "function") { void loadBattleDetail(selectedBattleId); } }}
+                        role="button"
+                        tabIndex={0}
+                        className={`cursor-pointer flex items-center justify-between rounded-xl border px-3 py-2.5 text-xs font-mono transition-all duration-300 ${
+                          p.status === "BREACHED"
+                            ? "border-rose-500/40 bg-rose-950/30 opacity-75"
+                            : p.user_id === userId
+                            ? "border-amber-400/60 bg-amber-500/10"
+                            : "border-slate-800 bg-slate-950/80"
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-black text-amber-300">#{idx + 1}</span>
+                            {delta === "UP" && <span className="text-emerald-400">▲</span>}
+                            {delta === "DOWN" && <span className="text-rose-400">▼</span>}
+                            <span className="font-bold text-white truncate">{p.display_name}</span>
+                            {p.status === "BREACHED" && (
+                              <span className="rounded bg-rose-500/25 px-1.5 py-0.5 text-[10px] text-rose-300">
+                                BREACHED
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[10px] text-slate-400">
+                            W:{p.win_count} / L:{p.loss_count} • Open:{p.open_trades_count}
+                          </div>
+                        </div>
+
+                        <div className="text-right">
+                          <div className="font-bold text-white">{formatInr(p.equity)}</div>
+                          <div className={p.pnl_pct >= 0 ? "text-emerald-400" : "text-rose-400"}>
+                            {p.pnl_pct >= 0 ? `+${p.pnl_pct}%` : `${p.pnl_pct}%`}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Passcode Modal */}
+      {joinModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+          <div
+            className={`w-full max-w-sm rounded-2xl border border-amber-400/50 bg-[#0b101b] p-5 space-y-4 ${
+              joinShake ? "animate-bounce" : ""
+            }`}
+          >
+            <div>
+              <div className="text-[11px] font-mono uppercase text-amber-300">VIP Passcode Gate</div>
+              <h4 className="text-lg font-bold text-white">{joinModal.title}</h4>
+              <p className="text-xs text-slate-400">Enter {joinModal.role} passcode to join.</p>
+            </div>
+            <input
+              type="password"
+              value={passcodeInput}
+              onChange={(e) => setPasscodeInput(e.target.value)}
+              placeholder="Enter passcode"
+              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm font-mono text-white"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setJoinModal(null)}
+                className="rounded-xl border border-slate-700 px-4 py-2 text-xs font-mono text-slate-300"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleJoinSubmit}
+                className="rounded-xl bg-amber-400 px-4 py-2 text-xs font-mono font-bold text-slate-950 active:scale-[0.97]"
+              >
+                Unlock {joinModal.role}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+
+
+==================== D:\bharatpips\src\app\vip-battle\page.tsx ====================
+
+"use client";
+
+import { VipBattleArena } from "@/components/VipBattleArena";
+
+export default function VipBattlePage(props: {
+  currentUserId?: string;
+  currentUserEmail?: string;
+}) {
+  const userId = (props.currentUserId || "BP001").replace(/^#/, "").toUpperCase();
+  const displayName =
+    props.currentUserEmail?.split("@")[0] ||
+    (userId === "BP001" ? "BharatPips Admin" : userId);
+
+  return <VipBattleArena userId={userId} displayName={displayName} />;
+}
+
+==================== D:\bharatpips\src\app\vip-battle\[id]\page.tsx ====================
+
+import React from 'react';
+import { TraderCockpit } from '@/components/vip-battle/TraderCockpit';
+
+export default async function VipBattleTraderPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  return <main className="mx-auto max-w-6xl p-4"><TraderCockpit battleId={decodeURIComponent(id)} /></main>;
+}
+
+==================== D:\bharatpips\src\app\vip-battle\[id]\spectate\page.tsx ====================
+
+import React from 'react';
+import { SpectatorBoard } from '@/components/vip-battle/SpectatorBoard';
+
+export default async function VipBattleSpectatorPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  return <main className="mx-auto max-w-6xl p-4"><SpectatorBoard battleId={decodeURIComponent(id)} /></main>;
+}
+
+==================== D:\bharatpips\src\app\api\vip-battle\admin\route.ts ====================
+
+import { NextRequest, NextResponse } from 'next/server';
+import { getVipSupabase, vipMemoryStore } from '@/lib/vip-battle/db';
+import { clampLeverage, SETTLEMENT_LOCK_SECONDS } from '@/lib/vip-battle/types';
+
+export const dynamic = 'force-dynamic';
+
+export async function GET(req: NextRequest) {
+  const scope = req.nextUrl.searchParams.get('scope') ?? 'admin';
+  const sb = getVipSupabase();
+
+  if (sb) {
+    const query = sb.from('vip_battles').select('*').order('created_at', { ascending: false });
+    const { data, error } =
+      scope === 'public'
+        ? await query.neq('visibility', 'ADMIN')
+        : await query;
+    if (!error && Array.isArray(data)) {
+      return NextResponse.json({ ok: true, battles: data });
+    }
+  }
+
+  const list =
+    scope === 'public'
+      ? vipMemoryStore.battles.filter((b) => String(b.visibility ?? 'BOTH').toUpperCase() !== 'ADMIN')
+      : vipMemoryStore.battles;
+  return NextResponse.json({ ok: true, battles: list });
+}
+
+export async function POST(req: NextRequest) {
+  const body = await req.json().catch(() => ({}));
+  const id = 'vip-' + Date.now().toString(36);
+  const durationMinutes = Math.max(1, Number(body.duration_minutes ?? 60));
+  const startCap = Math.max(1000, Number(body.starting_capital ?? 100000));
+  const lev = clampLeverage(body.leverage, 100);
+  const nowIso = new Date().toISOString();
+
+  const row: Record<string, any> = {
+    id,
+    title: String(body.title ?? 'BharatPips VIP Desk'),
+    tier: String(body.tier ?? 'PRO'),
+    mode: String(body.mode ?? 'SIMPLE'),
+    visibility: String(body.visibility ?? 'BOTH').toUpperCase(),
+    status: 'LOBBY',
+    leverage: lev,
+    starting_capital: startCap,
+    starting_capital_inr: startCap,
+    duration_minutes: durationMinutes,
+    duration_seconds: durationMinutes * 60,
+    duration_sec: durationMinutes * 60,
+    remaining_seconds: durationMinutes * 60,
+    paused_remaining_sec: null,
+    trader_pass: String(body.trader_pass ?? 'VIP-TRADE-01'),
+    spectator_pass: String(body.spectator_pass ?? 'VIP-WATCH-01'),
+    allowed_symbols:
+      Array.isArray(body.allowed_symbols) && body.allowed_symbols.length
+        ? body.allowed_symbols
+        : ['XAUUSD', 'BTCUSDT', 'ETHUSDT', 'EURUSD'],
+    starts_at: null,
+    ends_at: null,
+    lock_ends_at: null,
+    ended_at: null,
+    settled_at: null,
+    created_by: 'BP001',
+    created_at: nowIso,
+    updated_at: nowIso,
+  };
+
+  const sb = getVipSupabase();
+  if (sb) {
+    const { data, error } = await sb.from('vip_battles').insert(row).select('*').single();
+    if (!error && data) {
+      return NextResponse.json({ ok: true, battle: data });
+    }
+  }
+
+  vipMemoryStore.battles.unshift(row);
+  return NextResponse.json({ ok: true, battle: row });
+}
+
+export async function PATCH(req: NextRequest) {
+  const body = await req.json().catch(() => ({}));
+  const battleId = String(body.battleId ?? '');
+  const action = String(body.action ?? '').toUpperCase();
+  if (!battleId) return NextResponse.json({ ok: false, error: 'Missing battleId' }, { status: 400 });
+
+  const sb = getVipSupabase();
+  let cur: Record<string, any> | null = null;
+
+  if (sb) {
+    const { data } = await sb.from('vip_battles').select('*').eq('id', battleId).maybeSingle();
+    if (data) cur = { ...data };
+  }
+  if (!cur) {
+    cur = vipMemoryStore.battles.find((b) => String(b.id) === battleId) ?? null;
+  }
+  if (!cur) return NextResponse.json({ ok: false, error: 'Battle not found' }, { status: 404 });
+
+  const now = Date.now();
+  const patch: Record<string, any> = { updated_at: new Date(now).toISOString() };
+
+  if (action === 'LIVE' || action === 'RESUME') {
+    const rem = Number(cur.paused_remaining_sec ?? cur.remaining_seconds ?? cur.duration_seconds ?? 3600);
+    patch.status = 'LIVE';
+    patch.starts_at = cur.starts_at ?? new Date(now).toISOString();
+    patch.ends_at = new Date(now + Math.max(1, rem) * 1000).toISOString();
+    patch.paused_remaining_sec = null;
+  } else if (action === 'PAUSED') {
+    const endsMs = cur.ends_at ? Date.parse(String(cur.ends_at)) : now;
+    const rem = Math.max(0, Math.floor((endsMs - now) / 1000));
+    patch.status = 'PAUSED';
+    patch.paused_remaining_sec = rem;
+    patch.remaining_seconds = rem;
+  } else if (action === 'EXTEND_5M' || action === 'EXTEND_15M') {
+    const mins = Number(body.addMinutes ?? (action === 'EXTEND_15M' ? 15 : 5));
+    const baseMs = cur.ends_at ? Math.max(now, Date.parse(String(cur.ends_at))) : now;
+    patch.ends_at = new Date(baseMs + mins * 60 * 1000).toISOString();
+  } else if (action === 'LOCKING') {
+    patch.status = 'LOCKING';
+    patch.lock_ends_at = new Date(now + SETTLEMENT_LOCK_SECONDS * 1000).toISOString();
+  } else if (action === 'ENDED') {
+    patch.status = 'ENDED';
+    patch.ended_at = new Date(now).toISOString();
+    patch.settled_at = new Date(now).toISOString();
+  }
+
+  const merged = { ...cur, ...patch };
+  if (sb) {
+    const { data, error } = await sb.from('vip_battles').update(patch).eq('id', battleId).select('*').maybeSingle();
+    if (!error && data) {
+      return NextResponse.json({ ok: true, battle: data });
+    }
+  }
+
+  const idx = vipMemoryStore.battles.findIndex((b) => String(b.id) === battleId);
+  if (idx !== -1) vipMemoryStore.battles[idx] = merged;
+  return NextResponse.json({ ok: true, battle: merged });
+}
+
+export async function DELETE(req: NextRequest) {
+  const body = await req.json().catch(() => ({}));
+  const battleId = String(body.battleId ?? '');
+  if (!battleId) return NextResponse.json({ ok: false, error: 'Missing battleId' }, { status: 400 });
+
+  const sb = getVipSupabase();
+  if (sb) {
+    const { data: battleRow } = await sb.from('vip_battles').select('*').eq('id', battleId).maybeSingle();
+    const { data: parts } = await sb.from('vip_battle_participants').select('*').eq('battle_id', battleId);
+    if (battleRow && Array.isArray(parts) && parts.length > 0) {
+      const archiveRows = parts.map((p: any, idx: number) => ({
+        battle_id: battleId,
+        battle_title: String(battleRow.title ?? battleId),
+        user_id: String(p.user_id),
+        display_name: String(p.display_name ?? p.user_id),
+        final_rank: p.breached ? null : idx + 1,
+        final_equity_inr: Number(p.equity_inr ?? battleRow.starting_capital_inr ?? 100000),
+        final_pnl_inr: Number(p.pnl_inr ?? 0),
+        sl_strikes: Number(p.sl_strikes ?? 0),
+        breached: Boolean(p.breached),
+        breach_reason: p.breach_reason ?? null,
+        settled_at: new Date().toISOString(),
+      }));
+      await sb.from('vip_battle_history').insert(archiveRows);
+    }
+    await sb.from('vip_battle_messages').delete().eq('battle_id', battleId);
+    await sb.from('vip_trades').delete().eq('battle_id', battleId);
+    await sb.from('vip_battle_participants').delete().eq('battle_id', battleId);
+    await sb.from('vip_battles').delete().eq('id', battleId);
+  }
+
+  vipMemoryStore.battles = vipMemoryStore.battles.filter((b) => String(b.id) !== battleId);
+  vipMemoryStore.messages = vipMemoryStore.messages.filter((m) => String(m.battle_id) !== battleId);
+  vipMemoryStore.trades = vipMemoryStore.trades.filter((t) => String(t.battle_id) !== battleId);
+  return NextResponse.json({ ok: true, deleted: battleId });
+}
+
+==================== D:\bharatpips\src\app\api\vip-battle\battles\route.ts ====================
+
+import { NextRequest, NextResponse } from "next/server";
+import crypto from "crypto";
+import { getVipBattleSupabase } from "@/lib/vip-battle/supabaseAdmin";
+import { verifyAdminRequest } from "@/lib/vip-battle/ownerAuth";
+
+export async function GET() {
+  const supabase = getVipBattleSupabase();
+  if (!supabase) {
+    return NextResponse.json({ error: "SUPABASE_NOT_CONFIGURED", battles: [] }, { status: 503 });
+  }
+
+  const { data, error } = await supabase
+    .from("vip_battles")
+    .select("*")
+    .order("created_at", { ascending: false })
+    .limit(100);
+
+  if (error) {
+    return NextResponse.json({ error: error.message || "BATTLES_QUERY_FAILED", battles: [] }, { status: 500 });
+  }
+
+  return NextResponse.json({ battles: data ?? [] });
+}
+
+export async function POST(req: NextRequest) {
+  const auth = verifyAdminRequest(req);
+  if (!auth.ok) {
+    return NextResponse.json({ error: "OWNER_ADMIN_ONLY" }, { status: 403 });
+  }
+
+  const supabase = getVipBattleSupabase();
+  if (!supabase) {
+    return NextResponse.json({ error: "SUPABASE_NOT_CONFIGURED" }, { status: 503 });
+  }
+
+  const body = await req.json().catch(() => null);
+  const title = String(body?.title ?? "").trim();
+  const description = String(body?.description ?? "").trim();
+  const ruleTemplate = String(body?.ruleTemplate ?? "CUSTOM").trim();
+  const traderPass = String(body?.traderPass ?? "").trim();
+  const spectatorPass = String(body?.spectatorPass ?? "").trim();
+
+  if (title.length < 3 || traderPass.length < 4 || spectatorPass.length < 4) {
+    return NextResponse.json({ error: "TITLE_AND_PASSCODES_REQUIRED" }, { status: 400 });
+  }
+
+  const seatCap = Math.min(500, Math.max(2, Number(body?.seatCap ?? 25)));
+  const spectatorCap = Math.min(5000, Math.max(10, Number(body?.spectatorCap ?? 200)));
+  const startingCapitalInr = Math.max(10000, Number(body?.startingCapitalInr ?? 100000));
+  const leverage = Math.min(500, Math.max(1, Number(body?.leverage ?? 20)));
+  const maxDrawdownPct = Math.min(95, Math.max(1, Number(body?.maxDrawdownPct ?? 10)));
+  const dailyLossLimitPct = Math.min(95, Math.max(1, Number(body?.dailyLossLimitPct ?? 5)));
+  const minLot = Math.max(0.01, Number(body?.minLot ?? 0.01));
+  const maxLot = Math.max(minLot, Number(body?.maxLot ?? 10));
+  const maxOpenPositions = Math.min(100, Math.max(1, Number(body?.maxOpenPositions ?? 10)));
+  const marginCallPct = Math.min(100, Math.max(10, Number(body?.marginCallPct ?? 80)));
+  const stopOutPct = Math.min(marginCallPct, Math.max(5, Number(body?.stopOutPct ?? 50)));
+  const durationMinutes = Math.min(10080, Math.max(5, Number(body?.durationMinutes ?? 120)));
+  const entryFeeInr = Math.max(0, Number(body?.entryFeeInr ?? 0));
+  const prizePoolInr = Math.max(0, Number(body?.prizePoolInr ?? 0));
+  const visibility = body?.visibility === "PRIVATE" ? "PRIVATE" : "PUBLIC";
+  const isPublic = visibility === "PUBLIC";
+
+  const allowedSyms = ["BTCUSD", "ETHUSD", "XAUUSD", "XAGUSD", "EURUSD", "GBPUSD", "USDJPY", "US30", "NAS100"];
+  const rawSymbols = Array.isArray(body?.symbols) ? body.symbols : ["BTCUSD", "ETHUSD", "XAUUSD", "XAGUSD"];
+  const symbols = rawSymbols
+    .map((s: unknown) => String(s).toUpperCase().trim())
+    .filter((s: string) => allowedSyms.includes(s));
+
+  const battleCode = `VIP-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+
+  const fullPayload: Record<string, unknown> = {
+    battle_code: battleCode,
+    title,
+    description,
+    rule_template: ruleTemplate,
+    visibility,
+    is_public: isPublic,
+    status: "LOBBY",
+    seat_cap: seatCap,
+    spectator_cap: spectatorCap,
+    starting_capital_inr: startingCapitalInr,
+    leverage,
+    max_leverage: leverage,
+    max_drawdown_pct: maxDrawdownPct,
+    daily_loss_limit_pct: dailyLossLimitPct,
+    min_lot: minLot,
+    max_lot: maxLot,
+    max_open_positions: maxOpenPositions,
+    margin_call_pct: marginCallPct,
+    stop_out_pct: stopOutPct,
+    duration_minutes: durationMinutes,
+    entry_fee_inr: entryFeeInr,
+    prize_pool_inr: prizePoolInr,
+    allow_hedging: Boolean(body?.allowHedging ?? true),
+    allow_chat_traders: Boolean(body?.allowChatTraders ?? true),
+    allow_chat_spectators: Boolean(body?.allowChatSpectators ?? true),
+    hide_live_trades: Boolean(body?.hideLiveTrades ?? true),
+    rules_locked: false,
+    symbols: symbols.length ? symbols : ["XAUUSD"],
+    trader_pass: traderPass,
+    spectator_pass: spectatorPass,
+    trader_pass_hash: traderPass,
+    spectator_pass_hash: spectatorPass,
+    pass_version: 1,
+    created_by: auth.actorId,
+  };
+
+  let { data, error } = await supabase.from("vip_battles").insert(fullPayload).select("*").single();
+
+  // Fallback if an older DB lacks optional columns
+  if (error) {
+    const minimalPayload: Record<string, unknown> = {
+      title,
+      status: "LOBBY",
+      seat_cap: seatCap,
+      starting_capital_inr: startingCapitalInr,
+      max_leverage: leverage,
+      max_drawdown_pct: maxDrawdownPct,
+      is_public: isPublic,
+      symbols: symbols.length ? symbols : ["XAUUSD"],
+      trader_pass: traderPass,
+      spectator_pass: spectatorPass,
+      trader_pass_hash: traderPass,
+      spectator_pass_hash: spectatorPass,
+      pass_version: 1,
+      created_by: auth.actorId,
+    };
+    const retry = await supabase.from("vip_battles").insert(minimalPayload).select("*").single();
+    data = retry.data;
+    error = retry.error;
+  }
+
+  if (error || !data) {
+    return NextResponse.json({ error: error?.message || "BATTLE_CREATE_FAILED" }, { status: 500 });
+  }
+
+  await supabase.from("vip_battle_audit_logs").insert({
+    battle_id: data.id,
+    actor_user_id: auth.actorId,
+    action: "CREATE_BATTLE",
+    meta: { battleCode, title, ruleTemplate, visibility, seatCap, leverage, maxDrawdownPct, durationMinutes, symbols },
+  });
+
+  return NextResponse.json({ ok: true, battle: data });
+}
+
+==================== D:\bharatpips\src\app\api\vip-battle\join\route.ts ====================
+
+import { NextRequest, NextResponse } from "next/server";
+import { getVipBattleSupabase } from "@/lib/vip-battle/supabaseAdmin";
+import {
+  BATTLE_COOKIE_NAMES,
+  decodeSessionClaim,
+  encodeSessionClaim,
+  type BattleRole,
+} from "@/lib/vip-battle/sessionAuth";
+
+export async function POST(req: NextRequest) {
+  const supabase = getVipBattleSupabase();
+  if (!supabase) {
+    return NextResponse.json({ error: "SUPABASE_NOT_CONFIGURED" }, { status: 503 });
+  }
+
+  const body = await req.json().catch(() => null);
+  const battleId = String(body?.battleId ?? "").trim();
+  const passcode = String(body?.passcode ?? "").trim();
+  const nickname = String(body?.nickname ?? "").trim();
+  const requestedRole = String(body?.requestedRole ?? "TRADER").toUpperCase();
+
+  const sessionClaim =
+    decodeSessionClaim(req.cookies.get(BATTLE_COOKIE_NAMES.ADMIN)?.value) ??
+    decodeSessionClaim(req.cookies.get(BATTLE_COOKIE_NAMES.TRADER)?.value) ??
+    decodeSessionClaim(req.cookies.get(BATTLE_COOKIE_NAMES.SPECTATOR)?.value);
+
+  const fixedUserId = req.headers.get("x-bp-user-id")?.trim() || sessionClaim?.userId || "";
+  if (!fixedUserId) return NextResponse.json({ error: "AUTH_REQUIRED" }, { status: 401 });
+  if (!battleId || !passcode) return NextResponse.json({ error: "BATTLE_AND_PASS_REQUIRED" }, { status: 400 });
+  if (nickname.length < 2 || nickname.length > 24) {
+    return NextResponse.json({ error: "NICKNAME_REQUIRED" }, { status: 400 });
+  }
+  if (!["TRADER", "SPECTATOR"].includes(requestedRole)) {
+    return NextResponse.json({ error: "INVALID_ROLE" }, { status: 400 });
+  }
+
+  const role = requestedRole as BattleRole;
+
+  const { data: battle, error: bErr } = await supabase
+    .from("vip_battles")
+    .select("id, title, status, seat_cap, pass_version, starting_capital_inr, trader_pass_hash, spectator_pass_hash")
+    .eq("id", battleId)
+    .maybeSingle();
+
+  if (bErr || !battle) return NextResponse.json({ error: "BATTLE_NOT_FOUND" }, { status: 404 });
+  if (battle.status === "ENDED") return NextResponse.json({ error: "BATTLE_ENDED" }, { status: 409 });
+
+  const expectedHash = role === "TRADER" ? battle.trader_pass_hash : battle.spectator_pass_hash;
+  if (!expectedHash || passcode !== expectedHash) {
+    return NextResponse.json({ error: "INVALID_PASSCODE" }, { status: 403 });
+  }
+
+  const { count } = await supabase
+    .from("vip_battle_participants")
+    .select("id", { count: "exact", head: true })
+    .eq("battle_id", battleId)
+    .eq("role", role);
+
+  if (typeof count === "number" && count >= Number(battle.seat_cap ?? 25)) {
+    return NextResponse.json({ error: "SEAT_CAP_REACHED" }, { status: 409 });
+  }
+
+  const { data: dupNick } = await supabase
+    .from("vip_battle_participants")
+    .select("user_id")
+    .eq("battle_id", battleId)
+    .ilike("nickname", nickname)
+    .neq("user_id", fixedUserId)
+    .limit(1);
+
+  const duplicateNicknameWarning = Boolean(dupNick && dupNick.length > 0);
+  const passVersion = Number(battle.pass_version ?? 1);
+  const startCap = Number(battle.starting_capital_inr ?? 100000);
+
+  await supabase.from("vip_battle_profiles").upsert(
+    { user_id: fixedUserId },
+    { onConflict: "user_id", ignoreDuplicates: true }
+  );
+
+  await supabase.from("vip_battle_participants").upsert(
+    {
+      battle_id: battleId,
+      user_id: fixedUserId,
+      nickname,
+      role,
+      pass_version: passVersion,
+      status: "ACTIVE",
+      trading_enabled: role === "TRADER",
+      balance_inr: startCap,
+      equity_inr: startCap,
+    },
+    { onConflict: "battle_id,user_id,role" }
+  );
+
+  const claim = encodeSessionClaim({
+    battleId,
+    userId: fixedUserId,
+    nickname,
+    role,
+    passVersion,
+  });
+
+  const res = NextResponse.json({
+    ok: true,
+    battleId,
+    title: battle.title,
+    fixedUserId,
+    nickname,
+    role,
+    passVersion,
+    duplicateNicknameWarning,
+  });
+
+  res.cookies.set(BATTLE_COOKIE_NAMES[role], claim, {
+    httpOnly: true,
+    sameSite: "lax",
+    path: "/",
+    maxAge: 60 * 60 * 12,
+  });
+
+  return res;
+}
+
+==================== D:\bharatpips\src\app\api\vip-battle\session\route.ts ====================
+
+import { NextRequest, NextResponse } from 'next/server';
+import { getVipSupabase, vipMemoryStore } from '@/lib/vip-battle/db';
+import { clampLeverage, SL_GRACE_SECONDS } from '@/lib/vip-battle/types';
+
+export const dynamic = 'force-dynamic';
+
+function mapTradeRow(row: any, battleLeverage: number) {
+  return {
+    id: String(row.id ?? ''),
+    userId: String(row.user_id ?? row.userId ?? 'TRADER-01'),
+    displayName: String(row.display_name ?? row.user_id ?? 'TRADER-01'),
+    symbol: String(row.symbol ?? 'XAUUSD'),
+    side: String(row.side ?? 'BUY').toUpperCase() === 'SELL' ? 'SELL' : 'BUY',
+    orderType: String(row.order_type ?? row.orderType ?? 'MARKET').toUpperCase(),
+    status: String(row.status ?? 'OPEN').toUpperCase(),
+    quantity: Number(row.quantity ?? 1),
+    leverage: clampLeverage(row.leverage ?? battleLeverage, battleLeverage),
+    entryPrice: Number(row.entry_price ?? row.entryPrice ?? 0),
+    markPrice: Number(row.entry_price ?? row.entryPrice ?? 0),
+    exitPrice: row.exit_price != null ? Number(row.exit_price) : null,
+    stopLoss: row.stop_loss != null ? Number(row.stop_loss) : null,
+    takeProfit: row.take_profit != null ? Number(row.take_profit) : null,
+    realizedPnl: Number(row.realized_pnl ?? row.realizedPnl ?? 0),
+    openedAt: String(row.opened_at ?? row.openedAt ?? new Date().toISOString()),
+    closedAt: row.closed_at ?? null,
+    closedReason: row.closed_reason ?? null,
+    slGraceDeadline: row.sl_grace_deadline ?? null,
+    slStrikes: Number(row.sl_strikes ?? 0),
+  };
+}
+
+export async function GET(req: NextRequest) {
+  const battleId = req.nextUrl.searchParams.get('battleId') ?? '';
+  const userId = req.nextUrl.searchParams.get('userId') ?? 'TRADER-01';
+  const sb = getVipSupabase();
+
+  let battle: Record<string, any> | null = null;
+  let trades: Array<Record<string, any>> = [];
+  let strikes = 0;
+
+  if (sb && battleId) {
+    const { data: b } = await sb.from('vip_battles').select('*').eq('id', battleId).maybeSingle();
+    if (b) battle = b;
+    const { data: t } = await sb.from('vip_trades').select('*').eq('battle_id', battleId).eq('user_id', userId).order('opened_at', { ascending: false });
+    if (Array.isArray(t)) trades = t;
+    const { data: p } = await sb.from('vip_battle_participants').select('sl_strikes').eq('battle_id', battleId).eq('user_id', userId).maybeSingle();
+    if (p && typeof p.sl_strikes === 'number') strikes = p.sl_strikes;
+  }
+
+  if (!battle && battleId) {
+    battle = vipMemoryStore.battles.find((b) => String(b.id) === battleId) ?? null;
+  }
+  if (trades.length === 0 && battleId) {
+    trades = vipMemoryStore.trades.filter((t) => String(t.battle_id) === battleId && String(t.user_id) === userId);
+  }
+
+  const lev = clampLeverage(battle?.leverage, 100);
+  return NextResponse.json({ ok: true, battle, trades: trades.map((r) => mapTradeRow(r, lev)), strikes });
+}
+
+export async function POST(req: NextRequest) {
+  const body = await req.json().catch(() => ({}));
+  const battleId = String(body.battleId ?? '').trim();
+  const userId = String(body.userId ?? 'TRADER-01').trim();
+  if (!battleId) return NextResponse.json({ ok: false, error: 'Missing battleId' }, { status: 400 });
+
+  const sb = getVipSupabase();
+  let battle: Record<string, any> | null = null;
+  if (sb) {
+    const { data } = await sb.from('vip_battles').select('*').eq('id', battleId).maybeSingle();
+    if (data) battle = data;
+  }
+  if (!battle) {
+    battle = vipMemoryStore.battles.find((b) => String(b.id) === battleId) ?? null;
+  }
+  if (battle && String(battle.status).toUpperCase() !== 'LIVE') {
+    return NextResponse.json({ ok: false, error: 'Battle is not LIVE' }, { status: 409 });
+  }
+
+  const sl = body.stopLoss === null || body.stopLoss === undefined || body.stopLoss === '' ? null : Number(body.stopLoss);
+  const orderType = String(body.orderType ?? 'MARKET').toUpperCase();
+  const side = String(body.side ?? 'BUY').toUpperCase() === 'SELL' ? 'SELL' : 'BUY';
+  const entryPrice = Number(body.entryPrice ?? 0);
+  const quantity = Math.max(0.01, Number(body.quantity ?? 1));
+  const lev = clampLeverage(battle?.leverage ?? body.leverage, 100);
+
+  const tradeRow: Record<string, any> = {
+    id: 'tr-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6),
+    battle_id: battleId,
+    user_id: userId,
+    symbol: String(body.symbol ?? 'XAUUSD').toUpperCase(),
+    side,
+    order_type: orderType,
+    status: orderType === 'MARKET' ? 'OPEN' : 'PENDING',
+    quantity,
+    leverage: lev,
+    entry_price: entryPrice,
+    target_price: body.targetPrice ? Number(body.targetPrice) : null,
+    exit_price: null,
+    stop_loss: sl,
+    take_profit: body.takeProfit ? Number(body.takeProfit) : null,
+    realized_pnl: 0,
+    sl_grace_deadline: sl ? null : new Date(Date.now() + SL_GRACE_SECONDS * 1000).toISOString(),
+    sl_strikes: 0,
+    opened_at: new Date().toISOString(),
+  };
+
+  if (sb) {
+    await sb.from('vip_battle_participants').upsert(
+      {
+        battle_id: battleId,
+        user_id: userId,
+        display_name: userId,
+        role: 'TRADER',
+        equity_inr: Number(battle?.starting_capital_inr ?? 100000),
+      },
+      { onConflict: 'battle_id,user_id,role' }
+    );
+    const { data, error } = await sb.from('vip_trades').insert(tradeRow).select('*').single();
+    if (!error && data) return NextResponse.json({ ok: true, trade: mapTradeRow(data, lev) });
+  }
+
+  vipMemoryStore.trades.unshift(tradeRow);
+  return NextResponse.json({ ok: true, trade: mapTradeRow(tradeRow, lev) });
+}
+
+export async function PATCH(req: NextRequest) {
+  const body = await req.json().catch(() => ({}));
+  const tradeId = String(body.tradeId ?? '');
+  const action = String(body.action ?? '').toUpperCase();
+  if (!tradeId) return NextResponse.json({ ok: false, error: 'Missing tradeId' }, { status: 400 });
+
+  const sb = getVipSupabase();
+  if (action === 'SET_SL') {
+    const nextSl = Number(body.stopLoss);
+    if (sb) {
+      await sb.from('vip_trades').update({ stop_loss: nextSl, sl_grace_deadline: null }).eq('id', tradeId);
+    }
+    const mem = vipMemoryStore.trades.find((t) => String(t.id) === tradeId);
+    if (mem) {
+      mem.stop_loss = nextSl;
+      mem.sl_grace_deadline = null;
+    }
+    return NextResponse.json({ ok: true });
+  }
+
+  const exitPrice = Number(body.exitPrice ?? 0);
+  const nowIso = new Date().toISOString();
+  let realizedPnl = 0;
+
+  const mem = vipMemoryStore.trades.find((t) => String(t.id) === tradeId);
+  if (mem) {
+    const dir = String(mem.side).toUpperCase() === 'SELL' ? -1 : 1;
+    const px = exitPrice > 0 ? exitPrice : Number(mem.entry_price ?? 0);
+    realizedPnl = Number(((px - Number(mem.entry_price ?? 0)) * dir * Number(mem.quantity ?? 1)).toFixed(2));
+    mem.status = 'CLOSED';
+    mem.exit_price = px;
+    mem.realized_pnl = realizedPnl;
+    mem.closed_at = nowIso;
+    mem.closed_reason = 'MANUAL_CLOSE';
+  }
+
+  if (sb) {
+    const { data: row } = await sb.from('vip_trades').select('*').eq('id', tradeId).maybeSingle();
+    if (row) {
+      const dir = String(row.side).toUpperCase() === 'SELL' ? -1 : 1;
+      const px = exitPrice > 0 ? exitPrice : Number(row.entry_price ?? 0);
+      realizedPnl = Number(((px - Number(row.entry_price ?? 0)) * dir * Number(row.quantity ?? 1)).toFixed(2));
+      await sb
+        .from('vip_trades')
+        .update({ status: 'CLOSED', exit_price: px, realized_pnl: realizedPnl, closed_at: nowIso, closed_reason: 'MANUAL_CLOSE' })
+        .eq('id', tradeId);
+    }
+  }
+
+  return NextResponse.json({ ok: true, realizedPnl });
+}
+
+==================== D:\bharatpips\src\app\api\vip-battle\social\route.ts ====================
+
+import { NextRequest, NextResponse } from 'next/server';
+import { getVipSupabase, vipMemoryStore } from '@/lib/vip-battle/db';
+
+export const dynamic = 'force-dynamic';
+
+export async function GET(req: NextRequest) {
+  const battleId = req.nextUrl.searchParams.get('battleId') ?? '';
+  const userId = req.nextUrl.searchParams.get('userId') ?? '';
+  const sb = getVipSupabase();
+
+  let messages: Array<Record<string, any>> = [];
+  let history: Array<Record<string, any>> = [];
+
+  if (sb) {
+    if (battleId) {
+      const { data } = await sb
+        .from('vip_battle_messages')
+        .select('*')
+        .eq('battle_id', battleId)
+        .order('created_at', { ascending: true })
+        .limit(100);
+      if (Array.isArray(data)) messages = data;
+    }
+    if (userId) {
+      const { data } = await sb
+        .from('vip_battle_history')
+        .select('*')
+        .eq('user_id', userId)
+        .order('settled_at', { ascending: false })
+        .limit(30);
+      if (Array.isArray(data)) history = data;
+    }
+  }
+
+  if (battleId && messages.length === 0) {
+    messages = vipMemoryStore.messages.filter((m) => String(m.battle_id) === battleId);
+  }
+  if (userId && history.length === 0) {
+    history = vipMemoryStore.history.filter((h) => String(h.user_id) === userId);
+  }
+
+  return NextResponse.json({ ok: true, messages, history });
+}
+
+export async function POST(req: NextRequest) {
+  const body = await req.json().catch(() => ({}));
+  const battleId = String(body.battleId ?? '').trim();
+  const message = String(body.message ?? '').trim();
+  if (!battleId || !message) {
+    return NextResponse.json({ ok: false, error: 'Battle ID and message required' }, { status: 400 });
+  }
+
+  const row = {
+    id: 'msg-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6),
+    battle_id: battleId,
+    sender_id: String(body.senderId ?? 'USER'),
+    sender_name: String(body.senderName ?? 'Participant'),
+    sender_role: String(body.senderRole ?? 'TRADER').toUpperCase(),
+    message: message.slice(0, 1000),
+    created_at: new Date().toISOString(),
+  };
+
+  const sb = getVipSupabase();
+  if (sb) {
+    const { data, error } = await sb.from('vip_battle_messages').insert(row).select('*').single();
+    if (!error && data) return NextResponse.json({ ok: true, message: data });
+  }
+
+  vipMemoryStore.messages.push(row);
+  return NextResponse.json({ ok: true, message: row });
+}
+
+==================== D:\bharatpips\src\app\api\vip-battle\spectator\route.ts ====================
+
+import { NextRequest, NextResponse } from 'next/server';
+import { getVipSupabase, vipMemoryStore } from '@/lib/vip-battle/db';
+import { clampLeverage } from '@/lib/vip-battle/types';
+
+export const dynamic = 'force-dynamic';
+
+export async function GET(req: NextRequest) {
+  const battleId = req.nextUrl.searchParams.get('battleId') ?? '';
+  const sb = getVipSupabase();
+  let battle: Record<string, any> | null = null;
+  let leaderboard: Array<Record<string, any>> = [];
+  let rawTrades: Array<Record<string, any>> = [];
+
+  if (sb && battleId) {
+    const { data: b } = await sb.from('vip_battles').select('*').eq('id', battleId).maybeSingle();
+    if (b) battle = b;
+    const { data: p } = await sb
+      .from('vip_battle_participants')
+      .select('*')
+      .eq('battle_id', battleId)
+      .eq('role', 'TRADER')
+      .order('equity_inr', { ascending: false });
+    if (Array.isArray(p)) {
+      leaderboard = p.map((row: any) => ({
+        userId: row.user_id,
+        displayName: row.display_name ?? row.user_id,
+        equityInr: Number(row.equity_inr ?? 100000),
+        pnlInr: Number(row.pnl_inr ?? 0),
+        slStrikes: Number(row.sl_strikes ?? 0),
+        breached: Boolean(row.breached),
+      }));
+    }
+    const { data: t } = await sb.from('vip_trades').select('*').eq('battle_id', battleId).order('opened_at', { ascending: false }).limit(100);
+    if (Array.isArray(t)) rawTrades = t;
+  }
+
+  if (!battle && battleId) {
+    battle = vipMemoryStore.battles.find((b) => String(b.id) === battleId) ?? null;
+  }
+  if (rawTrades.length === 0 && battleId) {
+    rawTrades = vipMemoryStore.trades.filter((t) => String(t.battle_id) === battleId);
+  }
+
+  const lev = clampLeverage(battle?.leverage, 100);
+  const trades = rawTrades.map((row: any) => ({
+    id: String(row.id ?? ''),
+    userId: String(row.user_id ?? 'TRADER-01'),
+    displayName: String(row.display_name ?? row.user_id ?? 'TRADER-01'),
+    symbol: String(row.symbol ?? 'XAUUSD'),
+    side: String(row.side ?? 'BUY').toUpperCase() === 'SELL' ? 'SELL' : 'BUY',
+    orderType: String(row.order_type ?? 'MARKET').toUpperCase(),
+    status: String(row.status ?? 'OPEN').toUpperCase(),
+    quantity: Number(row.quantity ?? 1),
+    leverage: clampLeverage(row.leverage ?? lev, lev),
+    entryPrice: Number(row.entry_price ?? 0),
+    markPrice: Number(row.entry_price ?? 0),
+    exitPrice: row.exit_price != null ? Number(row.exit_price) : null,
+    stopLoss: row.stop_loss != null ? Number(row.stop_loss) : null,
+    takeProfit: row.take_profit != null ? Number(row.take_profit) : null,
+    realizedPnl: Number(row.realized_pnl ?? 0),
+    openedAt: String(row.opened_at ?? new Date().toISOString()),
+    closedAt: row.closed_at ?? null,
+    closedReason: row.closed_reason ?? null,
+    slGraceDeadline: row.sl_grace_deadline ?? null,
+    slStrikes: Number(row.sl_strikes ?? 0),
+  }));
+
+  return NextResponse.json({ ok: true, battle, leaderboard, trades });
+}
+
+==================== D:\bharatpips\src\app\api\vip-battle\tick\route.ts ====================
+
+import { NextRequest, NextResponse } from 'next/server';
+import { getVipSupabase } from '@/lib/vip-battle/db';
+import { MAX_SL_STRIKES, SETTLEMENT_LOCK_SECONDS, SL_GRACE_SECONDS } from '@/lib/vip-battle/types';
+
+export const dynamic = 'force-dynamic';
+
+export async function POST(req: NextRequest) {
+  const body = await req.json().catch(() => ({}));
+  const battleId = String(body.battleId ?? '').trim();
+  const sb = getVipSupabase();
+  if (!sb || !battleId) return NextResponse.json({ ok: true, skipped: true });
+
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+
+  const { data: battle } = await sb.from('vip_battles').select('*').eq('id', battleId).maybeSingle();
+  if (!battle) return NextResponse.json({ ok: false, error: 'Battle not found' }, { status: 404 });
+
+  const endsMs = battle.ends_at ? Date.parse(String(battle.ends_at)) : 0;
+  const lockMs = battle.lock_ends_at ? Date.parse(String(battle.lock_ends_at)) : 0;
+
+  if (battle.status === 'LIVE' && endsMs > 0 && nowMs >= endsMs) {
+    await sb.from('vip_trades').update({ status: 'CLOSED', closed_at: nowIso, closed_reason: 'AUTO_CLOSE_EXPIRY' }).eq('battle_id', battleId).eq('status', 'OPEN');
+    await sb.from('vip_battles').update({ status: 'LOCKING', lock_ends_at: new Date(nowMs + SETTLEMENT_LOCK_SECONDS * 1000).toISOString() }).eq('id', battleId);
+  } else if (battle.status === 'LOCKING' && lockMs > 0 && nowMs >= lockMs) {
+    await sb.from('vip_battles').update({ status: 'ENDED', ended_at: nowIso, settled_at: nowIso }).eq('id', battleId);
+  }
+
+  const { data: openNoSl } = await sb
+    .from('vip_trades')
+    .select('id,user_id,sl_strikes,sl_grace_deadline')
+    .eq('battle_id', battleId)
+    .eq('status', 'OPEN')
+    .is('stop_loss', null);
+
+  let strikesAdded = 0;
+  for (const tr of openNoSl ?? []) {
+    const dl = tr.sl_grace_deadline ? Date.parse(String(tr.sl_grace_deadline)) : 0;
+    if (dl > 0 && nowMs >= dl) {
+      const nextStrikes = Number(tr.sl_strikes ?? 0) + 1;
+      strikesAdded += 1;
+      await sb
+        .from('vip_trades')
+        .update({
+          sl_strikes: nextStrikes,
+          sl_grace_deadline: new Date(nowMs + SL_GRACE_SECONDS * 1000).toISOString(),
+        })
+        .eq('id', tr.id);
+
+      await sb
+        .from('vip_battle_participants')
+        .update({
+          sl_strikes: nextStrikes,
+          breached: nextStrikes >= MAX_SL_STRIKES,
+          breach_reason: nextStrikes >= MAX_SL_STRIKES ? '3_SL_STRIKES' : null,
+        })
+        .eq('battle_id', battleId)
+        .eq('user_id', tr.user_id);
+    }
+  }
+
+  return NextResponse.json({ ok: true, strikesAdded });
+}
+
+==================== D:\bharatpips\src\components\vip-battle\AdminCommandDeck.tsx ====================
+
+'use client';
+
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Crown, Play, Pause, Plus, RefreshCw, Square, Trash2, Users, Eye } from 'lucide-react';
+import { vipApi } from '@/lib/vip-battle/client';
+import { computeBattleClock } from '@/lib/vip-battle/clock';
+import { BattleRecord, clampLeverage, isRootAdmin, LEVERAGE_PRESETS } from '@/lib/vip-battle/types';
+
+interface Props {
+  userEmail?: string | null;
+  userId?: string | null;
+}
+
+export function AdminCommandDeck({ userEmail, userId }: Props) {
+  const allowed = useMemo(() => isRootAdmin(userEmail, userId), [userEmail, userId]);
+
+  const [battles, setBattles] = useState<BattleRecord[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  const [title, setTitle] = useState('BharatPips VIP Desk #01');
+  const [tier, setTier] = useState('PRO');
+  const [mode, setMode] = useState('SIMPLE');
+  const [visibility, setVisibility] = useState<'BOTH' | 'APP' | 'ADMIN'>('BOTH');
+  const [startingCapital, setStartingCapital] = useState(100000);
+  const [durationMinutes, setDurationMinutes] = useState(60);
+  const [leverage, setLeverage] = useState<number>(100);
+  const [traderPass, setTraderPass] = useState('VIP-TRADE-01');
+  const [spectatorPass, setSpectatorPass] = useState('VIP-WATCH-01');
+  const [symbolsText, setSymbolsText] = useState('XAUUSD,BTCUSDT,ETHUSDT,EURUSD');
+
+  useEffect(() => {
+    const t = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, []);
+
+  const loadBattles = useCallback(async () => {
+    if (!allowed) return;
+    setLoading(true);
+    const res = await vipApi<{ battles?: BattleRecord[] } | BattleRecord[]>('/api/vip-battle/admin');
+    setLoading(false);
+    if (!res.ok) {
+      setError(res.error ?? 'Failed to load battles');
+      return;
+    }
+    const list = Array.isArray(res.data) ? res.data : res.data?.battles ?? [];
+    setBattles(list);
+  }, [allowed]);
+
+  useEffect(() => {
+    void loadBattles();
+  }, [loadBattles]);
+
+  if (!allowed) return null;
+
+  async function handleCreate(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setNotice(null);
+    const lev = clampLeverage(leverage, 100);
+    const res = await vipApi<{ battle?: BattleRecord }>('/api/vip-battle/admin', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: title.trim() || 'BharatPips VIP Desk',
+        tier,
+        mode,
+        visibility,
+        starting_capital: Number(startingCapital) || 100000,
+        duration_minutes: Math.max(1, Number(durationMinutes) || 60),
+        leverage: lev,
+        trader_pass: traderPass.trim() || 'VIP-TRADE-01',
+        spectator_pass: spectatorPass.trim() || 'VIP-WATCH-01',
+        allowed_symbols: symbolsText.split(',').map((s) => s.trim().toUpperCase()).filter(Boolean),
+      }),
+    });
+    if (!res.ok) {
+      setError(res.error ?? 'Create desk failed');
+      return;
+    }
+    setNotice('Battle desk created.');
+    await loadBattles();
+  }
+
+  async function handleAction(battleId: string, action: string, extra?: Record<string, unknown>) {
+    setError(null);
+    setNotice(null);
+    const res = await vipApi<{ battle?: BattleRecord }>('/api/vip-battle/admin', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ battleId, action, ...(extra ?? {}) }),
+    });
+    if (!res.ok) {
+      setError(res.error ?? 'Action failed');
+      return;
+    }
+    setNotice('Action ' + action + ' applied to ' + battleId + '.');
+    await loadBattles();
+  }
+
+  async function handleDelete(battleId: string) {
+    setError(null);
+    setNotice(null);
+    const res = await vipApi('/api/vip-battle/admin', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ battleId }),
+    });
+    if (!res.ok) {
+      setError(res.error ?? 'Delete failed');
+      return;
+    }
+    setNotice('Deleted battle ' + battleId + ' and wiped its chat/trades.');
+    await loadBattles();
+  }
+
+  return (
+    <div className="space-y-5 rounded-2xl border border-amber-500/30 bg-[#0b0f18] p-5 text-slate-100">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <Crown className="h-5 w-5 text-amber-400" />
+          <div>
+            <h2 className="text-base font-black text-white">VIP Battle Admin Command</h2>
+            <p className="text-xs text-slate-400">Locked root admin: bharatpipsofficial@gmail.com · BP001</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => void loadBattles()}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-semibold hover:border-amber-400/50"
+        >
+          <RefreshCw className={loading ? 'h-3.5 w-3.5 animate-spin' : 'h-3.5 w-3.5'} />
+          Refresh
+        </button>
+      </div>
+
+      {error && (
+        <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200">
+          {error}
+        </div>
+      )}
+      {notice && (
+        <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-200">
+          {notice}
+        </div>
+      )}
+
+      <form onSubmit={(e) => void handleCreate(e)} className="space-y-3 rounded-xl border border-slate-800 bg-[#0e1420] p-4">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Battle Title" className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm" />
+          <select value={tier} onChange={(e) => setTier(e.target.value)} className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm">
+            <option value="BEGINNER">BEGINNER</option>
+            <option value="PRO">PRO</option>
+            <option value="ELITE">ELITE</option>
+          </select>
+          <select value={mode} onChange={(e) => setMode(e.target.value)} className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm">
+            <option value="SIMPLE">SIMPLE (Timer End Winner)</option>
+            <option value="PRO_DD">PRO_DD (Drawdown Guard)</option>
+          </select>
+          <select value={visibility} onChange={(e) => setVisibility(e.target.value as 'BOTH' | 'APP' | 'ADMIN')} className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm">
+            <option value="BOTH">BOTH (App + Link)</option>
+            <option value="APP">APP Only</option>
+            <option value="ADMIN">ADMIN Draft</option>
+          </select>
+          <input type="number" value={startingCapital} onChange={(e) => setStartingCapital(Number(e.target.value))} placeholder="Starting Capital" className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm" />
+          <input type="number" value={durationMinutes} onChange={(e) => setDurationMinutes(Number(e.target.value))} placeholder="Duration (Minutes)" className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm" />
+        </div>
+
+        <div className="space-y-1.5">
+          <div className="text-xs font-semibold text-slate-300">Battle Leverage (1x - 2000x, synced to Trader Cockpit)</div>
+          <div className="flex flex-wrap items-center gap-2">
+            {LEVERAGE_PRESETS.map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => setLeverage(preset)}
+                className={leverage === preset ? 'rounded-lg bg-amber-400 px-2.5 py-1 text-xs font-bold text-slate-950' : 'rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs font-bold text-slate-300'}
+              >
+                {preset}x
+              </button>
+            ))}
+            <input
+              type="number"
+              min={1}
+              max={2000}
+              value={leverage}
+              onChange={(e) => setLeverage(clampLeverage(e.target.value, 100))}
+              className="w-24 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          <input value={traderPass} onChange={(e) => setTraderPass(e.target.value)} placeholder="Trader Passcode" className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm" />
+          <input value={spectatorPass} onChange={(e) => setSpectatorPass(e.target.value)} placeholder="Spectator Passcode" className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm" />
+          <input value={symbolsText} onChange={(e) => setSymbolsText(e.target.value)} placeholder="Symbols" className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm" />
+        </div>
+
+        <button type="submit" className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-black text-slate-950 hover:bg-emerald-400">
+          <Plus className="h-4 w-4" /> Create Desk
+        </button>
+      </form>
+
+      <div className="space-y-3">
+        <div className="text-xs font-bold uppercase tracking-wider text-slate-400">Active VIP Battle Desks ({battles.length})</div>
+        {battles.map((b) => {
+          const clock = computeBattleClock(b, nowMs);
+          return (
+            <div key={b.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-[#0e1420] p-4">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="font-bold text-white">{b.title}</span>
+                  <span className="rounded bg-amber-500/20 px-2 py-0.5 text-[11px] font-bold text-amber-300">{b.status}</span>
+                  <span className="font-mono text-xs text-emerald-300">{clock.isLocking ? 'LOCK ' + clock.lockRemainingSec + 's' : clock.formatted}</span>
+                </div>
+                <div className="text-xs text-slate-400">{b.id} · {b.leverage}x · {b.visibility}</div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button type="button" onClick={() => void handleAction(b.id, 'LIVE')} className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/20 px-2.5 py-1.5 text-xs font-bold text-emerald-300"><Play className="h-3.5 w-3.5" /> Start LIVE</button>
+                <button type="button" onClick={() => void handleAction(b.id, b.status === 'PAUSED' ? 'RESUME' : 'PAUSED')} className="inline-flex items-center gap-1 rounded-lg bg-slate-800 px-2.5 py-1.5 text-xs font-bold text-slate-200"><Pause className="h-3.5 w-3.5" /> {b.status === 'PAUSED' ? 'Resume' : 'Pause'}</button>
+                <button type="button" onClick={() => void handleAction(b.id, 'EXTEND_5M', { addMinutes: 5 })} className="rounded-lg bg-slate-800 px-2.5 py-1.5 text-xs font-bold text-amber-300">+5m</button>
+                <button type="button" onClick={() => void handleAction(b.id, 'EXTEND_15M', { addMinutes: 15 })} className="rounded-lg bg-slate-800 px-2.5 py-1.5 text-xs font-bold text-amber-300">+15m</button>
+                <button type="button" onClick={() => void handleAction(b.id, 'ENDED')} className="inline-flex items-center gap-1 rounded-lg bg-rose-500/20 px-2.5 py-1.5 text-xs font-bold text-rose-300"><Square className="h-3.5 w-3.5" /> End</button>
+                <a href={'/vip-battle/' + encodeURIComponent(b.id)} className="inline-flex items-center gap-1 rounded-lg border border-slate-700 px-2.5 py-1.5 text-xs font-bold text-sky-300"><Users className="h-3.5 w-3.5" /> Trader</a>
+                <a href={'/vip-battle/' + encodeURIComponent(b.id) + '/spectate'} className="inline-flex items-center gap-1 rounded-lg border border-slate-700 px-2.5 py-1.5 text-xs font-bold text-amber-300"><Eye className="h-3.5 w-3.5" /> Spectate</a>
+                <button type="button" onClick={() => void handleDelete(b.id)} className="inline-flex items-center gap-1 rounded-lg border border-rose-500/40 px-2.5 py-1.5 text-xs font-bold text-rose-300"><Trash2 className="h-3.5 w-3.5" /> Delete</button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+==================== D:\bharatpips\src\components\vip-battle\BattleChatPanel.tsx ====================
+
+'use client';
+
+import React, { useCallback, useEffect, useState } from 'react';
+import { Send } from 'lucide-react';
+import { vipApi } from '@/lib/vip-battle/client';
+import { BattleChatMessage, ParticipantRole } from '@/lib/vip-battle/types';
+
+interface Props {
+  battleId: string;
+  senderId: string;
+  senderName: string;
+  senderRole: ParticipantRole;
+}
+
+export function BattleChatPanel({ battleId, senderId, senderName, senderRole }: Props) {
+  const [messages, setMessages] = useState<BattleChatMessage[]>([]);
+  const [text, setText] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  const loadChat = useCallback(async () => {
+    if (!battleId) return;
+    const res = await vipApi<{ messages?: BattleChatMessage[] }>(
+      '/api/vip-battle/social?battleId=' + encodeURIComponent(battleId)
+    );
+    if (res.ok && Array.isArray(res.data?.messages)) {
+      const serverList = res.data.messages;
+      setMessages((prev) => {
+        if (serverList.length === 0 && prev.some((m) => m.id.startsWith('opt-'))) {
+          return prev;
+        }
+        const map = new Map<string, BattleChatMessage>();
+        for (const m of serverList) map.set(m.id, m);
+        for (const p of prev) {
+          if (p.id.startsWith('opt-') && !Array.from(map.values()).some((s) => s.message === p.message && s.sender_id === p.sender_id)) {
+            map.set(p.id, p);
+          }
+        }
+        return Array.from(map.values());
+      });
+    }
+  }, [battleId]);
+
+  useEffect(() => {
+    void loadChat();
+    const id = window.setInterval(() => void loadChat(), 2000);
+    return () => window.clearInterval(id);
+  }, [loadChat]);
+
+  async function sendMessage(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmed = text.trim();
+    if (!trimmed || !battleId) return;
+    setError(null);
+
+    const optId = 'opt-' + Date.now().toString(36);
+    const optimistic: BattleChatMessage = {
+      id: optId,
+      battle_id: battleId,
+      sender_id: senderId,
+      sender_name: senderName,
+      sender_role: senderRole,
+      message: trimmed,
+      created_at: new Date().toISOString(),
+    };
+    setMessages((prev) => [...prev, optimistic]);
+    setText('');
+
+    const res = await vipApi<{ message?: BattleChatMessage }>('/api/vip-battle/social', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ battleId, senderId, senderName, senderRole, message: trimmed }),
+    });
+    if (!res.ok) {
+      setError(res.error ?? 'Chat send failed');
+      return;
+    }
+    if (res.data?.message) {
+      const saved = res.data.message;
+      setMessages((prev) => prev.map((m) => (m.id === optId ? saved : m)));
+    }
+    await loadChat();
+  }
+
+  return (
+    <div className="min-w-0 space-y-3 rounded-2xl border border-slate-800 bg-[#0c111b] p-4 text-slate-100">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-black uppercase tracking-wider text-amber-300">Battle Common Chat</span>
+        <span className="truncate text-[11px] text-slate-400">{battleId}</span>
+      </div>
+      <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
+        {messages.map((m) => (
+          <div key={m.id} className="rounded-lg border border-slate-800/80 bg-slate-950/70 px-3 py-2 text-xs">
+            <div className="flex items-center justify-between text-[11px] text-slate-400">
+              <span className="font-bold text-white">{m.sender_name} · {m.sender_role}</span>
+              <span>{new Date(m.created_at).toLocaleTimeString()}</span>
+            </div>
+            <div className="mt-1 break-words text-slate-200">{m.message}</div>
+          </div>
+        ))}
+        {messages.length === 0 && <div className="text-xs text-slate-500">No messages yet in this battle room.</div>}
+      </div>
+      {error && <div className="text-xs text-rose-300">{error}</div>}
+      <form onSubmit={(e) => void sendMessage(e)} className="flex gap-2">
+        <input
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="Message Admin, Traders & Spectators..."
+          className="min-w-0 flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs"
+        />
+        <button type="submit" className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-amber-400 px-3 py-2 text-xs font-black text-slate-950">
+          <Send className="h-3.5 w-3.5" /> Send
+        </button>
+      </form>
+    </div>
+  );
+}
+
+==================== D:\bharatpips\src\components\vip-battle\BattleLiveChart.tsx ====================
+
+'use client';
+
+import React, { useMemo } from 'react';
+
+interface Props {
+  symbol: string;
+  prices: number[];
+  stopLoss?: number | null;
+  takeProfit?: number | null;
+}
+
+interface Candle {
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+}
+
+export function BattleLiveChart({ symbol, prices, stopLoss, takeProfit }: Props) {
+  const { candles, lastPrice, minP, maxP, deltaPct, isUp } = useMemo(() => {
+    const series = prices.length >= 2 ? prices : [2648, 2649, 2650];
+    const bucketSize = Math.max(1, Math.ceil(series.length / 24));
+    const list: Candle[] = [];
+
+    for (let i = 0; i < series.length; i += bucketSize) {
+      const slice = series.slice(i, i + bucketSize);
+      const close = slice[slice.length - 1];
+      const high = Math.max(...slice);
+      const low = Math.min(...slice);
+      const prevClose = list.length ? list[list.length - 1].close : slice[0];
+      list.push({
+        open: prevClose,
+        high: Math.max(high, prevClose, close),
+        low: Math.min(low, prevClose, close),
+        close,
+      });
+    }
+
+    const extra = [
+      ...(typeof stopLoss === 'number' && stopLoss > 0 ? [stopLoss] : []),
+      ...(typeof takeProfit === 'number' && takeProfit > 0 ? [takeProfit] : []),
+    ];
+    const all = [...series, ...extra];
+    const rawMin = Math.min(...all);
+    const rawMax = Math.max(...all);
+    const pad = Math.max(0.0001, (rawMax - rawMin) * 0.14);
+    const first = series[0];
+    const last = series[series.length - 1];
+    const pct = first > 0 ? ((last - first) / first) * 100 : 0;
+
+    return {
+      candles: list,
+      lastPrice: last,
+      minP: rawMin - pad,
+      maxP: rawMax + pad,
+      deltaPct: pct,
+      isUp: last >= first,
+    };
+  }, [prices, stopLoss, takeProfit]);
+
+  const W = 680;
+  const H = 230;
+  const AXIS_W = 74;
+  const PLOT_W = W - AXIS_W;
+  const decimals = symbol === 'EURUSD' ? 5 : 2;
+
+  const toY = (val: number) => {
+    const span = Math.max(0.0001, maxP - minP);
+    return H - ((val - minP) / span) * (H - 28) - 14;
+  };
+
+  const gridLevels = [0.15, 0.35, 0.55, 0.75, 0.92].map((ratio) => {
+    const p = maxP - (maxP - minP) * ratio;
+    return { y: toY(p), label: p.toFixed(decimals) };
+  });
+
+  const stepW = PLOT_W / Math.max(1, candles.length);
+  const bodyW = Math.max(4, Math.min(14, stepW * 0.62));
+
+  return (
+    <div className="rounded-xl border border-slate-800 bg-[#090d16] p-3">
+      <div className="mb-2 flex items-center justify-between text-xs">
+        <div className="flex items-center gap-2">
+          <span className="font-black text-white">{symbol}</span>
+          <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">CANDLE FEED</span>
+        </div>
+        <div className="font-mono">
+          <span className="font-bold text-white">{lastPrice.toFixed(decimals)}</span>{' '}
+          <span className={deltaPct >= 0 ? 'text-emerald-300' : 'text-rose-300'}>
+            ({deltaPct >= 0 ? '+' : ''}{deltaPct.toFixed(2)}%)
+          </span>
+        </div>
+      </div>
+
+      <svg viewBox={'0 0 ' + W + ' ' + H} className="h-56 w-full">
+        {gridLevels.map((g, idx) => (
+          <g key={idx}>
+            <line x1="0" x2={PLOT_W} y1={g.y} y2={g.y} stroke="#1e293b" strokeWidth="1" strokeDasharray="3 3" />
+            <text x={PLOT_W + 6} y={g.y + 3} fill="#64748b" fontSize="10" fontFamily="monospace">
+              {g.label}
+            </text>
+          </g>
+        ))}
+
+        {candles.map((c, i) => {
+          const cx = i * stepW + stepW / 2;
+          const bull = c.close >= c.open;
+          const color = bull ? '#10b981' : '#f43f5e';
+          const yHigh = toY(c.high);
+          const yLow = toY(c.low);
+          const yTop = toY(Math.max(c.open, c.close));
+          const yBot = toY(Math.min(c.open, c.close));
+          const bodyH = Math.max(2, yBot - yTop);
+          return (
+            <g key={i}>
+              <line x1={cx} x2={cx} y1={yHigh} y2={yLow} stroke={color} strokeWidth="1.5" />
+              <rect x={cx - bodyW / 2} y={yTop} width={bodyW} height={bodyH} fill={color} rx="1" />
+            </g>
+          );
+        })}
+
+        <line x1="0" x2={PLOT_W} y1={toY(lastPrice)} y2={toY(lastPrice)} stroke={isUp ? '#34d399' : '#fb7185'} strokeWidth="1" strokeDasharray="4 4" />
+        <rect x={PLOT_W + 2} y={toY(lastPrice) - 8} width={AXIS_W - 4} height="16" rx="3" fill={isUp ? '#059669' : '#e11d48'} />
+        <text x={PLOT_W + 6} y={toY(lastPrice) + 3} fill="#ffffff" fontSize="10" fontWeight="bold" fontFamily="monospace">
+          {lastPrice.toFixed(decimals)}
+        </text>
+
+        {typeof stopLoss === 'number' && stopLoss > 0 && (
+          <g>
+            <line x1="0" x2={PLOT_W} y1={toY(stopLoss)} y2={toY(stopLoss)} stroke="#fb7185" strokeDasharray="5 4" strokeWidth="1.5" />
+            <text x="6" y={toY(stopLoss) - 4} fill="#fb7185" fontSize="10" fontWeight="bold" fontFamily="monospace">
+              SL {stopLoss.toFixed(decimals)}
+            </text>
+          </g>
+        )}
+
+        {typeof takeProfit === 'number' && takeProfit > 0 && (
+          <g>
+            <line x1="0" x2={PLOT_W} y1={toY(takeProfit)} y2={toY(takeProfit)} stroke="#38bdf8" strokeDasharray="5 4" strokeWidth="1.5" />
+            <text x="6" y={toY(takeProfit) - 4} fill="#38bdf8" fontSize="10" fontWeight="bold" fontFamily="monospace">
+              TP {takeProfit.toFixed(decimals)}
+            </text>
+          </g>
+        )}
+      </svg>
+    </div>
+  );
+}
+
+==================== D:\bharatpips\src\components\vip-battle\SpectatorBoard.tsx ====================
+
+'use client';
+
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Clock, Eye } from 'lucide-react';
+import { vipApi } from '@/lib/vip-battle/client';
+import { computeBattleClock } from '@/lib/vip-battle/clock';
+import {
+  computeHoldSeconds,
+  computePositionMarginInr,
+  computeUnrealizedPnlInr,
+  formatDurationCompact,
+  LivePositionRow,
+} from '@/lib/vip-battle/telemetry';
+import { BattleRecord } from '@/lib/vip-battle/types';
+import { BattleChatPanel } from './BattleChatPanel';
+
+interface LeaderboardRow {
+  userId: string;
+  displayName: string;
+  equityInr: number;
+  pnlInr: number;
+  slStrikes: number;
+  breached: boolean;
+}
+
+interface Props {
+  battleId: string;
+}
+
+export function SpectatorBoard({ battleId }: Props) {
+  const [battle, setBattle] = useState<BattleRecord | null>(null);
+  const [rows, setRows] = useState<LeaderboardRow[]>([]);
+  const [trades, setTrades] = useState<LivePositionRow[]>([]);
+  const [tickPulse, setTickPulse] = useState(0);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  const loadBoard = useCallback(async () => {
+    const res = await vipApi<{ battle?: BattleRecord; leaderboard?: LeaderboardRow[]; trades?: LivePositionRow[] }>(
+      '/api/vip-battle/spectator?battleId=' + encodeURIComponent(battleId)
+    );
+    if (res.ok && res.data) {
+      if (res.data.battle) setBattle(res.data.battle);
+      if (Array.isArray(res.data.leaderboard)) setRows(res.data.leaderboard);
+      if (Array.isArray(res.data.trades)) setTrades(res.data.trades);
+    }
+  }, [battleId]);
+
+  useEffect(() => {
+    void loadBoard();
+    const poll = window.setInterval(() => void loadBoard(), 1500);
+    const tick = window.setInterval(() => {
+      setNowMs(Date.now());
+      setTickPulse((p) => p + 1);
+    }, 1000);
+    return () => {
+      window.clearInterval(poll);
+      window.clearInterval(tick);
+    };
+  }, [loadBoard]);
+
+  const clock = computeBattleClock(battle, nowMs);
+  const startCap = Number(battle?.starting_capital_inr ?? battle?.starting_capital ?? 100000);
+
+  const liveStandings = useMemo(() => {
+    const map = new Map<string, LeaderboardRow>();
+    for (const r of rows) {
+      map.set(r.userId, { ...r });
+    }
+    for (const tr of trades) {
+      const existing = map.get(tr.userId) ?? {
+        userId: tr.userId,
+        displayName: tr.displayName ?? tr.userId,
+        equityInr: startCap,
+        pnlInr: 0,
+        slStrikes: tr.slStrikes ?? 0,
+        breached: (tr.slStrikes ?? 0) >= 3,
+      };
+      const drift = Math.sin((tickPulse + tr.entryPrice) * 0.15) * (tr.entryPrice * 0.0012);
+      const mark = Number((tr.entryPrice + drift).toFixed(2));
+      const uPnl = computeUnrealizedPnlInr({ ...tr, markPrice: mark });
+      const totalPnl = Number(tr.realizedPnl ?? 0) + uPnl;
+      existing.pnlInr = Number((existing.pnlInr + totalPnl).toFixed(2));
+      existing.equityInr = Number((startCap + existing.pnlInr).toFixed(2));
+      existing.slStrikes = Math.max(existing.slStrikes, tr.slStrikes ?? 0);
+      existing.breached = existing.breached || existing.slStrikes >= 3;
+      map.set(tr.userId, existing);
+    }
+
+    return Array.from(map.values()).sort((a, b) => {
+      if (a.breached !== b.breached) return a.breached ? 1 : -1;
+      return b.equityInr - a.equityInr;
+    });
+  }, [rows, trades, startCap, tickPulse]);
+
+  const avgHoldSec = useMemo(() => {
+    if (trades.length === 0) return 0;
+    const total = trades.reduce((acc, t) => acc + computeHoldSeconds(t.openedAt, t.closedAt, nowMs), 0);
+    return Math.floor(total / trades.length);
+  }, [trades, nowMs]);
+
+  return (
+    <div className="space-y-4 rounded-2xl border border-amber-500/30 bg-[#07090f] p-5 text-slate-100">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-[#0c111b] p-4">
+        <div className="flex items-center gap-2">
+          <Eye className="h-4 w-4 text-amber-400" />
+          <span className="text-base font-black text-white">{battle?.title ?? battleId}</span>
+          <span className="rounded bg-emerald-500/20 px-2 py-0.5 text-[11px] font-bold text-emerald-300">24x7 LIVE RANK</span>
+          <span className="rounded bg-amber-500/20 px-2 py-0.5 text-[11px] font-bold text-amber-300">
+            {clock.isEnded ? 'RANK LOCKED' : clock.isLocking ? 'LOCKING ' + clock.lockRemainingSec + 's' : (battle?.status ?? 'LOBBY')}
+          </span>
+        </div>
+        <div className="flex items-center gap-3 text-xs">
+          <span className="text-slate-400">Avg Hold: <strong className="text-white">{formatDurationCompact(avgHoldSec)}</strong></span>
+          <div className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 font-mono text-sm font-black text-emerald-300">
+            <Clock className="h-4 w-4" />
+            {clock.isLocking ? 'LOCK ' + clock.lockRemainingSec + 's' : clock.formatted}
+          </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <div className="space-y-3 rounded-xl border border-slate-800 bg-[#0c111b] p-4 lg:col-span-2">
+          <div className="text-xs font-bold uppercase text-slate-400">Live Floating Equity Standings</div>
+          {liveStandings.map((r, idx) => {
+            const retPct = startCap > 0 ? ((r.equityInr - startCap) / startCap) * 100 : 0;
+            return (
+              <div key={r.userId} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-xs">
+                <div className="font-bold text-white">
+                  #{idx + 1} {r.displayName} ({r.userId})
+                </div>
+                <div className="font-mono text-slate-200">
+                  ₹{r.equityInr.toFixed(0)} ·{' '}
+                  <span className={retPct >= 0 ? 'text-emerald-300' : 'text-rose-300'}>
+                    {retPct >= 0 ? '+' : ''}{retPct.toFixed(2)}%
+                  </span>{' '}
+                  · Strikes {r.slStrikes}/3 {r.breached ? '· BREACHED' : ''}
+                </div>
+              </div>
+            );
+          })}
+          {liveStandings.length === 0 && <div className="text-xs text-slate-500">Waiting for participants...</div>}
+
+          <div className="pt-2 text-xs font-bold uppercase text-slate-400">Live Trade Telemetry</div>
+          <div className="space-y-1.5">
+            {trades.map((tr) => {
+              const margin = computePositionMarginInr({ ...tr, leverage: battle?.leverage ?? 100 });
+              const hold = formatDurationCompact(computeHoldSeconds(tr.openedAt, tr.closedAt, nowMs));
+              const hitTag = tr.closedReason?.includes('TP') ? 'TP HIT' : tr.closedReason?.includes('SL') ? 'SL HIT' : tr.status;
+              return (
+                <div key={tr.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800/80 bg-slate-950/40 px-3 py-1.5 text-[11px] text-slate-300">
+                  <span>{tr.userId} · {tr.symbol} · {tr.side} · {hitTag}</span>
+                  <span className="font-mono">Margin ₹{margin.toFixed(2)} · Hold {hold}</span>
+                </div>
+              );
+            })}
+            {trades.length === 0 && <div className="text-xs text-slate-500">No trades executed yet.</div>}
+          </div>
+        </div>
+
+        <BattleChatPanel battleId={battleId} senderId="SPEC-01" senderName="Spectator" senderRole="SPECTATOR" />
+      </div>
+    </div>
+  );
+}
+
+==================== D:\bharatpips\src\components\vip-battle\TraderCockpit.tsx ====================
+
+'use client';
+
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Clock, ShieldAlert } from 'lucide-react';
+import { vipApi } from '@/lib/vip-battle/client';
+import { computeBattleClock } from '@/lib/vip-battle/clock';
+import { computeBrokerPreview } from '@/lib/vip-battle/risk';
+import {
+  computeHoldSeconds,
+  computePositionMarginInr,
+  computeUnrealizedPnlInr,
+  formatDurationCompact,
+  LivePositionRow,
+} from '@/lib/vip-battle/telemetry';
+import { BattleRecord, MAX_SL_STRIKES, OrderType, SL_GRACE_SECONDS, TradeSide } from '@/lib/vip-battle/types';
+import { BattleChatPanel } from './BattleChatPanel';
+import { BattleLiveChart } from './BattleLiveChart';
+
+interface Props {
+  battleId: string;
+  userId?: string;
+}
+
+const BASE_PRICES: Record<string, number> = {
+  XAUUSD: 2650,
+  BTCUSDT: 96500,
+  ETHUSDT: 3420,
+  EURUSD: 1.085,
+};
+
+export function TraderCockpit({ battleId, userId = 'TRADER-01' }: Props) {
+  const [battle, setBattle] = useState<BattleRecord | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [symbol, setSymbol] = useState('XAUUSD');
+  const [orderType, setOrderType] = useState<OrderType>('MARKET');
+  const [priceSeries, setPriceSeries] = useState<number[]>([2648, 2649, 2650]);
+  const [targetPrice, setTargetPrice] = useState<number>(2640);
+  const [quantity, setQuantity] = useState(1);
+  const [stopLoss, setStopLoss] = useState<string>('');
+  const [takeProfit, setTakeProfit] = useState<string>('');
+  const [trades, setTrades] = useState<LivePositionRow[]>([]);
+  const [strikes, setStrikes] = useState(0);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+
+  const marketPrice = priceSeries[priceSeries.length - 1] ?? BASE_PRICES[symbol] ?? 2650;
+
+  const loadSession = useCallback(async () => {
+    const res = await vipApi<{ battle?: BattleRecord; trades?: LivePositionRow[]; strikes?: number }>(
+      '/api/vip-battle/session?battleId=' + encodeURIComponent(battleId) + '&userId=' + encodeURIComponent(userId)
+    );
+    const b = res.data?.battle;
+    if (res.ok && b) {
+      setBattle(b);
+      if (typeof res.data?.strikes === 'number') setStrikes(res.data.strikes);
+      if (Array.isArray(res.data?.trades)) setTrades(res.data.trades);
+      const allowed = b.allowed_symbols ?? [];
+      if (allowed.length) {
+        setSymbol((prev) => (allowed.includes(prev) ? prev : allowed[0]));
+      }
+    }
+  }, [battleId, userId]);
+
+  useEffect(() => {
+    const seed = BASE_PRICES[symbol] ?? 2650;
+    setPriceSeries([seed * 0.999, seed * 0.9995, seed]);
+  }, [symbol]);
+
+  useEffect(() => {
+    void loadSession();
+    const poll = window.setInterval(() => void loadSession(), 2500);
+    const tick = window.setInterval(() => {
+      const t = Date.now();
+      setNowMs(t);
+      setPriceSeries((prev) => {
+        const last = prev[prev.length - 1] ?? BASE_PRICES[symbol] ?? 2650;
+        const step = last * (Math.random() - 0.495) * 0.0022;
+        const next = Math.max(0.0001, Number((last + step).toFixed(symbol === 'EURUSD' ? 5 : 2)));
+        return [...prev.slice(-59), next];
+      });
+    }, 1000);
+    return () => {
+      window.clearInterval(poll);
+      window.clearInterval(tick);
+    };
+  }, [loadSession, symbol]);
+
+  const clock = computeBattleClock(battle, nowMs);
+  const effectiveLeverage = battle?.leverage ?? 100;
+  const startingCapital = Number(battle?.starting_capital_inr ?? battle?.starting_capital ?? 100000);
+
+  const portfolio = useMemo(() => {
+    let usedMargin = 0;
+    let unrealizedPnl = 0;
+    let realizedPnl = 0;
+
+    for (const tr of trades) {
+      if (tr.status === 'OPEN') {
+        usedMargin += computePositionMarginInr({ ...tr, leverage: effectiveLeverage });
+        unrealizedPnl += computeUnrealizedPnlInr({ ...tr, markPrice: marketPrice });
+      } else if (tr.status === 'CLOSED') {
+        realizedPnl += Number(tr.realizedPnl ?? 0);
+      }
+    }
+
+    const totalEquity = startingCapital + realizedPnl + unrealizedPnl;
+    const freeMargin = Math.max(0, totalEquity - usedMargin);
+    return { usedMargin, unrealizedPnl, realizedPnl, freeMargin, totalEquity };
+  }, [trades, effectiveLeverage, marketPrice, startingCapital]);
+
+  const preview = computeBrokerPreview({
+    side: 'BUY',
+    orderType,
+    marketPrice,
+    targetPrice,
+    quantity,
+    battleLeverage: effectiveLeverage,
+    stopLoss: stopLoss ? Number(stopLoss) : null,
+    takeProfit: takeProfit ? Number(takeProfit) : null,
+    availableBalanceInr: portfolio.freeMargin,
+  });
+
+  const canTrade = clock.isLive && !clock.isLocking && !clock.isEnded;
+
+  async function placeOrder(nextSide: TradeSide) {
+    setStatusMsg(null);
+    const currentPreview = computeBrokerPreview({
+      side: nextSide,
+      orderType,
+      marketPrice,
+      targetPrice,
+      quantity,
+      battleLeverage: effectiveLeverage,
+      stopLoss: stopLoss ? Number(stopLoss) : null,
+      takeProfit: takeProfit ? Number(takeProfit) : null,
+      availableBalanceInr: portfolio.freeMargin,
+    });
+
+    if (currentPreview.requiredMarginInr > portfolio.freeMargin) { setStatusMsg('Insufficient free margin for this quantity.'); return; }
+    const res = await vipApi<{ trade?: LivePositionRow }>('/api/vip-battle/session', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        battleId,
+        userId,
+        symbol,
+        side: nextSide,
+        orderType,
+        entryPrice: currentPreview.entryPrice,
+        targetPrice: orderType === 'MARKET' ? null : targetPrice,
+        quantity,
+        leverage: effectiveLeverage,
+        stopLoss: stopLoss ? Number(stopLoss) : null,
+        takeProfit: takeProfit ? Number(takeProfit) : null,
+      }),
+    });
+
+    if (!res.ok) {
+      setStatusMsg(res.error ?? 'Order rejected');
+      return;
+    }
+    setStatusMsg(orderType + ' ' + nextSide + ' executed at ' + currentPreview.entryPrice + ' (' + effectiveLeverage + 'x)');
+    await loadSession();
+  }
+
+  async function handleTradeAction(tradeId: string, action: 'CLOSE' | 'SET_SL', nextSl?: number) {
+    const res = await vipApi('/api/vip-battle/session', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ battleId, userId, tradeId, action, stopLoss: nextSl, exitPrice: marketPrice }),
+    });
+    if (res.ok) await loadSession();
+  }
+
+  const openPositions = trades.filter((t) => t.status === 'OPEN' || t.status === 'PENDING');
+  const closedPositions = trades.filter((t) => t.status === 'CLOSED');
+
+  return (
+    <div className="space-y-4 rounded-2xl border border-slate-800 bg-[#07090f] p-5 text-slate-100">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-[#0c111b] p-4">
+        <div>
+          <div className="text-xs font-bold uppercase text-amber-400">
+            {battle?.status ?? 'LOBBY'} · LEVERAGE {effectiveLeverage}X
+          </div>
+          <div className="text-lg font-black text-white">{battle?.title ?? battleId}</div>
+        </div>
+        <div className="flex items-center gap-3">
+          <div className="inline-flex items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-xs font-bold text-amber-300">
+            <ShieldAlert className="h-3.5 w-3.5" /> Strikes {strikes}/{MAX_SL_STRIKES} (SL Grace {SL_GRACE_SECONDS}s)
+          </div>
+          <div className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 font-mono text-sm font-black text-emerald-300">
+            <Clock className="h-4 w-4" />
+            {clock.isLocking ? 'LOCK ' + clock.lockRemainingSec + 's' : clock.formatted}
+          </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+        <div className="rounded-xl border border-slate-800 bg-[#0c111b] p-3 text-xs">
+          <div className="text-slate-400">Capital</div>
+          <div className="font-mono font-bold text-white">₹{startingCapital.toFixed(0)}</div>
+        </div>
+        <div className="rounded-xl border border-slate-800 bg-[#0c111b] p-3 text-xs">
+          <div className="text-slate-400">Used Margin</div>
+          <div className="font-mono font-bold text-amber-300">₹{portfolio.usedMargin.toFixed(2)}</div>
+        </div>
+        <div className="rounded-xl border border-slate-800 bg-[#0c111b] p-3 text-xs">
+          <div className="text-slate-400">Free Margin</div>
+          <div className="font-mono font-bold text-sky-300">₹{portfolio.freeMargin.toFixed(2)}</div>
+        </div>
+        <div className="rounded-xl border border-slate-800 bg-[#0c111b] p-3 text-xs">
+          <div className="text-slate-400">Live PnL</div>
+          <div className={portfolio.unrealizedPnl >= 0 ? 'font-mono font-bold text-emerald-300' : 'font-mono font-bold text-rose-300'}>
+            ₹{portfolio.unrealizedPnl.toFixed(2)}
+          </div>
+        </div>
+        <div className="rounded-xl border border-slate-800 bg-[#0c111b] p-3 text-xs">
+          <div className="text-slate-400">Equity</div>
+          <div className="font-mono font-bold text-white">₹{portfolio.totalEquity.toFixed(2)}</div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <div className="space-y-3 rounded-xl border border-slate-800 bg-[#0c111b] p-4 lg:col-span-2">
+          <BattleLiveChart
+            symbol={symbol}
+            prices={priceSeries}
+            stopLoss={stopLoss ? Number(stopLoss) : null}
+            takeProfit={takeProfit ? Number(takeProfit) : null}
+          />
+
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <select value={symbol} onChange={(e) => setSymbol(e.target.value)} className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-xs">
+              {(battle?.allowed_symbols ?? ['XAUUSD', 'BTCUSDT', 'ETHUSDT', 'EURUSD']).map((s) => (
+                <option key={s} value={s}>{s}</option>
+              ))}
+            </select>
+            <select value={orderType} onChange={(e) => setOrderType(e.target.value as OrderType)} className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-xs">
+              <option value="MARKET">MARKET (Instant)</option>
+              <option value="LIMIT">LIMIT (Target Price)</option>
+              <option value="STOP">STOP (Breakout Price)</option>
+            </select>
+            <div className="rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-2 font-mono text-xs text-emerald-300">
+              CMP {marketPrice.toFixed(symbol === 'EURUSD' ? 5 : 2)}
+            </div>
+            <input
+              type="number"
+              value={quantity}
+              onChange={(e) => setQuantity(Math.max(0.01, Number(e.target.value)))}
+              placeholder="Qty"
+              className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-xs"
+            />
+          </div>
+
+          {orderType !== 'MARKET' && (
+            <input
+              type="number"
+              value={targetPrice}
+              onChange={(e) => setTargetPrice(Number(e.target.value))}
+              placeholder="Target / Trigger Price"
+              className="w-full rounded-lg border border-amber-500/40 bg-slate-950 px-3 py-2 text-xs"
+            />
+          )}
+
+          <div className="grid grid-cols-2 gap-2">
+            <input value={stopLoss} onChange={(e) => setStopLoss(e.target.value)} placeholder="Stop Loss (Optional, 180s grace)" className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs" />
+            <input value={takeProfit} onChange={(e) => setTakeProfit(e.target.value)} placeholder="Take Profit (Optional)" className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs" />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 rounded-xl border border-slate-800 bg-slate-950 p-3 text-xs sm:grid-cols-4">
+            <div><span className="text-slate-400">Margin:</span> <span className="font-bold text-white">₹{preview.requiredMarginInr.toFixed(2)}</span></div>
+            <div><span className="text-slate-400">Est. Loss:</span> <span className="font-bold text-rose-300">{preview.estLossInr !== null ? '₹' + preview.estLossInr : '—'}</span></div>
+            <div><span className="text-slate-400">Est. Profit:</span> <span className="font-bold text-emerald-300">{preview.estProfitInr !== null ? '₹' + preview.estProfitInr : '—'}</span></div>
+            <div><span className="text-slate-400">R:R:</span> <span className="font-bold text-amber-300">{preview.rrLabel}</span></div>
+          </div>
+
+          <div className="flex gap-2">
+            <button type="button" disabled={!canTrade} onClick={() => void placeOrder('BUY')} className="flex-1 rounded-xl bg-emerald-500 py-2.5 text-xs font-black text-slate-950 disabled:opacity-40">
+              BUY ({effectiveLeverage}x)
+            </button>
+            <button type="button" disabled={!canTrade} onClick={() => void placeOrder('SELL')} className="flex-1 rounded-xl bg-rose-500 py-2.5 text-xs font-black text-white disabled:opacity-40">
+              SELL ({effectiveLeverage}x)
+            </button>
+          </div>
+          {statusMsg && <div className="text-xs text-amber-300">{statusMsg}</div>}
+        </div>
+
+        <BattleChatPanel battleId={battleId} senderId={userId} senderName={userId} senderRole="TRADER" />
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="space-y-2 rounded-xl border border-slate-800 bg-[#0c111b] p-4">
+          <div className="text-xs font-bold uppercase text-amber-300">Open & Pending Orders ({openPositions.length})</div>
+          {openPositions.map((pos) => {
+            const uPnl = computeUnrealizedPnlInr({ ...pos, markPrice: marketPrice });
+            const hold = formatDurationCompact(computeHoldSeconds(pos.openedAt, null, nowMs));
+            return (
+              <div key={pos.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-xs">
+                <div>
+                  <div className="font-bold text-white">{pos.symbol} · {pos.side} · {pos.orderType} ({pos.status})</div>
+                  <div className="text-slate-400">Entry {pos.entryPrice} · Hold {hold} · SL {pos.stopLoss ?? 'None'}</div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className={uPnl >= 0 ? 'font-mono font-bold text-emerald-300' : 'font-mono font-bold text-rose-300'}>
+                    ₹{uPnl.toFixed(2)}
+                  </span>
+                  {!pos.stopLoss && (
+                    <button type="button" onClick={() => void handleTradeAction(pos.id, 'SET_SL', Number((marketPrice * 0.99).toFixed(2)))} className="rounded border border-amber-500/40 px-2 py-1 text-[11px] text-amber-300">
+                      Add SL
+                    </button>
+                  )}
+                  <button type="button" onClick={() => void handleTradeAction(pos.id, 'CLOSE')} className="rounded bg-rose-500/20 px-2 py-1 text-[11px] font-bold text-rose-300">
+                    Close
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+          {openPositions.length === 0 && <div className="text-xs text-slate-500">No open positions.</div>}
+        </div>
+
+        <div className="space-y-2 rounded-xl border border-slate-800 bg-[#0c111b] p-4">
+          <div className="text-xs font-bold uppercase text-slate-300">Trade History ({closedPositions.length})</div>
+          {closedPositions.map((pos) => (
+            <div key={pos.id} className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-xs">
+              <div>
+                <div className="font-bold text-white">{pos.symbol} · {pos.side} ({pos.closedReason ?? 'CLOSED'})</div>
+                <div className="text-slate-400">Entry {pos.entryPrice} → Exit {pos.exitPrice ?? marketPrice}</div>
+              </div>
+              <div className={pos.realizedPnl >= 0 ? 'font-mono font-bold text-emerald-300' : 'font-mono font-bold text-rose-300'}>
+                ₹{Number(pos.realizedPnl).toFixed(2)}
+              </div>
+            </div>
+          ))}
+          {closedPositions.length === 0 && <div className="text-xs text-slate-500">No closed trades yet.</div>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+==================== D:\bharatpips\src\components\vip-battle\VipBattleSocialHub.tsx ====================
+
+'use client';
+
+import React, { useCallback, useEffect, useState } from 'react';
+import { Eye, RefreshCw, Trophy, Users } from 'lucide-react';
+import { vipApi } from '@/lib/vip-battle/client';
+import { computeBattleClock } from '@/lib/vip-battle/clock';
+import { BattleRecord, BattleResultSummary } from '@/lib/vip-battle/types';
+
+interface Props {
+  userId?: string | null;
+  currentUserId?: string | null;
+  currentName?: string | null;
+}
+
+export function VipBattleSocialHub({ userId, currentUserId, currentName }: Props) {
+  const effectiveUserId = currentUserId ?? userId ?? null;
+  const [battles, setBattles] = useState<BattleRecord[]>([]);
+  const [history, setHistory] = useState<BattleResultSummary[]>([]);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [loading, setLoading] = useState(false);
+
+  const loadHub = useCallback(async () => {
+    setLoading(true);
+    const bRes = await vipApi<{ battles?: BattleRecord[] }>('/api/vip-battle/admin?scope=public');
+    if (bRes.ok && Array.isArray(bRes.data?.battles)) {
+      setBattles(bRes.data.battles);
+    }
+    if (effectiveUserId) {
+      const hRes = await vipApi<{ history?: BattleResultSummary[] }>(
+        '/api/vip-battle/social?userId=' + encodeURIComponent(effectiveUserId)
+      );
+      if (hRes.ok && Array.isArray(hRes.data?.history)) {
+        setHistory(hRes.data.history);
+      }
+    }
+    setLoading(false);
+  }, [effectiveUserId]);
+
+  useEffect(() => {
+    void loadHub();
+    const poll = window.setInterval(() => void loadHub(), 3000);
+    const tick = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => {
+      window.clearInterval(poll);
+      window.clearInterval(tick);
+    };
+  }, [loadHub]);
+
+  return (
+    <div className="space-y-4 text-slate-100">
+      <div className="space-y-3 rounded-2xl border border-emerald-500/30 bg-[#0b0f18] p-4">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <div className="text-xs font-black uppercase tracking-wider text-emerald-300">
+              Published VIP Battles ({battles.length})
+            </div>
+            <div className="text-[11px] text-slate-400">
+              Admin se publish/LIVE hote hi yahan show hoga
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => void loadHub()}
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-xs font-semibold hover:border-emerald-400/50"
+          >
+            <RefreshCw className={loading ? 'h-3.5 w-3.5 animate-spin' : 'h-3.5 w-3.5'} /> Refresh
+          </button>
+        </div>
+
+        {battles.length === 0 ? (
+          <div className="rounded-xl border border-slate-800 bg-slate-950/60 px-3 py-3 text-xs text-slate-400">
+            Abhi koi published VIP battle active nahi hai.
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {battles.map((b) => {
+              const clock = computeBattleClock(b, nowMs);
+              return (
+                <div
+                  key={b.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-[#0e1420] p-3.5"
+                >
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-white">{b.title}</span>
+                      <span className="rounded bg-emerald-500/20 px-2 py-0.5 text-[11px] font-bold text-emerald-300">
+                        {b.status}
+                      </span>
+                      <span className="font-mono text-xs text-amber-300">
+                        {clock.isLocking ? 'LOCK ' + clock.lockRemainingSec + 's' : clock.formatted}
+                      </span>
+                    </div>
+                    <div className="text-xs text-slate-400">
+                      {b.id} · Leverage {b.leverage}x · {b.tier}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <a
+                      href={'/vip-battle/' + encodeURIComponent(b.id)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-black text-slate-950"
+                    >
+                      <Users className="h-3.5 w-3.5" /> Join Trader
+                    </a>
+                    <a
+                      href={'/vip-battle/' + encodeURIComponent(b.id) + '/spectate'}
+                      className="inline-flex items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs font-bold text-amber-300"
+                    >
+                      <Eye className="h-3.5 w-3.5" /> Spectate
+                    </a>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      <div className="space-y-3 rounded-2xl border border-slate-800 bg-[#0b0f18] p-4">
+        <div className="flex items-center justify-between gap-2 text-xs font-black uppercase tracking-wider text-amber-300">
+          <span className="inline-flex items-center gap-2">
+            <Trophy className="h-4 w-4" /> Your VIP Battle Rank & Breach Archive
+          </span>
+          {currentName ? <span className="text-[11px] font-semibold text-slate-400">{currentName}</span> : null}
+        </div>
+        {history.length === 0 ? (
+          <div className="text-xs text-slate-400">No settled battle records yet.</div>
+        ) : (
+          <div className="space-y-2">
+            {history.map((h, i) => (
+              <div
+                key={h.battle_id + '-' + i}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-2 text-xs"
+              >
+                <div>
+                  <div className="font-bold text-white">
+                    {h.battle_title} ({h.battle_id})
+                  </div>
+                  <div className="text-slate-400">
+                    {h.breached
+                      ? 'BREACHED (' + (h.breach_reason ?? '3 SL Strikes') + ') · Strikes ' + h.sl_strikes + '/3'
+                      : 'Rank #' + (h.final_rank ?? '-') + ' · Strikes ' + h.sl_strikes + '/3'}
+                  </div>
+                </div>
+                <div className={h.final_pnl_inr >= 0 ? 'font-mono font-bold text-emerald-300' : 'font-mono font-bold text-rose-300'}>
+                  ₹{Number(h.final_pnl_inr).toFixed(2)}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+==================== D:\bharatpips\src\lib\vip-battle\client.ts ====================
+
+export interface ApiResponse<T> {
+  ok: boolean;
+  status: number;
+  data: T | null;
+  error: string | null;
+}
+
+export async function vipApi<T>(url: string, init?: RequestInit): Promise<ApiResponse<T>> {
+  try {
+    const res = await fetch(url, { cache: 'no-store', credentials: 'include', ...init });
+    const raw = await res.text().catch(() => '');
+    let parsed: unknown = null;
+    if (raw.trim()) {
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        parsed = null;
+      }
+    }
+
+    if (!res.ok) {
+      const msg =
+        parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+          ? String((parsed as { error?: unknown; message?: unknown }).error ?? (parsed as { message?: unknown }).message ?? '')
+          : '';
+      return { ok: false, status: res.status, data: null, error: msg.trim() || `Request failed (${res.status})` };
+    }
+
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      const obj = parsed as { ok?: unknown; error?: unknown };
+      if (obj.ok === false) {
+        return { ok: false, status: res.status, data: parsed as T, error: String(obj.error ?? 'Action failed') };
+      }
+    }
+
+    return { ok: true, status: res.status, data: (parsed as T) ?? null, error: null };
+  } catch (e) {
+    return { ok: false, status: 0, data: null, error: e instanceof Error ? e.message : 'Network error' };
+  }
+}
+
+
+==================== D:\bharatpips\src\lib\vip-battle\clock.ts ====================
+
+import { BattleRecord, SETTLEMENT_LOCK_SECONDS } from './types';
+
+export interface ClockSnapshot {
+  remainingSec: number;
+  lockRemainingSec: number;
+  isLive: boolean;
+  isPaused: boolean;
+  isLocking: boolean;
+  isEnded: boolean;
+  formatted: string;
+}
+
+export function formatClockHms(totalSec: number): string {
+  const s = Math.max(0, Math.floor(totalSec));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+}
+
+export function computeBattleClock(
+  battle: Pick<BattleRecord, 'status' | 'ends_at' | 'lock_ends_at' | 'paused_remaining_sec' | 'remaining_seconds' | 'duration_seconds' | 'settled_at'> | null | undefined,
+  nowMs: number,
+  serverOffsetMs = 0
+): ClockSnapshot {
+  if (!battle) {
+    return { remainingSec: 0, lockRemainingSec: 0, isLive: false, isPaused: false, isLocking: false, isEnded: false, formatted: '00:00:00' };
+  }
+
+  const syncedNow = nowMs + serverOffsetMs;
+  const status = String(battle.status ?? 'LOBBY').toUpperCase();
+
+  if (status === 'ENDED' || Boolean(battle.settled_at)) {
+    return { remainingSec: 0, lockRemainingSec: 0, isLive: false, isPaused: false, isLocking: false, isEnded: true, formatted: '00:00:00' };
+  }
+
+  if (status === 'PAUSED') {
+    const pausedSec = Math.max(0, Number(battle.paused_remaining_sec ?? battle.remaining_seconds ?? battle.duration_seconds ?? 0));
+    return { remainingSec: pausedSec, lockRemainingSec: 0, isLive: false, isPaused: true, isLocking: false, isEnded: false, formatted: formatClockHms(pausedSec) };
+  }
+
+  const endsMs = battle.ends_at ? Date.parse(String(battle.ends_at)) : 0;
+  const lockMs = battle.lock_ends_at ? Date.parse(String(battle.lock_ends_at)) : 0;
+
+  if (status === 'LOCKING' || (endsMs > 0 && syncedNow >= endsMs && (!lockMs || syncedNow < lockMs))) {
+    const lockRem = lockMs > 0 ? Math.max(0, Math.ceil((lockMs - syncedNow) / 1000)) : SETTLEMENT_LOCK_SECONDS;
+    return { remainingSec: 0, lockRemainingSec: lockRem, isLive: false, isPaused: false, isLocking: true, isEnded: false, formatted: '00:00:00' };
+  }
+
+  if (endsMs > 0) {
+    const rem = Math.max(0, Math.floor((endsMs - syncedNow) / 1000));
+    if (rem === 0 && status === 'LIVE') {
+      return { remainingSec: 0, lockRemainingSec: SETTLEMENT_LOCK_SECONDS, isLive: false, isPaused: false, isLocking: true, isEnded: false, formatted: '00:00:00' };
+    }
+    return { remainingSec: rem, lockRemainingSec: 0, isLive: status === 'LIVE', isPaused: false, isLocking: false, isEnded: false, formatted: formatClockHms(rem) };
+  }
+
+  const fallback = Math.max(0, Number(battle.remaining_seconds ?? battle.duration_seconds ?? 0));
+  return { remainingSec: fallback, lockRemainingSec: 0, isLive: status === 'LIVE', isPaused: false, isLocking: false, isEnded: false, formatted: formatClockHms(fallback) };
+}
+
+
+==================== D:\bharatpips\src\lib\vip-battle\db.ts ====================
+
+import { createClient, SupabaseClient } from '@supabase/supabase-js';
+
+let cached: SupabaseClient | null = null;
+
+export function getVipSupabase(): SupabaseClient | null {
+  if (cached) return cached;
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
+  const key =
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    process.env.SUPABASE_ANON_KEY;
+  if (!url || !key) return null;
+  cached = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  return cached;
+}
+
+export const vipMemoryStore = {
+  battles: [] as Array<Record<string, any>>,
+  messages: [] as Array<Record<string, any>>,
+  trades: [] as Array<Record<string, any>>,
+  history: [] as Array<Record<string, any>>,
+};
+
+==================== D:\bharatpips\src\lib\vip-battle\ownerAuth.ts ====================
+
+import { NextRequest } from "next/server";
+import { BATTLE_COOKIE_NAMES, decodeSessionClaim } from "@/lib/vip-battle/sessionAuth";
+
+export const OWNER_USER_IDS = new Set(["BP001"]);
+export const OWNER_EMAILS = new Set(["bharatpipsofficial@gmail.com"]);
+
+export function normalizeId(val?: string | null): string {
+  return String(val ?? "").trim().replace(/^#/, "").toUpperCase();
+}
+
+export function normalizeEmail(val?: string | null): string {
+  return String(val ?? "").trim().toLowerCase();
+}
+
+export function isBattleOwner(userId?: string | null, email?: string | null): boolean {
+  const id = normalizeId(userId);
+  const mail = normalizeEmail(email);
+  return OWNER_USER_IDS.has(id) || OWNER_EMAILS.has(mail);
+}
+
+export function verifyAdminRequest(req: NextRequest): { ok: boolean; actorId: string } {
+  const adminClaim = decodeSessionClaim(req.cookies.get(BATTLE_COOKIE_NAMES.ADMIN)?.value);
+  const headerId = req.headers.get("x-bp-user-id");
+  const headerEmail = req.headers.get("x-bp-email");
+
+  if (adminClaim?.role === "ADMIN" && isBattleOwner(adminClaim.userId, headerEmail)) {
+    return { ok: true, actorId: normalizeId(adminClaim.userId) };
+  }
+  if (isBattleOwner(headerId, headerEmail)) {
+    return { ok: true, actorId: normalizeId(headerId) || "BP001" };
+  }
+  return { ok: false, actorId: normalizeId(headerId) || "UNKNOWN" };
+}
+
+==================== D:\bharatpips\src\lib\vip-battle\risk.ts ====================
+
+import { clampLeverage, OrderType, TradeSide } from './types';
+
+export interface BrokerPreviewInput {
+  side: TradeSide;
+  orderType: OrderType;
+  marketPrice: number;
+  targetPrice?: number | null;
+  quantity: number;
+  battleLeverage: number;
+  contractMultiplier?: number;
+  stopLoss?: number | null;
+  takeProfit?: number | null;
+  availableBalanceInr?: number;
+}
+
+export interface BrokerPreviewOutput {
+  effectiveLeverage: number;
+  entryPrice: number;
+  notionalInr: number;
+  requiredMarginInr: number;
+  marginOk: boolean;
+  estLossInr: number | null;
+  estProfitInr: number | null;
+  rrLabel: string;
+}
+
+export function computeBrokerPreview(input: BrokerPreviewInput): BrokerPreviewOutput {
+  const effectiveLeverage = clampLeverage(input.battleLeverage, 100);
+  const qty = Math.max(0, Number(input.quantity || 0));
+  const mult = Math.max(1, Number(input.contractMultiplier || 1));
+  const entryPrice =
+    input.orderType !== 'MARKET' && input.targetPrice && input.targetPrice > 0
+      ? Number(input.targetPrice)
+      : Math.max(0, Number(input.marketPrice || 0));
+
+  const notionalInr = entryPrice * qty * mult;
+  const requiredMarginInr = notionalInr / effectiveLeverage;
+  const avail = typeof input.availableBalanceInr === 'number' ? input.availableBalanceInr : Infinity;
+  const marginOk = requiredMarginInr <= avail;
+
+  const dir = input.side === 'BUY' ? 1 : -1;
+  const estLossInr =
+    input.stopLoss && input.stopLoss > 0 && entryPrice > 0
+      ? Number(Math.max(0, (entryPrice - input.stopLoss) * dir * qty * mult).toFixed(2))
+      : null;
+
+  const estProfitInr =
+    input.takeProfit && input.takeProfit > 0 && entryPrice > 0
+      ? Number(Math.max(0, (input.takeProfit - entryPrice) * dir * qty * mult).toFixed(2))
+      : null;
+
+  const rrLabel =
+    estLossInr && estLossInr > 0 && estProfitInr !== null
+      ? `1:${(estProfitInr / estLossInr).toFixed(2)}`
+      : '?';
+
+  return { effectiveLeverage, entryPrice, notionalInr, requiredMarginInr, marginOk, estLossInr, estProfitInr, rrLabel };
+}
+
+
+==================== D:\bharatpips\src\lib\vip-battle\sessionAuth.ts ====================
+
+export type BattleRole = "ADMIN" | "TRADER" | "SPECTATOR";
+
+export interface BattleSessionClaim {
+  battleId: string;
+  userId: string;
+  nickname: string;
+  role: BattleRole;
+  passVersion: number;
+}
+
+export const BATTLE_COOKIE_NAMES: Record<BattleRole, string> = {
+  ADMIN: "bp_vip_admin",
+  TRADER: "bp_vip_trader",
+  SPECTATOR: "bp_vip_spectator",
+};
+
+export function encodeSessionClaim(claim: BattleSessionClaim): string {
+  return Buffer.from(JSON.stringify(claim), "utf8").toString("base64url");
+}
+
+export function decodeSessionClaim(raw?: string | null): BattleSessionClaim | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(raw, "base64url").toString("utf8"));
+    if (!parsed?.battleId || !parsed?.userId || !parsed?.role) return null;
+    if (!["ADMIN", "TRADER", "SPECTATOR"].includes(parsed.role)) return null;
+    return parsed as BattleSessionClaim;
+  } catch {
+    return null;
+  }
+}
+
+==================== D:\bharatpips\src\lib\vip-battle\supabaseAdmin.ts ====================
+
+import { createClient } from "@supabase/supabase-js";
+
+export function getVipBattleSupabase() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  if (!url || !key) return null;
+  return createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+==================== D:\bharatpips\src\lib\vip-battle\telemetry.ts ====================
+
+import { clampLeverage, TradeSide } from './types';
+
+export interface LivePositionRow {
+  id: string;
+  userId: string;
+  displayName?: string;
+  symbol: string;
+  side: TradeSide;
+  orderType: 'MARKET' | 'LIMIT' | 'STOP';
+  status: 'PENDING' | 'OPEN' | 'CLOSED' | 'CANCELLED';
+  quantity: number;
+  leverage: number;
+  entryPrice: number;
+  markPrice: number;
+  stopLoss?: number | null;
+  takeProfit?: number | null;
+  exitPrice?: number | null;
+  realizedPnl: number;
+  openedAt: string;
+  closedAt?: string | null;
+  closedReason?: string | null;
+  slGraceDeadline?: string | null;
+  slStrikes: number;
+}
+
+export function computePositionMarginInr(pos: Pick<LivePositionRow, 'entryPrice' | 'quantity' | 'leverage'>): number {
+  const lev = clampLeverage(pos.leverage, 100);
+  return (Math.max(0, pos.entryPrice) * Math.max(0, pos.quantity)) / lev;
+}
+
+export function computeUnrealizedPnlInr(pos: Pick<LivePositionRow, 'side' | 'entryPrice' | 'markPrice' | 'quantity' | 'status'>): number {
+  if (pos.status !== 'OPEN') return 0;
+  const dir = pos.side === 'BUY' ? 1 : -1;
+  return Number(((pos.markPrice - pos.entryPrice) * dir * pos.quantity).toFixed(2));
+}
+
+export function computeHoldSeconds(openedAt: string, closedAt?: string | null, nowMs = Date.now()): number {
+  const start = Date.parse(openedAt);
+  if (Number.isNaN(start)) return 0;
+  const end = closedAt && !Number.isNaN(Date.parse(closedAt)) ? Date.parse(closedAt) : nowMs;
+  return Math.max(0, Math.floor((end - start) / 1000));
+}
+
+export function formatDurationCompact(sec: number): string {
+  const s = Math.max(0, Math.floor(sec));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  if (m >= 60) {
+    const h = Math.floor(m / 60);
+    return h + 'h ' + (m % 60) + 'm';
+  }
+  return m + 'm ' + r + 's';
+}
+
+==================== D:\bharatpips\src\lib\vip-battle\types.ts ====================
+
+export type BattleStatus = 'LOBBY' | 'LIVE' | 'PAUSED' | 'LOCKING' | 'ROUND_FREEZE' | 'ENDED';
+export type BattleVisibility = 'APP' | 'BOTH' | 'ADMIN';
+export type ParticipantRole = 'ADMIN' | 'TRADER' | 'SPECTATOR';
+export type OrderType = 'MARKET' | 'LIMIT' | 'STOP';
+export type TradeSide = 'BUY' | 'SELL';
+
+export const ROOT_ADMIN_EMAIL = 'bharatpipsofficial@gmail.com';
+export const ROOT_ADMIN_ID = 'BP001';
+
+export const LEVERAGE_PRESETS = [1, 10, 50, 100, 200, 500, 1000, 2000] as const;
+export const MIN_LEVERAGE = 1;
+export const MAX_LEVERAGE = 2000;
+
+export const SL_GRACE_SECONDS = 180;
+export const MAX_SL_STRIKES = 3;
+export const SETTLEMENT_LOCK_SECONDS = 10;
+
+export function isRootAdmin(email?: string | null, userId?: string | null): boolean {
+  const e = String(email ?? '').trim().toLowerCase();
+  const u = String(userId ?? '').trim().toUpperCase();
+  return e === ROOT_ADMIN_EMAIL || u === ROOT_ADMIN_ID;
+}
+
+export function clampLeverage(value: unknown, fallback = 100): number {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(MAX_LEVERAGE, Math.max(MIN_LEVERAGE, Math.round(n)));
+}
+
+export interface BattleRecord {
+  id: string;
+  title: string;
+  status: BattleStatus;
+  visibility: BattleVisibility | string;
+  tier: string;
+  mode: string;
+  leverage: number;
+  starting_capital: number;
+  starting_capital_inr: number;
+  duration_minutes: number;
+  duration_seconds: number;
+  remaining_seconds: number;
+  paused_remaining_sec?: number | null;
+  starts_at?: string | null;
+  ends_at?: string | null;
+  lock_ends_at?: string | null;
+  ended_at?: string | null;
+  settled_at?: string | null;
+  trader_pass: string;
+  spectator_pass: string;
+  allowed_symbols: string[];
+}
+
+export interface BattleChatMessage {
+  id: string;
+  battle_id: string;
+  sender_id: string;
+  sender_name: string;
+  sender_role: ParticipantRole;
+  message: string;
+  created_at: string;
+}
+
+export interface BattleResultSummary {
+  battle_id: string;
+  battle_title: string;
+  final_rank: number | null;
+  final_equity_inr: number;
+  final_pnl_inr: number;
+  sl_strikes: number;
+  breached: boolean;
+  breach_reason?: string | null;
+  settled_at: string;
+}
+
+
+==================== D:\bharatpips\supabase\migrations\20261223_vip_battle.sql ====================
+
+create table if not exists public.vip_battle_profiles (
+  user_id text primary key,
+  bio text not null default '',
+  battles_played int not null default 0,
+  wins int not null default 0,
+  best_rank int not null default 999,
+  biggest_comeback_pct numeric(8,2) not null default 0,
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.vip_battles (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  status text not null default 'LOBBY' check (status in ('LOBBY','LIVE','PAUSED','LOCKING','ENDED')),
+  starting_capital_inr numeric(14,2) not null default 100000,
+  leverage int not null default 100,
+  seat_cap int not null default 25,
+  kyc_required boolean not null default true,
+  sl_required boolean not null default true,
+  sl_grace_sec int not null default 180,
+  max_sl_strikes int not null default 3,
+  symbols text[] not null default array['BTCUSD','ETHUSD','XAUUSD','XAGUSD'],
+  trader_pass_hash text not null,
+  spectator_pass_hash text not null,
+  pass_version int not null default 1,
+  rules_locked boolean not null default false,
+  ends_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create or replace function public.fn_lock_battle_rules()
+returns trigger language plpgsql as $$
+begin
+  if old.status <> 'LOBBY' and (
+    new.starting_capital_inr is distinct from old.starting_capital_inr or
+    new.leverage is distinct from old.leverage or
+    new.symbols is distinct from old.symbols or
+    new.sl_grace_sec is distinct from old.sl_grace_sec or
+    new.max_sl_strikes is distinct from old.max_sl_strikes
+  ) then
+    raise exception 'BATTLE_RULES_LOCKED_AFTER_LOBBY';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_lock_battle_rules on public.vip_battles;
+create trigger trg_lock_battle_rules
+before update on public.vip_battles
+for each row execute function public.fn_lock_battle_rules();
+
+create table if not exists public.vip_battle_participants (
+  id uuid primary key default gen_random_uuid(),
+  battle_id uuid not null references public.vip_battles(id) on delete cascade,
+  user_id text not null,
+  nickname text not null,
+  role text not null check (role in ('ADMIN','TRADER','SPECTATOR')),
+  pass_version int not null default 1,
+  status text not null default 'ACTIVE' check (status in ('ACTIVE','BREACHED','ELIMINATED')),
+  trading_enabled boolean not null default true,
+  balance_inr numeric(14,2) not null default 100000,
+  equity_inr numeric(14,2) not null default 100000,
+  used_margin_inr numeric(14,2) not null default 0,
+  sl_strikes int not null default 0,
+  breached_at timestamptz,
+  breach_reason text,
+  joined_at timestamptz not null default now(),
+  unique (battle_id, user_id, role)
+);
+
+create table if not exists public.vip_battle_messages (
+  id uuid primary key default gen_random_uuid(),
+  battle_id uuid not null references public.vip_battles(id) on delete cascade,
+  sender_user_id text not null,
+  sender_nickname text not null,
+  sender_role text not null check (sender_role in ('ADMIN','TRADER','SPECTATOR')),
+  body text not null check (char_length(trim(body)) between 1 and 400),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.vip_battle_audit_logs (
+  id uuid primary key default gen_random_uuid(),
+  battle_id uuid not null references public.vip_battles(id) on delete cascade,
+  actor_user_id text not null,
+  action text not null,
+  meta jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.vip_battle_history_archive (
+  id uuid primary key default gen_random_uuid(),
+  battle_id uuid not null,
+  title text not null,
+  user_id text not null,
+  nickname text not null,
+  final_rank int not null,
+  final_equity_inr numeric(14,2) not null,
+  return_pct numeric(8,2) not null,
+  status text not null,
+  settled_at timestamptz not null default now()
+);
+
+==================== D:\bharatpips\supabase\migrations\admin_full_ops.sql ====================
+
+alter table public.coupons
+  add column if not exists discount_type text not null default 'BP',
+  add column if not exists discount_value numeric not null default 0,
+  add column if not exists min_topup_bp bigint not null default 0,
+  add column if not exists max_uses integer not null default 100,
+  add column if not exists starts_at timestamptz,
+  add column if not exists expires_at timestamptz,
+  add column if not exists is_active boolean not null default true;
+
+create table if not exists public.competitions (
+  id text primary key,
+  title text not null,
+  entry_bp bigint not null default 0,
+  capital_usd numeric not null default 5000,
+  status text not null default 'Live',
+  visibility text not null default 'LIVE',
+  rules jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.app_config (
+  id text primary key default 'global',
+  maint_enabled boolean not null default false,
+  maint_title text not null default 'System Upgrade in Progress',
+  maint_eta text not null default 'Jald hi live',
+  maint_msg text not null default 'Aapka account aur BP 100% safe hai.',
+  pause_signups boolean not null default false,
+  pause_topups boolean not null default false,
+  pause_trades boolean not null default false,
+  updated_at timestamptz not null default now()
+);
+
+insert into public.app_config (id) values ('global') on conflict (id) do nothing;
+
+alter table public.competitions enable row level security;
+alter table public.app_config enable row level security;
+
+do $$
+begin
+  if not exists (select 1 from pg_policies where tablename = 'competitions' and policyname = 'competitions_read_all') then
+    create policy competitions_read_all on public.competitions for select using (true);
+  end if;
+  if not exists (select 1 from pg_policies where tablename = 'app_config' and policyname = 'app_config_read_all') then
+    create policy app_config_read_all on public.app_config for select using (true);
+  end if;
+end $$;
+
+
+==================== D:\bharatpips\supabase\migrations\admin_security_and_ops.sql ====================
+
+create table if not exists public.admin_users (
+  user_id text primary key,
+  email text unique not null,
+  role text not null default 'admin',
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.bp_ledger (
+  id uuid primary key default gen_random_uuid(),
+  user_id text not null,
+  actor_user_id text,
+  delta_bp bigint not null,
+  balance_before bigint not null,
+  balance_after bigint not null,
+  entry_type text not null,
+  reason text not null,
+  idempotency_key text unique,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.admin_audit_logs (
+  id uuid primary key default gen_random_uuid(),
+  actor_email text not null,
+  action text not null,
+  target text not null,
+  reason text not null,
+  meta jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+alter table public.admin_users enable row level security;
+alter table public.bp_ledger enable row level security;
+alter table public.admin_audit_logs enable row level security;
+
+create or replace function public.admin_adjust_bp(
+  p_target_user_id text,
+  p_delta_bp bigint,
+  p_reason text,
+  p_idempotency_key text default null
+)
+returns table(user_id text, balance_before bigint, balance_after bigint)
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_caller_email text := coalesce(auth.jwt() ->> 'email', '');
+  v_is_admin boolean;
+  v_before bigint;
+  v_after bigint;
+begin
+  select exists(
+    select 1 from public.admin_users where lower(email) = lower(v_caller_email)
+  ) into v_is_admin;
+
+  if not v_is_admin then
+    raise exception 'FORBIDDEN: Admin access required';
+  end if;
+
+  if p_delta_bp = 0 then
+    raise exception 'INVALID_DELTA: BP delta cannot be zero';
+  end if;
+
+  if p_idempotency_key is not null and exists(
+    select 1 from public.bp_ledger where idempotency_key = p_idempotency_key
+  ) then
+    return query
+    select l.user_id, l.balance_before, l.balance_after
+    from public.bp_ledger l
+    where l.idempotency_key = p_idempotency_key;
+    return;
+  end if;
+
+  select bp_balance into v_before
+  from public.profiles
+  where user_id = p_target_user_id
+  for update;
+
+  if not found then
+    raise exception 'NOT_FOUND: Target user not found';
+  end if;
+
+  v_after := v_before + p_delta_bp;
+  if v_after < 0 then
+    raise exception 'INSUFFICIENT_BALANCE: Resulting balance cannot be negative';
+  end if;
+
+  update public.profiles
+  set bp_balance = v_after
+  where user_id = p_target_user_id;
+
+  insert into public.bp_ledger(
+    user_id, actor_user_id, delta_bp, balance_before, balance_after, entry_type, reason, idempotency_key
+  ) values (
+    p_target_user_id, auth.uid()::text, p_delta_bp, v_before, v_after,
+    case when p_delta_bp >= 0 then 'ADMIN_CASH_IN' else 'ADMIN_CASH_OUT' end,
+    p_reason, p_idempotency_key
+  );
+
+  insert into public.admin_audit_logs(actor_email, action, target, reason, meta)
+  values (
+    v_caller_email,
+    case when p_delta_bp >= 0 then 'CASH_IN' else 'CASH_OUT' end,
+    p_target_user_id,
+    p_reason,
+    jsonb_build_object('delta_bp', p_delta_bp, 'before', v_before, 'after', v_after)
+  );
+
+  return query select p_target_user_id, v_before, v_after;
+end;
+$$;
+
+
+==================== D:\bharatpips\supabase\migrations\align_schema_and_fks.sql ====================
+
+alter table public.admin_audit_logs
+  add column if not exists actor_email text not null default '',
+  add column if not exists target text not null default '',
+  add column if not exists reason text not null default '',
+  add column if not exists meta jsonb not null default '{}'::jsonb;
+
+alter table public.competitions
+  add column if not exists rules jsonb not null default '{}'::jsonb,
+  add column if not exists rules_json jsonb not null default '{}'::jsonb,
+  add column if not exists visibility text not null default 'LIVE';
+
+alter table public.app_config
+  add column if not exists maintenance_enabled boolean not null default false,
+  add column if not exists maintenance_title text not null default 'System Upgrade in Progress',
+  add column if not exists maintenance_message text not null default 'Aapka account aur BP 100% safe hai.',
+  add column if not exists maintenance_eta text not null default 'Jald hi live',
+  add column if not exists updated_by text;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint where conname = 'bp_ledger_user_id_fkey'
+  ) then
+    alter table public.bp_ledger
+      add constraint bp_ledger_user_id_fkey
+      foreign key (user_id) references public.profiles(user_id) on delete cascade not valid;
+  end if;
+
+  if not exists (
+    select 1 from pg_constraint where conname = 'coupon_redemptions_user_id_fkey'
+  ) then
+    alter table public.coupon_redemptions
+      add constraint coupon_redemptions_user_id_fkey
+      foreign key (user_id) references public.profiles(user_id) on delete cascade not valid;
+  end if;
+
+  if not exists (
+    select 1 from pg_constraint where conname = 'coupon_redemptions_code_fkey'
+  ) then
+    alter table public.coupon_redemptions
+      add constraint coupon_redemptions_code_fkey
+      foreign key (code) references public.coupons(code) on delete cascade not valid;
+  end if;
+end $$;
+
+-- Keep admin_users private from client realtime/anon reads
+revoke all on table public.admin_users from anon, authenticated;
+
+
+==================== D:\bharatpips\supabase\migrations\coupon_redeem_rpc.sql ====================
+
+create table if not exists public.coupon_redemptions (
+  id uuid primary key default gen_random_uuid(),
+  code text not null,
+  user_id text not null,
+  bp_credited bigint not null,
+  redeemed_at timestamptz not null default now(),
+  unique (code, user_id)
+);
+
+alter table public.coupon_redemptions enable row level security;
+
+create or replace function public.redeem_coupon(
+  p_code text,
+  p_user_id text
+)
+returns table(code text, bp_credited bigint, balance_after bigint)
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_code text := upper(trim(p_code));
+  v_bp bigint;
+  v_used int;
+  v_max int;
+  v_active boolean;
+  v_before bigint;
+  v_after bigint;
+begin
+  select reward_bp, used_count, max_uses, is_active
+    into v_bp, v_used, v_max, v_active
+  from public.coupons
+  where upper(code) = v_code
+  for update;
+
+  if not found or not coalesce(v_active, false) then
+    raise exception 'INVALID_COUPON: Coupon inactive or not found';
+  end if;
+
+  if v_max is not null and v_used >= v_max then
+    raise exception 'COUPON_EXHAUSTED: Usage limit reached';
+  end if;
+
+  if exists (
+    select 1 from public.coupon_redemptions
+    where upper(coupon_redemptions.code) = v_code and user_id = p_user_id
+  ) then
+    raise exception 'ALREADY_REDEEMED: Coupon already used by this account';
+  end if;
+
+  select bp_balance into v_before
+  from public.profiles
+  where user_id = p_user_id
+  for update;
+
+  v_after := coalesce(v_before, 0) + v_bp;
+
+  update public.profiles set bp_balance = v_after where user_id = p_user_id;
+  update public.coupons set used_count = coalesce(used_count, 0) + 1 where upper(code) = v_code;
+
+  insert into public.coupon_redemptions(code, user_id, bp_credited)
+  values (v_code, p_user_id, v_bp);
+
+  insert into public.bp_ledger(
+    user_id, actor_user_id, delta_bp, balance_before, balance_after, entry_type, reason
+  ) values (
+    p_user_id, auth.uid()::text, v_bp, coalesce(v_before, 0), v_after, 'COUPON_REDEEM', v_code
+  );
+
+  return query select v_code, v_bp, v_after;
+end;
+$$;
+
