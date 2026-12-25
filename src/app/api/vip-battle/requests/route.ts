@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
   }
 
   const battleId = String(body?.battleId ?? "").trim();
-  const role = String(body?.role ?? "TRADER").trim().toUpperCase() === "SPECTATOR" ? "SPECTATOR" : "TRADER";
+  const role: "TRADER" | "SPECTATOR" = String(body?.role ?? "TRADER").trim().toUpperCase() === "SPECTATOR" ? "SPECTATOR" : "TRADER";
   const passcode = String(body?.passcode ?? "").trim();
   const userId = String(body?.userId || req.headers.get("x-bp-user-id") || "").trim();
   const nickname = String(body?.nickname || userId || "Trader").trim();
