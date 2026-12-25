@@ -64,8 +64,8 @@ export default function VipBattlePage(props: {
   useEffect(() => {
     if (props.currentUserId || props.currentUserEmail) {
       setResolvedUser({
-        id: resolvedUser.id,
-        email: resolvedUser.email,
+        id: props.currentUserId ?? "",
+        email: props.currentUserEmail ?? "",
       });
       return;
     }
@@ -82,7 +82,8 @@ export default function VipBattlePage(props: {
         });
       }
     } catch {}
-  }, [props.currentUserId, props.currentUserEmail]);
+  }, [resolvedUser.id, resolvedUser.email]
+  );
 
     const [serverIsAdmin, setServerIsAdmin] = useState(false);
   const clientIsAdmin = useMemo(
@@ -128,7 +129,7 @@ export default function VipBattlePage(props: {
       "x-bp-user-id": resolvedUser.id,
       "x-bp-email": resolvedUser.email,
     }),
-    [props.currentUserId, props.currentUserEmail]
+    [resolvedUser.id, resolvedUser.email]
   );
 
   const loadState = useCallback(async () => {

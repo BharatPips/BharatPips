@@ -1056,7 +1056,7 @@ return (
     e.preventDefault();
     const res = await topupWallet(Number(topupInr), couponInput);
     notify(
-      res.ok ? `Topup: ₹${res.finalInr} (+${res.bpCredited} BP)` : res.error || "Topup failed",
+      res.ok ? `Topup: â‚¹${res.finalInr} (+${res.bpCredited} BP)` : res.error || "Topup failed",
       res.ok ? "ok" : "err"
     );
   };
@@ -1396,8 +1396,8 @@ return (
                         </button>
                       </div>
                       <p className="text-xs text-slate-400 mt-1">
-                        {me.roleTitle} • <span className="text-emerald-400">{me.tradingStyle}</span> •{" "}
-                        <span className="text-slate-100">{currentAvatar.label}</span> • Alert:{" "}
+                        {me.roleTitle} â€¢ <span className="text-emerald-400">{me.tradingStyle}</span> â€¢{" "}
+                        <span className="text-slate-100">{currentAvatar.label}</span> â€¢ Alert:{" "}
                         <span className="font-mono num-tabular text-amber-300">{me.drawdownAlertPct}%</span>
                       </p>
                     </div>
@@ -1455,7 +1455,7 @@ return (
                 <div className="p-4 rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl">
                   <div className="text-[11px] text-slate-400">Streak & Events</div>
                   <div className="text-lg font-mono num-tabular font-bold text-emerald-400 tabular-nums mt-0.5">
-                    {me.streak} <span className="text-xs text-slate-400 font-normal">• {activeCompsCount + activeBattlesCount}</span>
+                    {me.streak} <span className="text-xs text-slate-400 font-normal">â€¢ {activeCompsCount + activeBattlesCount}</span>
                   </div>
                 </div>
                 <div className="p-4 rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl">
@@ -1558,9 +1558,9 @@ return (
     <div className="space-y-2">
       <textarea rows={3} maxLength={bpIsAdminBioUser((state as any)?.currentUserId || (state as any)?.activeUserId, me) ? undefined : 300} value={profileBioDraft} onChange={(e) => { const isAdm = bpIsAdminBioUser((state as any)?.currentUserId || (state as any)?.activeUserId, me); setProfileBioDraft(isAdm ? e.target.value : e.target.value.slice(0, 300)); }} placeholder="Apni pasand ka bio likho (max 300 letters)..." className="w-full px-3 py-2 rounded-lg text-xs" />
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[11px] font-mono text-slate-400">{bpIsAdminBioUser((state as any)?.currentUserId || (state as any)?.activeUserId, me) ? `${profileBioDraft.length} chars • Unlimited (Admin)` : `${profileBioDraft.length}/300`}</span>
+        <span className="text-[11px] font-mono text-slate-400">{bpIsAdminBioUser((state as any)?.currentUserId || (state as any)?.activeUserId, me) ? `${profileBioDraft.length} chars â€¢ Unlimited (Admin)` : `${profileBioDraft.length}/300`}</span>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={() => setProfileBioDraft(bpIsAdminBioUser((state as any)?.currentUserId || (state as any)?.activeUserId, me) ? "⚡ GALAXY ROOT ADMIN • BHARATPIPS COMMAND\nIndia's cleanest, zero-rigging trading battle arena.\n• KYC Vault & Risk Shield Architect\n• Live Ranks • Fair Rules • Instant Settlements\nChallenge the arena if you can hold drawdown." : "Verified trader @ BharatPips • Risk Shield active • Clean execution.")} className="px-2.5 py-1.5 rounded-lg bg-[#171e2e] border border-[#242d40] text-[11px] text-amber-300 hover:bg-[#1f283d]">Minimal Pro Bio</button>
+          <button type="button" onClick={() => setProfileBioDraft(bpIsAdminBioUser((state as any)?.currentUserId || (state as any)?.activeUserId, me) ? "âš¡ GALAXY ROOT ADMIN â€¢ BHARATPIPS COMMAND\nIndia's cleanest, zero-rigging trading battle arena.\nâ€¢ KYC Vault & Risk Shield Architect\nâ€¢ Live Ranks â€¢ Fair Rules â€¢ Instant Settlements\nChallenge the arena if you can hold drawdown." : "Verified trader @ BharatPips â€¢ Risk Shield active â€¢ Clean execution.")} className="px-2.5 py-1.5 rounded-lg bg-[#171e2e] border border-[#242d40] text-[11px] text-amber-300 hover:bg-[#1f283d]">Minimal Pro Bio</button>
               
           <button type="button" onClick={async () => { const uid = String((state as any)?.currentUserId || (state as any)?.activeUserId || "BP001").trim().toUpperCase(); const cleaned = String(profileBioDraft || "").replace(/\r\n/g, "\n").trim(); if (!bpIsAdminBioUser(String((state as any)?.currentUserId || (state as any)?.activeUserId || "BP001").trim().toUpperCase(), (state as any)?.users?.[String((state as any)?.currentUserId || (state as any)?.activeUserId || "BP001").trim().toUpperCase()]) && cleaned.length > 300) { notify("Bio 300 letters se zyada nahi ho sakta", "err"); return; } if (typeof bpBlockedBio === "function" && bpBlockedBio(cleaned)) { notify("Bio mein gaali / badword allowed nahi hai", "err"); return; } try { const m = JSON.parse(localStorage.getItem("bp_user_bios") || "{}"); m[String((state as any)?.currentUserId || (state as any)?.activeUserId || "BP001").trim().toUpperCase()] = cleaned; localStorage.setItem("bp_user_bios", JSON.stringify(m)); window.dispatchEvent(new Event("bp-bio-updated")); } catch {} if ((state as any)?.users?.[String((state as any)?.currentUserId || (state as any)?.activeUserId || "BP001").trim().toUpperCase()]) (state as any).users[String((state as any)?.currentUserId || (state as any)?.activeUserId || "BP001").trim().toUpperCase()].bio = cleaned; try { const token = await bpBearer(); const url = process.env.NEXT_PUBLIC_SUPABASE_URL; const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY; if (url && anonKey && token) { await fetch(`${url}/rest/v1/profiles?user_id=eq.${encodeURIComponent(String((state as any)?.currentUserId || (state as any)?.activeUserId || "BP001").trim().toUpperCase())}`, { method: "PATCH", headers: { "Content-Type": "application/json", apikey: anonKey, Authorization: `Bearer ${token}`, Prefer: "return=minimal" }, body: JSON.stringify({ bio: cleaned, admin_logo: adminLogoId }) }); } } catch {} notify("Bio save ho gaya", "ok"); setEditingProfileBio(false); }} className="px-3.5 py-1.5 rounded-lg bg-emerald-500 text-slate-950 text-xs font-semibold hover:bg-emerald-400">Save Bio</button>
         </div>
@@ -1770,7 +1770,7 @@ return (
                       >
                         {arenaAccounts.map((a) => (
                           <option key={a.id} value={a.id}>
-                            {a.id} • {a.title} ({a.status})
+                            {a.id} â€¢ {a.title} ({a.status})
                           </option>
                         ))}
                       </select>
@@ -1956,7 +1956,7 @@ return (
             </div>
           )}
 
-          {tab === "vip-battles" && (<VipBattleErrorBoundary><VipBattlePage currentUserId="BP001" /></VipBattleErrorBoundary>)}
+          {tab === "vip-battles" && (<VipBattleErrorBoundary><VipBattlePage currentUserId={sessionUser?.id ?? activeUser?.id ?? currentUser?.id ?? ""} currentUserEmail={""} /></VipBattleErrorBoundary>)}
 {tab === "battles" && (
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
               <div className="space-y-4">
@@ -2243,7 +2243,7 @@ return (
                                     {room.status}
                                   </span>
                                   <span className="text-[11px] font-mono num-tabular text-slate-400">
-                                    {room.players.length}/{room.maxPlayers} Slots • {room.durationLabel}
+                                    {room.players.length}/{room.maxPlayers} Slots â€¢ {room.durationLabel}
                                   </span>
                                 </div>
                                 <h4 className="text-sm font-bold text-slate-100 mt-0.5">{room.title}</h4>
@@ -2572,7 +2572,7 @@ return (
                 </div>
                 <div className="rounded-xl bg-[#111622] border border-[#242d40] px-4 py-3">
                   <div className="text-[11px] text-slate-400 select-none">Room Size</div>
-                  <div className="text-sm font-mono font-semibold text-white mt-1 select-none">2–10</div>
+                  <div className="text-sm font-mono font-semibold text-white mt-1 select-none">2â€“10</div>
                 </div>
                 <div className="rounded-xl bg-[#111622] border border-[#242d40] px-4 py-3">
                   <div className="text-[11px] text-slate-400 select-none">Support Cap</div>
@@ -2663,7 +2663,7 @@ return (
                     itemsEn: [
                       "5.1 Capacity: Friends can join rooms of 2 to 10 participants (base 5 slots, expandable via BP).",
                       "5.2 Active Cap: Maximum 2 active or waiting battles at a time; leave or finish one to join a third.",
-                      "5.3 Equal Terms: All players start with the same capital, duration (1–168h), and rules.",
+                      "5.3 Equal Terms: All players start with the same capital, duration (1â€“168h), and rules.",
                       "5.4 Privacy: Only % P&L and rank are visible to others; balances and open trades stay hidden.",
                       "5.5 Host Inactivity: Pre-start host offline for 30 minutes may close the room.",
                       "5.6 Winner: Highest eligible % P&L without rule breach wins at timer end.",
@@ -2671,7 +2671,7 @@ return (
                     itemsHi: [
                       "5.1 Room Size: 2 se 10 players ka room ban sakta hai (base 5 slots, BP se expand).",
                       "5.2 2-Battle Limit: Ek waqt mein max 2 active/waiting battles allowed hain.",
-                      "5.3 Same Rules: Sabko same capital, time (1–168h) aur rules milte hain.",
+                      "5.3 Same Rules: Sabko same capital, time (1â€“168h) aur rules milte hain.",
                       "5.4 Privacy: Room mein sirf % P&L aur rank dikhti hai; balance/trades hidden rehte hain.",
                       "5.5 Host Offline: Start se pehle host 30 min offline rahe toh room close ho sakta hai.",
                       "5.6 Winner: Time khatam hone par bina breach ke highest % P&L wala jeetta hai.",
@@ -2805,7 +2805,7 @@ return (
                           </span>
                         </div>
                         <span className="font-mono text-xs text-slate-400">
-                          {isOpen ? "−" : "+"}
+                          {isOpen ? "âˆ’" : "+"}
                         </span>
                       </button>
                       {isOpen && (
@@ -2844,7 +2844,7 @@ return (
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h1 className="text-xl font-bold text-white tracking-tight select-none">
-                      Leaderboard — Top 100
+                      Leaderboard â€” Top 100
                     </h1>
                     <p className="text-xs text-slate-400 mt-0.5 select-none">
                       Ranked by % P&L. Your live position stays pinned below if outside Top 100.
@@ -3047,7 +3047,7 @@ return (
                       }`}
                     >
                       <div className="text-[10px] opacity-75 mb-0.5">
-                        {m.senderRole === "admin" ? rootAdminEmail : me.userId} • {m.timestamp}
+                        {m.senderRole === "admin" ? rootAdminEmail : me.userId} â€¢ {m.timestamp}
                       </div>
                       <div>{m.text}</div>
                     </div>
@@ -3425,8 +3425,8 @@ return (
                         <tbody>
                           <tr className="border-b border-[#242d40]/60">
                             <td className="py-2.5 pr-3 font-mono text-emerald-400">{matchedUser.userId}</td>
-                            <td className="py-2.5 pr-3 text-white">{matchedUser.nickname || "—"}</td>
-                            <td className="py-2.5 pr-3 text-slate-300">{((matchedUser as any).kyc?.email || (matchedUser as any).accountStatus) || "—"}</td>
+                            <td className="py-2.5 pr-3 text-white">{matchedUser.nickname || "â€”"}</td>
+                            <td className="py-2.5 pr-3 text-slate-300">{((matchedUser as any).kyc?.email || (matchedUser as any).accountStatus) || "â€”"}</td>
                             <td className="py-2.5 pr-3 font-mono text-white">{Number(matchedUser.bpBalance || 0)} BP</td>
                             <td className="py-2.5 pr-3 font-mono text-sky-300">{(matchedUser.kyc && matchedUser.kyc.status) || "Unverified"}</td>
                             <td className="py-2.5 pr-3 font-mono text-amber-300">{((matchedUser as any).accountStatus || "ACTIVE")}</td>
@@ -3473,10 +3473,10 @@ return (
 
                     const avatarSrc =
                       targetU.avatarUrl || targetU.avatar_url || targetU.avatar || targetU.photoUrl || kycObj.avatarUrl || kycObj.photoUrl || "";
-                    const emailVal = kycObj.email || targetU.email || pickField(["email", "mail"]) || "—";
-                    const phoneVal = targetU.phone || kycObj.phone || pickField(["phone", "mobile", "phoneNumber", "mobileNumber"]) || "—";
-                    const aadhaarVal = pickField(["aadhaar", "aadhar", "aadhaarNumber", "aadharNumber", "aadhaar_no", "uidai"]) || "—";
-                    const panVal = pickField(["pan", "panNumber", "pan_no", "panCard"]) || "—";
+                    const emailVal = kycObj.email || targetU.email || pickField(["email", "mail"]) || "â€”";
+                    const phoneVal = targetU.phone || kycObj.phone || pickField(["phone", "mobile", "phoneNumber", "mobileNumber"]) || "â€”";
+                    const aadhaarVal = pickField(["aadhaar", "aadhar", "aadhaarNumber", "aadharNumber", "aadhaar_no", "uidai"]) || "â€”";
+                    const panVal = pickField(["pan", "panNumber", "pan_no", "panCard"]) || "â€”";
 
                     const profileExtras = [
                       ["Email", emailVal],
@@ -3513,7 +3513,7 @@ return (
                               <div className="min-w-0">
                                 <div className="flex flex-wrap items-center gap-2">
                                   <span className="font-mono text-sm font-bold text-emerald-400">{targetU.userId}</span> {(() => { const _g = String((targetU as any)?.gender || (typeof bpLoadGenderLocal === "function" ? bpLoadGenderLocal((targetU as any)?.userId || "") : "") || "").toLowerCase(); const _sym = typeof bpGenderSymbol === "function" ? bpGenderSymbol(_g) : ""; return _sym ? <span data-bp-inspect-gender className={`ml-1.5 inline-flex items-center justify-center h-5 w-5 rounded border text-[11px] font-bold ${_g === "male" ? "bg-sky-500/15 border-sky-400/40 text-sky-300" : "bg-pink-500/15 border-pink-400/40 text-pink-300"}`}>{_sym}</span> : null; })()}
-                                  <span className="text-base font-semibold text-white truncate">{targetU.nickname || "—"}</span>
+                                  <span className="text-base font-semibold text-white truncate">{targetU.nickname || "â€”"}</span>
                                   <span className="px-2 py-0.5 rounded text-[11px] font-mono bg-[#171e2e] border border-[#242d40] text-amber-300">
                                     {targetU.accountStatus || "ACTIVE"}
                                   </span>
@@ -3562,7 +3562,7 @@ return (
   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
     <div className="rounded-lg bg-[#111622] border border-[#242d40] px-3 py-2">
       <div className="text-[11px] text-slate-400">Email</div>
-      <div className="font-mono text-slate-100 break-all mt-0.5">{String((targetU as any)?.email || (targetU as any)?.kyc?.email || "—")}</div>
+      <div className="font-mono text-slate-100 break-all mt-0.5">{String((targetU as any)?.email || (targetU as any)?.kyc?.email || "â€”")}</div>
     </div>
     <div className="rounded-lg bg-[#111622] border border-[#242d40] px-3 py-2">
       <div className="text-[11px] text-slate-400">Phone</div>
@@ -3574,7 +3574,7 @@ return (
   (/^[0-9]{10}$/.test(String((targetU as any)?.kyc?.cityState || "").trim())
     ? String((targetU as any)?.kyc?.cityState || "").trim()
     : "")
-).trim(); return resolvedPhone || "—"; })()}</div>
+).trim(); return resolvedPhone || "â€”"; })()}</div>
     </div>
     <div className="rounded-lg bg-[#111622] border border-[#242d40] px-3 py-2">
       <div className="text-[11px] text-slate-400">Likes</div>
@@ -3716,7 +3716,7 @@ return (
                         <div key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-[#111622] border border-[#242d40] px-3 py-2 text-xs">
                           <div className="min-w-0">
                             <div className="font-semibold text-white truncate">{c.title}</div>
-                            <div className="text-[10px] font-mono text-slate-400">{c.id} • {c.entryBp} BP • {c.status || "Live"}</div>
+                            <div className="text-[10px] font-mono text-slate-400">{c.id} â€¢ {c.entryBp} BP â€¢ {c.status || "Live"}</div>
                           </div>
                           <div className="flex items-center gap-1.5 shrink-0">
                             {String(c.status) !== "Closed" && (
