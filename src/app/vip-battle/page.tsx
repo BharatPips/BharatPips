@@ -442,10 +442,12 @@ export default function VipBattlePage(props: {
                       >
                         {st?.enabled ? "ON" : "OFF"}
                       </button>
-                    </div>
-                  </div>
-                );
-              })}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+})}
             </div>
           </div>
 
@@ -585,8 +587,10 @@ export default function VipBattlePage(props: {
                   </div>
                 </div>
               )}
-            </div>
+          </div>
+        ))}
       </div>
+    </div>
   );
 }
 
