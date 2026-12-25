@@ -1,0 +1,116 @@
+import { createDefaultVipRules, type VipRulesMap } from "@/lib/vip-battle/rules";
+import { hashPasscode } from "@/lib/vip-battle/security";
+
+export type BattleLifecycle = "LOBBY" | "LIVE" | "PAUSED" | "LOCKING" | "ENDED";
+export type BattleVisibility = "ADMIN" | "APP" | "BOTH";
+
+export interface VipBattleRecord {
+  id: string;
+  title: string;
+  tier: "BEGINNER" | "PRO" | "ELITE";
+  mode: "SIMPLE" | "PRO_DD";
+  visibility: BattleVisibility;
+  status: BattleLifecycle;
+  starting_capital_inr: number;
+  leverage: number;
+  duration_seconds: number;
+  remaining_seconds: number;
+  paused_remaining_sec: number | null;
+  trader_seat_cap: number;
+  spectator_seat_cap: number;
+  require_approval: boolean;
+  allowed_symbols: string[];
+  rules_json: VipRulesMap;
+  trader_pass_hash: string;
+  spectator_pass_hash: string;
+  pass_version: number;
+  rules_locked: boolean;
+  starts_at: string | null;
+  ends_at: string | null;
+  ended_at: string | null;
+  settled_at: string | null;
+  archived_at: string | null;
+  created_by: string;
+  created_at: string;
+}
+
+export interface VipJoinRequest {
+  id: string;
+  battle_id: string;
+  user_id: string;
+  nickname: string;
+  role: "TRADER" | "SPECTATOR";
+  status: "PENDING" | "APPROVED" | "REJECTED";
+  created_at: string;
+}
+
+const g = globalThis as typeof globalThis & {
+  __vipBattleV2Store?: {
+    battles: VipBattleRecord[];
+    requests: VipJoinRequest[];
+  };
+};
+
+if (!g.__vipBattleV2Store) {
+  g.__vipBattleV2Store = { battles: [], requests: [] };
+}
+
+export function getVipStore() {
+  return g.__vipBattleV2Store!;
+}
+
+export function createBattleRecord(input: {
+  title: string;
+  tier?: "BEGINNER" | "PRO" | "ELITE";
+  mode?: "SIMPLE" | "PRO_DD";
+  visibility?: BattleVisibility;
+  starting_capital_inr?: number;
+  leverage?: number;
+  duration_seconds?: number;
+  trader_seat_cap?: number;
+  spectator_seat_cap?: number;
+  require_approval?: boolean;
+  allowed_symbols?: string[];
+  rules_json?: Partial<VipRulesMap>;
+  trader_pass: string;
+  spectator_pass: string;
+  created_by: string;
+}): VipBattleRecord {
+  const lev = Math.max(1, Math.min(2000, Number(input.leverage ?? 100) || 100));
+  const dur = Math.max(60, Number(input.duration_seconds ?? 7200) || 7200);
+  const nowIso = new Date().toISOString();
+  const record: VipBattleRecord = {
+    id: crypto.randomUUID(),
+    title: input.title.trim(),
+    tier: input.tier ?? "PRO",
+    mode: input.mode ?? "PRO_DD",
+    visibility: input.visibility ?? "BOTH",
+    status: "LOBBY",
+    starting_capital_inr: Math.max(1000, Number(input.starting_capital_inr ?? 100000) || 100000),
+    leverage: lev,
+    duration_seconds: dur,
+    remaining_seconds: dur,
+    paused_remaining_sec: null,
+    trader_seat_cap: Math.max(1, Number(input.trader_seat_cap ?? 25) || 25),
+    spectator_seat_cap: Math.max(1, Number(input.spectator_seat_cap ?? 200) || 200),
+    require_approval: input.require_approval ?? true,
+    allowed_symbols:
+      Array.isArray(input.allowed_symbols) && input.allowed_symbols.length > 0
+        ? input.allowed_symbols
+        : ["XAUUSD", "BTCUSDT", "ETHUSDT", "EURUSD"],
+    rules_json: { ...createDefaultVipRules(), ...(input.rules_json ?? {}) },
+    trader_pass_hash: hashPasscode(input.trader_pass),
+    spectator_pass_hash: hashPasscode(input.spectator_pass),
+    pass_version: 1,
+    rules_locked: false,
+    starts_at: null,
+    ends_at: null,
+    ended_at: null,
+    settled_at: null,
+    archived_at: null,
+    created_by: input.created_by,
+    created_at: nowIso,
+  };
+  getVipStore().battles.unshift(record);
+  return record;
+}
