@@ -85,8 +85,6 @@ export default function VipBattlePage(props: {
   }, [props.currentUserId, props.currentUserEmail]);
 
   const isAdmin = useMemo(() => isVipOwnerAdmin(resolvedUser.id, resolvedUser.email), [resolvedUser.id, resolvedUser.email]);
-    () => isVipOwnerAdmin(resolvedUser.id, resolvedUser.email),
-    [resolvedUser.id, resolvedUser.email]
   const actorId = (resolvedUser.id || resolvedUser.email || "GUEST").trim();
 
   const [userTab, setUserTab] = useState<"LIVE" | "ENDED">("LIVE");
