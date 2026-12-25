@@ -1956,7 +1956,7 @@ return (
             </div>
           )}
 
-          {tab === "vip-battles" && (<VipBattleErrorBoundary><VipBattlePage currentUserId={authUser?.code ?? authUser?.id ?? ""} currentUserEmail={authUser?.email ?? rootAdminEmail ?? ""} /></VipBattleErrorBoundary>)}
+          {tab === "vip-battles" && (<VipBattleErrorBoundary><VipBattlePage currentUserId={authUser?.id ?? ""} currentUserEmail={authUser?.email ?? ""} /></VipBattleErrorBoundary>)}
 {tab === "battles" && (
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
               <div className="space-y-4">
