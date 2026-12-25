@@ -1,7 +1,10 @@
-﻿"use client";
+"use client";
 
-import VipBattleArena from "@/components/VipBattleArena";
+import { VipBattleArena } from "@/components/VipBattleArena";
 
-export default function VipBattlePage() {
+export default function VipBattlePage(_props: {
+  currentUserId?: string;
+  currentUserEmail?: string;
+}) {
   return <VipBattleArena />;
 }
