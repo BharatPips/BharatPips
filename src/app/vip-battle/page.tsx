@@ -321,7 +321,7 @@ export default function VipBattlePage(props: {
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
             <label className="space-y-1"><span className="text-slate-400">Capital (INR)</span><input type="number" value={capitalInr} onChange={(e) => setCapitalInr(Number(e.target.value))} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" /></label>
             <label className="space-y-1"><span className="text-slate-400">Leverage (1x-2000x)</span><input type="number" min={1} max={2000} value={leverage} onChange={(e) => setLeverage(Number(e.target.value))} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" /></label>
-            <label className="space-y-1"><span className="text-slate-400">Duration (Hours)</span><input type="number" min={0.1} step={0.5} value={durationHours} onChange={(e) => setDurationHours(Number(e.target.value))} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" /></label>
+            <label className="space-y-1"><span className="text-slate-400">Duration (Hours)</span><input type="number" min={0.5} step={0.5} value={durationHours} onChange={(e) => setDurationHours(Number(e.target.value))} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" /></label>
             <label className="space-y-1"><span className="text-slate-400">Trader Seats</span><input type="number" min={1} value={traderCap} onChange={(e) => setTraderCap(Number(e.target.value))} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" /></label>
             <label className="space-y-1"><span className="text-slate-400">Spectator Seats</span><input type="number" min={1} value={spectatorCap} onChange={(e) => setSpectatorCap(Number(e.target.value))} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" /></label>
           </div>
@@ -371,11 +371,28 @@ export default function VipBattlePage(props: {
                       <div className="text-xs font-bold text-white truncate">{meta.label}</div>
                       <div className="text-[10px] text-slate-400 truncate">{meta.desc}</div>
                     </div>
-                    {meta.hasValue ? (
-                      <input type="number" value={st?.value ?? meta.defaultValue} onClick={(e) => e.stopPropagation()} onChange={(e) => updateRuleValue(meta.key, e.target.value)} className="w-16 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-right text-xs text-white" />
-                    ) : (
-                      <span className="text-[10px] font-mono text-emerald-300">{st?.enabled ? "ON" : "OFF"}</span>
-                    )}
+                                        <div className="flex items-center gap-2 shrink-0">
+                      {meta.hasValue && (
+                        <input
+                          type="number"
+                          value={st?.value ?? meta.defaultValue}
+                          disabled={!st?.enabled}
+                          onClick={(e) => e.stopPropagation()}
+                          onChange={(e) => updateRuleValue(meta.key, e.target.value)}
+                          className={st?.enabled ? "w-16 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-right text-xs text-white" : "w-16 rounded-lg border border-slate-800 bg-slate-950 px-2 py-1 text-right text-xs text-slate-600 cursor-not-allowed"}
+                        />
+                      )}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleRule(meta.key);
+                        }}
+                        className={st?.enabled ? "rounded-lg bg-emerald-400 px-2.5 py-1 text-[10px] font-extrabold text-slate-950" : "rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-[10px] font-bold text-slate-400"}
+                      >
+                        {st?.enabled ? "ON" : "OFF"}
+                      </button>
+                    </div>
                   </div>
                 );
               })}
