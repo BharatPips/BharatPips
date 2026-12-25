@@ -84,7 +84,12 @@ export default function VipBattlePage(props: {
     } catch {}
   }, [props.currentUserId, props.currentUserEmail]);
 
-  const isAdmin = useMemo(() => isVipOwnerAdmin(resolvedUser.id, resolvedUser.email), [resolvedUser.id, resolvedUser.email]);
+    const [serverIsAdmin, setServerIsAdmin] = useState(false);
+  const clientIsAdmin = useMemo(
+    () => isVipOwnerAdmin(resolvedUser.id, resolvedUser.email),
+    [resolvedUser.id, resolvedUser.email]
+  );
+  const isAdmin = serverIsAdmin && clientIsAdmin;
   const actorId = (resolvedUser.id || resolvedUser.email || "GUEST").trim();
 
   const [userTab, setUserTab] = useState<"LIVE" | "ENDED">("LIVE");
@@ -134,12 +139,14 @@ export default function VipBattlePage(props: {
       });
       if (!res.ok) return;
       const data = await res.json().catch(() => null);
+            if (typeof data?.isAdmin === "boolean") setServerIsAdmin(data.isAdmin);
       if (Array.isArray(data?.battles)) setBattles(data.battles);
       if (Array.isArray(data?.requests)) setRequests(data.requests);
     } catch {}
   }, [authHeaders]);
 
-  useEffect(() => {
+    useEffect(() => {
+    setServerIsAdmin(false);
     void loadState();
     const timer = window.setInterval(() => void loadState(), 5000);
     return () => window.clearInterval(timer);
