@@ -586,5 +586,6 @@ export default function VipBattlePage(props: {
                 </div>
               )}
     </div>
+    </div>
   );
 }
