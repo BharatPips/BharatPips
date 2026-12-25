@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
   const userId = req.headers.get("x-bp-user-id");
   const email = req.headers.get("x-bp-email");
   const isAdmin = isVipOwnerAdmin(userId, email);
-  const store = getVipStore() as Record<string, unknown> & {
+  const store = getVipStore() as unknown as Record<string, unknown> & {
     battles: Array<Record<string, unknown>>;
     requests: Array<Record<string, unknown>>;
     participants?: Array<Record<string, unknown>>;
@@ -56,7 +56,7 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const battleId = String(body?.battleId ?? "").trim();
   const action = String(body?.action ?? "").trim().toUpperCase();
-  const store = getVipStore() as Record<string, unknown> & {
+  const store = getVipStore() as unknown as Record<string, unknown> & {
     battles: Array<Record<string, unknown>>;
     requests: Array<Record<string, unknown>>;
     participants?: Array<Record<string, unknown>>;
