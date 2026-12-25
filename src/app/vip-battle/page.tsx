@@ -55,8 +55,40 @@ export default function VipBattlePage(props: {
   currentUserId?: string;
   currentUserEmail?: string;
 }) {
-  const isAdmin = useMemo(() => isVipOwnerAdmin(props.currentUserId, props.currentUserEmail), [props.currentUserId, props.currentUserEmail]);
-  const actorId = (props.currentUserId || props.currentUserEmail || "GUEST").trim();
+  
+    const [resolvedUser, setResolvedUser] = useState<{ id: string; email: string }>({
+    id: resolvedUser.id,
+    email: resolvedUser.email,
+  });
+
+  useEffect(() => {
+    if (props.currentUserId || props.currentUserEmail) {
+      setResolvedUser({
+        id: resolvedUser.id,
+        email: resolvedUser.email,
+      });
+      return;
+    }
+    try {
+      const rawSession =
+        window.localStorage.getItem("bp_session_user") ||
+        window.localStorage.getItem("bharatpips_user") ||
+        "";
+      if (rawSession) {
+        const parsed = JSON.parse(rawSession) as { id?: string; userId?: string; email?: string };
+        setResolvedUser({
+          id: String(parsed.id ?? parsed.userId ?? ""),
+          email: String(parsed.email ?? ""),
+        });
+      }
+    } catch {}
+  }, [props.currentUserId, props.currentUserEmail]);
+
+  const isAdmin = useMemo(
+    () => isVipOwnerAdmin(resolvedUser.id, resolvedUser.email),
+    [resolvedUser.id, resolvedUser.email]
+  );
+  const actorId = (resolvedUser.id || resolvedUser.email || "GUEST").trim();
 
   const [userTab, setUserTab] = useState<"LIVE" | "ENDED">("LIVE");
   const [showCreate, setShowCreate] = useState(false);
@@ -91,8 +123,8 @@ export default function VipBattlePage(props: {
   const authHeaders = useMemo(
     () => ({
       "Content-Type": "application/json",
-      "x-bp-user-id": props.currentUserId ?? "",
-      "x-bp-email": props.currentUserEmail ?? "",
+      "x-bp-user-id": resolvedUser.id,
+      "x-bp-email": resolvedUser.email,
     }),
     [props.currentUserId, props.currentUserEmail]
   );
