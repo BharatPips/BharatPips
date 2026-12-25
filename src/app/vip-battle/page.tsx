@@ -532,60 +532,8 @@ export default function VipBattlePage(props: {
           </div>
           <div className="text-slate-400">Status: {selectedBattle.status || "LOBBY"} | Symbols: {(selectedBattle.allowed_symbols || []).join(", ")}</div>
           <div className="text-slate-400">Active Rules: {countActiveVipRules(selectedBattle.rules_json)}/18 | Settled At: {selectedBattle.settled_at || "Pending"}</div>
-
-                  <div className="grid gap-2 sm:grid-cols-3">
-                    <input value={editDraft.title} onChange={(e) => setEditDraft({ ...editDraft, title: e.target.value })} placeholder="Battle Title" className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-white" />
-                    <select value={editDraft.visibility} onChange={(e) => setEditDraft({ ...editDraft, visibility: e.target.value as VisibilityMode })} className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-white">
-                      <option value="BOTH">BOTH</option>
-                      <option value="APP">APP</option>
-                      <option value="ADMIN">ADMIN</option>
-                    </select>
-                    <input type="number" value={editDraft.leverage} onChange={(e) => setEditDraft({ ...editDraft, leverage: Number(e.target.value) })} placeholder="Leverage" className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-white" />
-                    <input type="number" value={editDraft.starting_capital_inr} onChange={(e) => setEditDraft({ ...editDraft, starting_capital_inr: Number(e.target.value) })} placeholder="Capital INR" className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-white" />
-                    <input type="number" value={editDraft.trader_seat_cap} onChange={(e) => setEditDraft({ ...editDraft, trader_seat_cap: Number(e.target.value) })} placeholder="Trader Seats" className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-white" />
-                    <input type="number" value={editDraft.spectator_seat_cap} onChange={(e) => setEditDraft({ ...editDraft, spectator_seat_cap: Number(e.target.value) })} placeholder="Spectator Seats" className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-white" />
-                  </div>
-                  <div className="flex flex-wrap items-center gap-3">
-                    <label className="flex items-center gap-1.5 text-slate-300">
-                      <input type="checkbox" checked={editDraft.require_approval} onChange={(e) => setEditDraft({ ...editDraft, require_approval: e.target.checked })} />
-                      Require Admin Approval
-                    </label>
-                    <button type="button" onClick={() => void handleSaveEdit(b.id)} disabled={busy} className="rounded-lg bg-emerald-400 px-3 py-1.5 font-bold text-slate-950 disabled:opacity-50">
-                      Save Changes
-                    </button>
-                  </div>
-
-                  <div className="grid gap-2 border-t border-slate-800 pt-2 sm:grid-cols-3">
-                    <input value={rotTraderPass} onChange={(e) => setRotTraderPass(e.target.value)} placeholder="New Trader Passcode" className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-white" />
-                    <input value={rotSpectatorPass} onChange={(e) => setRotSpectatorPass(e.target.value)} placeholder="New Spectator Passcode" className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-white" />
-                    <button type="button" onClick={() => void handleRotatePass(b.id)} disabled={busy} className="rounded-lg bg-sky-400 px-3 py-1.5 font-bold text-slate-950 disabled:opacity-50">
-                      Rotate Passcodes
-                    </button>
-                  </div>
-              {isAdmin === true && inspectBattleId === b.id && editDraft && (
-                <div className="mt-3 space-y-3 rounded-xl border border-slate-700/80 bg-[#0b101b] p-3 text-xs">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
-                    <div className="font-bold text-amber-300">
-                      Joined: Traders {(b as VipBattleRow & { trader_count?: number }).trader_count ?? 0}/{b.trader_seat_cap ?? 25} | Spectators {(b as VipBattleRow & { spectator_count?: number }).spectator_count ?? 0}/{b.spectator_seat_cap ?? 200}
-                    </div>
-                    <div className="text-slate-400">
-                      Pending Requests: {(b as VipBattleRow & { pending_count?: number }).pending_count ?? 0}
-                    </div>
-                  </div>
-
-                  {Array.isArray((b as VipBattleRow & { participants?: Array<{ user_id: string; role: string; status: string }> }).participants) &&
-                    ((b as VipBattleRow & { participants?: Array<{ user_id: string; role: string; status: string }> }).participants?.length ?? 0) > 0 && (
-                    <div className="flex flex-wrap gap-1.5">
-                      {(b as VipBattleRow & { participants?: Array<{ user_id: string; role: string; status: string }> }).participants!.map((p, i) => (
-                        <span key={`${p.user_id}-${i}`} className="rounded-md bg-slate-800 px-2 py-1 text-[11px] text-slate-200">
-                          {p.user_id} · {p.role} · {p.status}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }
