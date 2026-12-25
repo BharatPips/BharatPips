@@ -11,85 +11,126 @@ import {
   type VipRulesMap,
 } from "@/lib/vip-battle/rules";
 
-type VipBattleItem = {
+type LifecycleStatus = "LOBBY" | "LIVE" | "PAUSED" | "LOCKING" | "ENDED";
+type VisibilityMode = "ADMIN" | "APP" | "BOTH";
+
+type VipBattleRow = {
   id: string;
   title: string;
-  rules?: Partial<VipRulesMap>;
+  tier?: "BEGINNER" | "PRO" | "ELITE";
+  mode?: "SIMPLE" | "PRO_DD";
+  visibility?: VisibilityMode;
+  status?: LifecycleStatus;
+  starting_capital_inr?: number;
+  leverage?: number;
+  duration_seconds?: number;
+  remaining_seconds?: number;
+  paused_remaining_sec?: number | null;
+  trader_seat_cap?: number;
+  spectator_seat_cap?: number;
+  require_approval?: boolean;
+  allowed_symbols?: string[];
+  rules_json?: Partial<VipRulesMap>;
+  ended_at?: string | null;
+  settled_at?: string | null;
+  archived_at?: string | null;
   created_at: string;
   created_by: string;
 };
 
-type CategoryTab = "ALL" | VipRuleMeta["category"];
+type JoinRequestRow = {
+  id: string;
+  battle_id: string;
+  user_id: string;
+  nickname: string;
+  role: "TRADER" | "SPECTATOR";
+  status: "PENDING" | "APPROVED" | "REJECTED";
+  created_at: string;
+};
 
-const STORAGE_KEY = "bp_vip_battles_v1";
-
-function readLocalBattles(): VipBattleItem[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeLocalBattles(list: VipBattleItem[]) {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-  } catch {}
-}
+const LEVERAGE_PRESETS = [1, 10, 50, 100, 200, 500, 1000, 2000];
+const SYMBOL_OPTIONS = ["XAUUSD", "BTCUSDT", "ETHUSDT", "EURUSD", "GBPUSD", "US30"];
 
 export default function VipBattlePage(props: {
   currentUserId?: string;
   currentUserEmail?: string;
 }) {
   const isAdmin = isVipOwnerAdmin(props.currentUserId, props.currentUserEmail);
+  const actorId = (props.currentUserId || props.currentUserEmail || "GUEST").trim();
+
+  const [userTab, setUserTab] = useState<"LIVE" | "ENDED">("LIVE");
   const [showCreate, setShowCreate] = useState(false);
-  const [title, setTitle] = useState("");
-  const [rules, setRules] = useState<VipRulesMap>(() => createDefaultVipRules());
-  const [ruleTab, setRuleTab] = useState<CategoryTab>("ALL");
-  const [battles, setBattles] = useState<VipBattleItem[]>([]);
+  const [battles, setBattles] = useState<VipBattleRow[]>([]);
+  const [requests, setRequests] = useState<JoinRequestRow[]>([]);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
+  const [busy, setBusy] = useState(false);
 
-  const activeCount = useMemo(() => countActiveVipRules(rules), [rules]);
+  // Builder form state
+  const [title, setTitle] = useState("");
+  const [tier, setTier] = useState<"BEGINNER" | "PRO" | "ELITE">("PRO");
+  const [mode, setMode] = useState<"SIMPLE" | "PRO_DD">("PRO_DD");
+  const [visibility, setVisibility] = useState<VisibilityMode>("BOTH");
+  const [capitalInr, setCapitalInr] = useState(100000);
+  const [leverage, setLeverage] = useState(100);
+  const [durationHours, setDurationHours] = useState(2);
+  const [traderCap, setTraderCap] = useState(25);
+  const [spectatorCap, setSpectatorCap] = useState(200);
+  const [requireApproval, setRequireApproval] = useState(true);
+  const [traderPass, setTraderPass] = useState("");
+  const [spectatorPass, setSpectatorPass] = useState("");
+  const [symbols, setSymbols] = useState<string[]>(["XAUUSD", "BTCUSDT", "ETHUSDT", "EURUSD"]);
+  const [rules, setRules] = useState<VipRulesMap>(() => createDefaultVipRules());
+  const [ruleTab, setRuleTab] = useState<"ALL" | VipRuleMeta["category"]>("ALL");
 
-  const visibleRules = useMemo(() => {
-    if (ruleTab === "ALL") return VIP_RULE_METAS;
-    return VIP_RULE_METAS.filter((m) => m.category === ruleTab);
-  }, [ruleTab]);
+  // Passcode modal state
+  const [joinBattleId, setJoinBattleId] = useState<string | null>(null);
+  const [joinRole, setJoinRole] = useState<"TRADER" | "SPECTATOR">("TRADER");
+  const [joinPass, setJoinPass] = useState("");
+  const [selectedBattle, setSelectedBattle] = useState<VipBattleRow | null>(null);
 
-  const loadBattles = useCallback(async () => {
-    const local = readLocalBattles();
-    setBattles(local);
+  const authHeaders = useMemo(
+    () => ({
+      "Content-Type": "application/json",
+      "x-bp-user-id": props.currentUserId ?? "",
+      "x-bp-email": props.currentUserEmail ?? "",
+    }),
+    [props.currentUserId, props.currentUserEmail]
+  );
 
-    if (!isAdmin) return;
+  const loadState = useCallback(async () => {
     try {
-      const res = await fetch("/api/vip-battle/admin", {
+      const res = await fetch("/api/vip-battle/lifecycle", {
         cache: "no-store",
-        headers: {
-          "x-bp-user-id": props.currentUserId ?? "",
-          "x-bp-email": props.currentUserEmail ?? "",
-        },
+        headers: authHeaders,
       });
       if (!res.ok) return;
       const data = await res.json().catch(() => null);
-      if (Array.isArray(data?.battles) && data.battles.length > 0) {
-        const merged = new Map<string, VipBattleItem>();
-        for (const item of data.battles) merged.set(item.id, item);
-        for (const item of local) if (!merged.has(item.id)) merged.set(item.id, item);
-        const finalList = Array.from(merged.values());
-        writeLocalBattles(finalList);
-        setBattles(finalList);
-      }
+      if (Array.isArray(data?.battles)) setBattles(data.battles);
+      if (Array.isArray(data?.requests)) setRequests(data.requests);
     } catch {}
-  }, [isAdmin, props.currentUserId, props.currentUserEmail]);
+  }, [authHeaders]);
 
   useEffect(() => {
-    void loadBattles();
-  }, [loadBattles]);
+    void loadState();
+    const timer = window.setInterval(() => void loadState(), 5000);
+    return () => window.clearInterval(timer);
+  }, [loadState]);
+
+  const activeRulesCount = useMemo(() => countActiveVipRules(rules), [rules]);
+  const visibleRules = useMemo(
+    () => (ruleTab === "ALL" ? VIP_RULE_METAS : VIP_RULE_METAS.filter((m) => m.category === ruleTab)),
+    [ruleTab]
+  );
+
+  const liveBattles = useMemo(
+    () => battles.filter((b) => b.status !== "ENDED" && !b.archived_at),
+    [battles]
+  );
+  const endedBattles = useMemo(
+    () => battles.filter((b) => b.status === "ENDED" || Boolean(b.archived_at)),
+    [battles]
+  );
+  const visibleBattles = isAdmin ? battles : userTab === "LIVE" ? liveBattles : endedBattles;
 
   function toggleRule(key: VipRuleKey) {
     setRules((prev) => ({
@@ -99,302 +140,333 @@ export default function VipBattlePage(props: {
   }
 
   function updateRuleValue(key: VipRuleKey, raw: string) {
-    const num = Number(raw);
+    const n = Number(raw);
     setRules((prev) => ({
       ...prev,
-      [key]: { ...prev[key], value: Number.isFinite(num) ? num : 0 },
+      [key]: { ...prev[key], value: Number.isFinite(n) ? n : 0 },
     }));
   }
 
-  function setAllRules(enabled: boolean) {
-    setRules((prev) => {
-      const next = { ...prev };
-      for (const meta of VIP_RULE_METAS) {
-        next[meta.key] = { ...next[meta.key], enabled };
-      }
-      return next;
-    });
+  function toggleSymbol(sym: string) {
+    setSymbols((prev) =>
+      prev.includes(sym) ? (prev.length > 1 ? prev.filter((x) => x !== sym) : prev) : [...prev, sym]
+    );
   }
 
-  async function handleCreateBattle(e: React.FormEvent) {
+  async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
-    if (!isAdmin || saving) return;
-    const cleanTitle = title.trim();
-    if (!cleanTitle) {
-      setStatusMsg("Battle title likho.");
+    if (!isAdmin || busy) return;
+    if (title.trim().length < 3) {
+      setStatusMsg("Battle title kam se kam 3 letters ka hona chahiye.");
       return;
     }
-
-    setSaving(true);
+    if (!traderPass.trim() || !spectatorPass.trim() || traderPass.trim() === spectatorPass.trim()) {
+      setStatusMsg("Trader aur Spectator passcode alag-alag zaroori hain.");
+      return;
+    }
+    setBusy(true);
     setStatusMsg(null);
-
-    const fallbackItem: VipBattleItem = {
-      id: "vip-" + Date.now().toString(36),
-      title: cleanTitle,
-      rules,
-      created_at: new Date().toISOString(),
-      created_by: props.currentUserId || props.currentUserEmail || "BP001",
-    };
-
     try {
-      const res = await fetch("/api/vip-battle/admin", {
+      const res = await fetch("/api/vip-battle/admin/battles", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-bp-user-id": props.currentUserId ?? "",
-          "x-bp-email": props.currentUserEmail ?? "",
-        },
-        body: JSON.stringify({ title: cleanTitle, rules }),
+        headers: authHeaders,
+        body: JSON.stringify({
+          title: title.trim(),
+          tier,
+          mode,
+          visibility,
+          starting_capital_inr: Number(capitalInr) || 100000,
+          leverage: Math.max(1, Math.min(2000, Number(leverage) || 100)),
+          duration_seconds: Math.max(60, Math.round((Number(durationHours) || 1) * 3600)),
+          trader_seat_cap: Math.max(1, Number(traderCap) || 25),
+          spectator_seat_cap: Math.max(1, Number(spectatorCap) || 200),
+          require_approval: requireApproval,
+          allowed_symbols: symbols,
+          rules_json: rules,
+          trader_pass: traderPass.trim(),
+          spectator_pass: spectatorPass.trim(),
+        }),
       });
       const data = await res.json().catch(() => null);
-      const saved: VipBattleItem = res.ok && data?.battle ? data.battle : fallbackItem;
-
-      const next = [saved, ...readLocalBattles().filter((x) => x.id !== saved.id)];
-      writeLocalBattles(next);
-      setBattles(next);
+      if (!res.ok) {
+        setStatusMsg(data?.error || "Create failed.");
+        return;
+      }
       setTitle("");
+      setTraderPass("");
+      setSpectatorPass("");
       setRules(createDefaultVipRules());
       setShowCreate(false);
-      setStatusMsg("Battle created with " + countActiveVipRules(saved.rules) + " active prop rules.");
-    } catch {
-      const next = [fallbackItem, ...readLocalBattles()];
-      writeLocalBattles(next);
-      setBattles(next);
-      setTitle("");
-      setRules(createDefaultVipRules());
-      setShowCreate(false);
-      setStatusMsg("Saved locally with " + countActiveVipRules(fallbackItem.rules) + " rules.");
+      setStatusMsg("Battle created with " + activeRulesCount + " active rules.");
+      await loadState();
     } finally {
-      setSaving(false);
+      setBusy(false);
+    }
+  }
+
+  async function runLifecycle(battleId: string, action: "START" | "PAUSE" | "RESUME" | "END" | "ARCHIVE_NOW" | "DELETE") {
+    if (!isAdmin || busy) return;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/vip-battle/lifecycle", {
+        method: "POST",
+        headers: authHeaders,
+        body: JSON.stringify({ battleId, action }),
+      });
+      const data = await res.json().catch(() => null);
+      setStatusMsg(res.ok ? action + " applied." : data?.error || "Action failed.");
+      await loadState();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleJoinSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!joinBattleId || busy) return;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/vip-battle/requests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-bp-user-id": actorId },
+        body: JSON.stringify({
+          mode: "REQUEST",
+          battleId: joinBattleId,
+          role: joinRole,
+          passcode: joinPass.trim(),
+          userId: actorId,
+          nickname: actorId,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setStatusMsg(data?.error || "Invalid passcode.");
+        return;
+      }
+      setJoinBattleId(null);
+      setJoinPass("");
+      setStatusMsg("Request status: " + (data?.request?.status || "PENDING"));
+      await loadState();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleReviewRequest(requestId: string, decision: "APPROVED" | "REJECTED") {
+    if (!isAdmin || busy) return;
+    setBusy(true);
+    try {
+      await fetch("/api/vip-battle/requests", {
+        method: "POST",
+        headers: authHeaders,
+        body: JSON.stringify({ mode: "REVIEW", requestId, decision }),
+      });
+      setStatusMsg("Request " + decision.toLowerCase() + ".");
+      await loadState();
+    } finally {
+      setBusy(false);
     }
   }
 
   return (
-    <div className="space-y-5 rounded-3xl border border-slate-800/80 bg-[#080c14] p-5 sm:p-6 text-slate-200 shadow-2xl">
+    <div className="space-y-5 rounded-3xl border border-slate-800 bg-[#080c14] p-5 text-slate-200">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-extrabold tracking-tight text-white">VIP Battles</h1>
+          <h1 className="text-xl font-extrabold text-white">VIP Battles</h1>
           <p className="text-xs text-slate-400">
-            {isAdmin ? "Admin create mode active." : "Battles list."}
+            {isAdmin ? "Admin command deck active." : "2-tab lobby: Live/Available & Ended VIP Battles."}
           </p>
         </div>
-
-        {isAdmin && (
-          <button
-            type="button"
-            onClick={() => setShowCreate((v) => !v)}
-            className="rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 px-4 py-2 text-xs font-extrabold text-slate-950 shadow-lg shadow-amber-500/20 transition active:scale-[0.97]"
-          >
-            {showCreate ? "Close Create" : "+ Create Battle"}
-          </button>
-        )}
+        <div className="flex items-center gap-2">
+          {!isAdmin && (
+            <>
+              <button type="button" onClick={() => setUserTab("LIVE")} className={userTab === "LIVE" ? "rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-bold text-slate-950" : "rounded-xl bg-slate-900 px-3 py-1.5 text-xs text-slate-300"}>
+                Available / Live ({liveBattles.length})
+              </button>
+              <button type="button" onClick={() => setUserTab("ENDED")} className={userTab === "ENDED" ? "rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-bold text-slate-950" : "rounded-xl bg-slate-900 px-3 py-1.5 text-xs text-slate-300"}>
+                Ended VIP Battles ({endedBattles.length})
+              </button>
+            </>
+          )}
+          {isAdmin && (
+            <button type="button" onClick={() => setShowCreate((v) => !v)} className="rounded-xl bg-amber-400 px-4 py-2 text-xs font-extrabold text-slate-950">
+              {showCreate ? "Close Builder" : "+ Create Battle"}
+            </button>
+          )}
+        </div>
       </div>
 
+      {statusMsg && (
+        <div className="rounded-xl border border-amber-400/30 bg-amber-500/10 px-4 py-2 text-xs text-amber-200">
+          {statusMsg}
+        </div>
+      )}
+
       {isAdmin && showCreate && (
-        <form
-          onSubmit={(e) => void handleCreateBattle(e)}
-          className="space-y-5 rounded-2xl border border-amber-400/25 bg-gradient-to-b from-[#101726] to-[#0b101b] p-4 sm:p-5 shadow-inner"
-        >
-          {/* Battle Title Bar */}
-          <div className="flex flex-col sm:flex-row gap-3">
-            <input
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Enter VIP Battle Title (e.g. Gold Prop Challenge #01)"
-              className="min-w-0 flex-1 rounded-xl border border-slate-700/80 bg-slate-950/90 px-4 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-amber-400/70 focus:outline-none"
-            />
-            <button
-              type="submit"
-              disabled={saving}
-              className="rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 px-6 py-2.5 text-xs font-extrabold text-slate-950 shadow-lg shadow-emerald-500/20 transition active:scale-[0.97] disabled:opacity-50"
-            >
-              {saving ? "Saving..." : "Save Battle"}
-            </button>
+        <form onSubmit={(e) => void handleCreate(e)} className="space-y-4 rounded-2xl border border-amber-400/25 bg-[#0e1524] p-4">
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Battle Title" className="sm:col-span-2 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white" />
+            <select value={visibility} onChange={(e) => setVisibility(e.target.value as VisibilityMode)} className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white">
+              <option value="BOTH">BOTH (App + Admin)</option>
+              <option value="APP">APP Only</option>
+              <option value="ADMIN">ADMIN Only</option>
+            </select>
+            <select value={tier} onChange={(e) => setTier(e.target.value as "BEGINNER" | "PRO" | "ELITE")} className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white">
+              <option value="BEGINNER">BEGINNER</option>
+              <option value="PRO">PRO</option>
+              <option value="ELITE">ELITE</option>
+            </select>
           </div>
 
-          {/* Prop & Risk Rules Header */}
-          <div className="space-y-3 border-t border-slate-800/80 pt-4">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
+            <label className="space-y-1"><span className="text-slate-400">Capital (INR)</span><input type="number" value={capitalInr} onChange={(e) => setCapitalInr(Number(e.target.value))} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" /></label>
+            <label className="space-y-1"><span className="text-slate-400">Leverage (1x-2000x)</span><input type="number" min={1} max={2000} value={leverage} onChange={(e) => setLeverage(Number(e.target.value))} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" /></label>
+            <label className="space-y-1"><span className="text-slate-400">Duration (Hours)</span><input type="number" min={0.1} step={0.5} value={durationHours} onChange={(e) => setDurationHours(Number(e.target.value))} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" /></label>
+            <label className="space-y-1"><span className="text-slate-400">Trader Seats</span><input type="number" min={1} value={traderCap} onChange={(e) => setTraderCap(Number(e.target.value))} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" /></label>
+            <label className="space-y-1"><span className="text-slate-400">Spectator Seats</span><input type="number" min={1} value={spectatorCap} onChange={(e) => setSpectatorCap(Number(e.target.value))} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" /></label>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {LEVERAGE_PRESETS.map((lv) => (
+              <button key={lv} type="button" onClick={() => setLeverage(lv)} className={leverage === lv ? "rounded-lg bg-emerald-400 px-2.5 py-1 text-[11px] font-bold text-slate-950" : "rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] text-slate-300"}>
+                {lv}x
+              </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <input value={traderPass} onChange={(e) => setTraderPass(e.target.value)} placeholder="Trader Passcode" className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
+            <input value={spectatorPass} onChange={(e) => setSpectatorPass(e.target.value)} placeholder="Spectator Passcode" className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
+            <label className="flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2">
+              <input type="checkbox" checked={requireApproval} onChange={(e) => setRequireApproval(e.target.checked)} />
+              <span>Require Admin Approval</span>
+            </label>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {SYMBOL_OPTIONS.map((sym) => (
+              <button key={sym} type="button" onClick={() => toggleSymbol(sym)} className={symbols.includes(sym) ? "rounded-lg border border-amber-400/50 bg-amber-400/15 px-2.5 py-1 text-[11px] font-bold text-amber-200" : "rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1 text-[11px] text-slate-400"}>
+                {sym}
+              </button>
+            ))}
+          </div>
+
+          <div className="space-y-2 border-t border-slate-800 pt-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <span className="text-xs font-black uppercase tracking-widest text-amber-300">
-                  Prop &amp; Risk Rules (18)
-                </span>
-                <span className="rounded-full border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-mono font-bold text-emerald-300">
-                  {activeCount} Active
-                </span>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
-                <button
-                  type="button"
-                  onClick={() => setAllRules(true)}
-                  className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-emerald-300 hover:bg-emerald-500/20"
-                >
-                  Enable All
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAllRules(false)}
-                  className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-slate-300 hover:bg-slate-800"
-                >
-                  Clear All
-                </button>
+              <span className="text-xs font-bold text-amber-300">Prop & Risk Rules ({activeRulesCount}/18 Active)</span>
+              <div className="flex gap-1.5 text-[11px]">
+                {(["ALL", "EXECUTION", "RISK", "TIME_LIMITS"] as const).map((t) => (
+                  <button key={t} type="button" onClick={() => setRuleTab(t)} className={ruleTab === t ? "rounded-lg bg-slate-700 px-2.5 py-1 text-white" : "rounded-lg bg-slate-900 px-2.5 py-1 text-slate-400"}>
+                    {t}
+                  </button>
+                ))}
               </div>
             </div>
-
-            {/* Category Filter Pills */}
-            <div className="flex flex-wrap gap-1.5">
-              {(
-                [
-                  { id: "ALL", label: "All (18)" },
-                  { id: "EXECUTION", label: "Execution (6)" },
-                  { id: "RISK", label: "Risk & Loss (5)" },
-                  { id: "TIME_LIMITS", label: "Limits & Time (7)" },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setRuleTab(tab.id)}
-                  className={
-                    ruleTab === tab.id
-                      ? "rounded-lg bg-amber-400/20 border border-amber-400/50 px-3 py-1 text-[11px] font-bold text-amber-200"
-                      : "rounded-lg bg-slate-900/80 border border-slate-800 px-3 py-1 text-[11px] font-semibold text-slate-400 hover:text-slate-200"
-                  }
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-
-            {/* Rule Cards Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
               {visibleRules.map((meta) => {
-                const state = rules[meta.key];
-                const isOn = Boolean(state?.enabled);
+                const st = rules[meta.key];
                 return (
-                  <div
-                    key={meta.key}
-                    onClick={() => toggleRule(meta.key)}
-                    role="button"
-                    tabIndex={0}
-                    className={
-                      isOn
-                        ? "group flex items-center justify-between gap-3 rounded-xl border border-emerald-400/45 bg-gradient-to-r from-emerald-500/12 to-slate-950/90 px-3.5 py-3 shadow-[0_0_20px_rgba(16,185,129,0.08)] transition cursor-pointer"
-                        : "group flex items-center justify-between gap-3 rounded-xl border border-slate-800/90 bg-slate-950/75 px-3.5 py-3 hover:border-slate-700 transition cursor-pointer"
-                    }
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      {/* Smooth Toggle Switch */}
-                      <div
-                        className={
-                          isOn
-                            ? "relative h-5 w-9 shrink-0 rounded-full bg-emerald-400 transition-colors"
-                            : "relative h-5 w-9 shrink-0 rounded-full bg-slate-700 transition-colors"
-                        }
-                      >
-                        <div
-                          className={
-                            isOn
-                              ? "absolute top-0.5 left-[18px] h-4 w-4 rounded-full bg-slate-950 shadow transition-all"
-                              : "absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-slate-300 shadow transition-all"
-                          }
-                        />
-                      </div>
-
-                      <div className="min-w-0">
-                        <div className="truncate text-xs font-bold text-white">{meta.label}</div>
-                        <div className="truncate text-[10px] text-slate-400">{meta.desc}</div>
-                      </div>
+                  <div key={meta.key} onClick={() => toggleRule(meta.key)} className={st?.enabled ? "flex items-center justify-between gap-2 rounded-xl border border-emerald-400/45 bg-emerald-500/10 px-3 py-2 cursor-pointer" : "flex items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 cursor-pointer"}>
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-white truncate">{meta.label}</div>
+                      <div className="text-[10px] text-slate-400 truncate">{meta.desc}</div>
                     </div>
-
-                    {/* Right Value Input or Status Badge */}
                     {meta.hasValue ? (
-                      <div
-                        className="flex items-center gap-1.5 shrink-0"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <input
-                          type="number"
-                          step={meta.step ?? 1}
-                          min={meta.min ?? 0}
-                          value={state?.value ?? meta.defaultValue}
-                          onChange={(e) => updateRuleValue(meta.key, e.target.value)}
-                          className={
-                            isOn
-                              ? "w-16 rounded-lg border border-emerald-400/40 bg-slate-900 px-2 py-1 text-right font-mono text-xs font-bold text-emerald-200 focus:outline-none"
-                              : "w-16 rounded-lg border border-slate-700/80 bg-slate-900/70 px-2 py-1 text-right font-mono text-xs text-slate-300 focus:outline-none"
-                          }
-                        />
-                        <span className="w-10 text-[10px] font-mono text-slate-400">{meta.unit}</span>
-                      </div>
+                      <input type="number" value={st?.value ?? meta.defaultValue} onClick={(e) => e.stopPropagation()} onChange={(e) => updateRuleValue(meta.key, e.target.value)} className="w-16 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-right text-xs text-white" />
                     ) : (
-                      <span
-                        className={
-                          isOn
-                            ? "shrink-0 rounded-md border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-mono font-bold text-emerald-300"
-                            : "shrink-0 rounded-md border border-slate-800 bg-slate-900 px-2 py-0.5 text-[10px] font-mono text-slate-500"
-                        }
-                      >
-                        {isOn ? "ON · " + meta.unit : "OFF"}
-                      </span>
+                      <span className="text-[10px] font-mono text-emerald-300">{st?.enabled ? "ON" : "OFF"}</span>
                     )}
                   </div>
                 );
               })}
             </div>
           </div>
+
+          <button type="submit" disabled={busy} className="rounded-xl bg-emerald-400 px-5 py-2.5 text-xs font-extrabold text-slate-950">
+            {busy ? "Creating..." : "Create & Sync Battle"}
+          </button>
         </form>
       )}
 
-      {statusMsg && (
-        <div className="rounded-xl border border-amber-400/25 bg-amber-500/10 px-4 py-2 text-xs font-medium text-amber-200">
-          {statusMsg}
+      {isAdmin && requests.filter((r) => r.status === "PENDING").length > 0 && (
+        <div className="space-y-2 rounded-2xl border border-slate-800 bg-[#0d1320] p-4">
+          <div className="text-xs font-bold text-amber-300">Pending Approval Queue</div>
+          {requests
+            .filter((r) => r.status === "PENDING")
+            .map((req) => (
+              <div key={req.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs">
+                <span>{req.nickname} ({req.role}) &rarr; {req.battle_id.slice(0, 8)}</span>
+                <div className="flex gap-1.5">
+                  <button type="button" onClick={() => void handleReviewRequest(req.id, "APPROVED")} className="rounded-lg bg-emerald-400 px-3 py-1 font-bold text-slate-950">Approve</button>
+                  <button type="button" onClick={() => void handleReviewRequest(req.id, "REJECTED")} className="rounded-lg bg-rose-500 px-3 py-1 font-bold text-white">Reject</button>
+                </div>
+              </div>
+            ))}
         </div>
       )}
 
-      {/* Battles List */}
       <div className="space-y-2.5">
-        {battles.length === 0 ? (
-          <div className="rounded-2xl border border-slate-800 bg-slate-950/60 p-5 text-xs text-slate-400">
-            No battles yet.
-          </div>
+        {visibleBattles.length === 0 ? (
+          <div className="rounded-2xl border border-slate-800 bg-slate-950 p-5 text-xs text-slate-400">No battles in this view.</div>
         ) : (
-          battles.map((b) => {
-            const totalActive = countActiveVipRules(b.rules);
-            const activeTags = VIP_RULE_METAS.filter((m) => b.rules?.[m.key]?.enabled).slice(0, 4);
-            return (
-              <div
-                key={b.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800/90 bg-[#0d1320] px-4 py-3.5 text-xs"
-              >
+          visibleBattles.map((b) => (
+            <div key={b.id} className="space-y-3 rounded-2xl border border-slate-800 bg-[#0d1320] p-4 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold text-white">{b.title}</span>
-                    <span className="rounded-full border border-emerald-400/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-mono font-bold text-emerald-300">
-                      {totalActive} Rules
-                    </span>
+                    <button type="button" onClick={() => setSelectedBattle(b)} className="text-sm font-bold text-white hover:underline">{b.title}</button>
+                    <span className="rounded-full bg-slate-800 px-2 py-0.5 font-mono text-[10px] text-amber-300">{b.status || "LOBBY"}</span>
+                    <span className="rounded-full bg-slate-900 border border-slate-700 px-2 py-0.5 font-mono text-[10px] text-emerald-300">{b.leverage || 100}x</span>
+                    <span className="rounded-full bg-slate-900 border border-slate-700 px-2 py-0.5 font-mono text-[10px] text-slate-300">{b.visibility || "BOTH"}</span>
                   </div>
-                  {activeTags.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5">
-                      {activeTags.map((tag) => (
-                        <span
-                          key={tag.key}
-                          className="rounded-md bg-slate-900 border border-slate-800 px-2 py-0.5 text-[10px] font-mono text-slate-300"
-                        >
-                          {tag.label}
-                          {tag.hasValue ? `: ${b.rules?.[tag.key]?.value ?? tag.defaultValue}${tag.unit}` : ""}
-                        </span>
-                      ))}
-                    </div>
+                  <div className="text-[11px] text-slate-400">Capital: Rs.{b.starting_capital_inr || 100000} | Rules: {countActiveVipRules(b.rules_json)}/18 | ID: {b.id.slice(0, 8)}</div>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {!isAdmin && b.status !== "ENDED" && (
+                    <button type="button" onClick={() => { setJoinBattleId(b.id); setJoinPass(""); }} className="rounded-lg bg-amber-400 px-3 py-1.5 font-bold text-slate-950">Enter Passcode</button>
+                  )}
+                  {isAdmin && (
+                    <>
+                      <button type="button" onClick={() => void runLifecycle(b.id, "START")} className="rounded-lg bg-emerald-400 px-2.5 py-1 font-bold text-slate-950">Start</button>
+                      <button type="button" onClick={() => void runLifecycle(b.id, b.status === "PAUSED" ? "RESUME" : "PAUSE")} className="rounded-lg bg-amber-300 px-2.5 py-1 font-bold text-slate-950">{b.status === "PAUSED" ? "Resume" : "Pause"}</button>
+                      <button type="button" onClick={() => void runLifecycle(b.id, "END")} className="rounded-lg bg-sky-400 px-2.5 py-1 font-bold text-slate-950">End</button>
+                      <button type="button" onClick={() => void runLifecycle(b.id, "ARCHIVE_NOW")} className="rounded-lg bg-slate-700 px-2.5 py-1 font-bold text-white">Move Ended</button>
+                      <button type="button" onClick={() => void runLifecycle(b.id, "DELETE")} className="rounded-lg bg-rose-600 px-2.5 py-1 font-bold text-white">Delete</button>
+                    </>
                   )}
                 </div>
-                <span className="font-mono text-[11px] text-slate-400">{b.id}</span>
               </div>
-            );
-          })
+            </div>
+          ))
         )}
       </div>
+
+      {joinBattleId && (
+        <form onSubmit={(e) => void handleJoinSubmit(e)} className="space-y-3 rounded-2xl border border-amber-400/40 bg-[#0f172a] p-4 text-xs">
+          <div className="font-bold text-white">Join Battle (Admin Approval Required)</div>
+          <div className="flex flex-wrap gap-2">
+            <select value={joinRole} onChange={(e) => setJoinRole(e.target.value as "TRADER" | "SPECTATOR")} className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white">
+              <option value="TRADER">TRADER</option>
+              <option value="SPECTATOR">SPECTATOR</option>
+            </select>
+            <input value={joinPass} onChange={(e) => setJoinPass(e.target.value)} placeholder="Enter Passcode" className="flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
+            <button type="submit" className="rounded-xl bg-emerald-400 px-4 py-2 font-bold text-slate-950">Request Entry</button>
+            <button type="button" onClick={() => setJoinBattleId(null)} className="rounded-xl bg-slate-800 px-3 py-2 text-slate-300">Cancel</button>
+          </div>
+        </form>
+      )}
+
+      {selectedBattle && (
+        <div className="space-y-2 rounded-2xl border border-slate-700 bg-[#0b101b] p-4 text-xs">
+          <div className="flex items-center justify-between">
+            <span className="font-bold text-white">Battle History & Rank Snapshot: {selectedBattle.title}</span>
+            <button type="button" onClick={() => setSelectedBattle(null)} className="text-slate-400 hover:text-white">Close</button>
+          </div>
+          <div className="text-slate-400">Status: {selectedBattle.status || "LOBBY"} | Symbols: {(selectedBattle.allowed_symbols || []).join(", ")}</div>
+          <div className="text-slate-400">Active Rules: {countActiveVipRules(selectedBattle.rules_json)}/18 | Settled At: {selectedBattle.settled_at || "Pending"}</div>
+        </div>
+      )}
     </div>
   );
 }
