@@ -84,7 +84,7 @@ export default function VipBattlePage(props: {
     } catch {}
   }, [props.currentUserId, props.currentUserEmail]);
 
-  const isAdmin = useMemo(
+  const isAdmin = useMemo(() => isVipOwnerAdmin(resolvedUser.id, resolvedUser.email), [resolvedUser.id, resolvedUser.email]);
     () => isVipOwnerAdmin(resolvedUser.id, resolvedUser.email),
     [resolvedUser.id, resolvedUser.email]
   );
