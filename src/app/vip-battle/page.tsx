@@ -55,7 +55,7 @@ export default function VipBattlePage(props: {
   currentUserId?: string;
   currentUserEmail?: string;
 }) {
-  const isAdmin = isVipOwnerAdmin(props.currentUserId, props.currentUserEmail);
+  const isAdmin = useMemo(() => isVipOwnerAdmin(props.currentUserId, props.currentUserEmail), [props.currentUserId, props.currentUserEmail]);
   const actorId = (props.currentUserId || props.currentUserEmail || "GUEST").trim();
 
   const [userTab, setUserTab] = useState<"LIVE" | "ENDED">("LIVE");
@@ -288,7 +288,7 @@ export default function VipBattlePage(props: {
               </button>
             </>
           )}
-          {isAdmin && (
+          {isAdmin === true && (
             <button type="button" onClick={() => setShowCreate((v) => !v)} className="rounded-xl bg-amber-400 px-4 py-2 text-xs font-extrabold text-slate-950">
               {showCreate ? "Close Builder" : "+ Create Battle"}
             </button>
@@ -302,7 +302,7 @@ export default function VipBattlePage(props: {
         </div>
       )}
 
-      {isAdmin && showCreate && (
+      {isAdmin === true && showCreate && (
         <form onSubmit={(e) => void handleCreate(e)} className="space-y-4 rounded-2xl border border-amber-400/25 bg-[#0e1524] p-4">
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
             <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Battle Title" className="sm:col-span-2 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white" />
@@ -405,7 +405,7 @@ export default function VipBattlePage(props: {
         </form>
       )}
 
-      {isAdmin && requests.filter((r) => r.status === "PENDING").length > 0 && (
+      {isAdmin === true && requests.filter((r) => r.status === "PENDING").length > 0 && (
         <div className="space-y-2 rounded-2xl border border-slate-800 bg-[#0d1320] p-4">
           <div className="text-xs font-bold text-amber-300">Pending Approval Queue</div>
           {requests
@@ -443,7 +443,7 @@ export default function VipBattlePage(props: {
                   {!isAdmin && b.status !== "ENDED" && (
                     <button type="button" onClick={() => { setJoinBattleId(b.id); setJoinPass(""); }} className="rounded-lg bg-amber-400 px-3 py-1.5 font-bold text-slate-950">Enter Passcode</button>
                   )}
-                  {isAdmin && (
+                  {isAdmin === true && (
                     <>
                       <button type="button" onClick={() => void runLifecycle(b.id, "START")} className="rounded-lg bg-emerald-400 px-2.5 py-1 font-bold text-slate-950">Start</button>
                       <button type="button" onClick={() => void runLifecycle(b.id, b.status === "PAUSED" ? "RESUME" : "PAUSE")} className="rounded-lg bg-amber-300 px-2.5 py-1 font-bold text-slate-950">{b.status === "PAUSED" ? "Resume" : "Pause"}</button>
