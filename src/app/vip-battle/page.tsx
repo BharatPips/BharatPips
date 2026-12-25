@@ -89,7 +89,7 @@ export default function VipBattlePage(props: {
     () => isVipOwnerAdmin(resolvedUser.id, resolvedUser.email),
     [resolvedUser.id, resolvedUser.email]
   );
-  const isAdmin = Boolean(serverIsAdmin && clientIsAdmin);
+  const isAdmin = Boolean(serverIsAdmin && clientIsAdmin && isVipOwnerAdmin(resolvedUser.id, resolvedUser.email));
   const actorId = (resolvedUser.id || resolvedUser.email || "GUEST").trim();
 
   const [userTab, setUserTab] = useState<"LIVE" | "ENDED">("LIVE");
