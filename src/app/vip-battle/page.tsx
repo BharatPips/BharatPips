@@ -1,356 +1,181 @@
-"use client";
+﻿"use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { isVipOwnerAdmin } from "@/lib/vip-battle/auth";
 import {
-  VIP_RULE_METAS,
-  countActiveVipRules,
-  createDefaultVipRules,
-  type VipRuleKey,
-  type VipRuleMeta,
-  type VipRulesMap,
-} from "@/lib/vip-battle/rules";
+  vipFetch,
+  getVipAuth,
+  type VipBattleRow,
+  type VipParticipantRow,
+  type VipJoinRequestRow,
+} from "@/components/vip-battle/types";
+import { BattleLobby } from "@/components/vip-battle/BattleLobby";
+import { MyBattles } from "@/components/vip-battle/MyBattles";
+import { JoinByPasscode } from "@/components/vip-battle/JoinByPasscode";
+import { Leaderboard } from "@/components/vip-battle/Leaderboard";
+import { CreateBattleForm } from "@/components/vip-battle/CreateBattleForm";
+import { PendingRequests } from "@/components/vip-battle/PendingRequests";
+import { JoinModal } from "@/components/vip-battle/JoinModal";
+import { BattleDetailModal } from "@/components/vip-battle/BattleDetailModal";
+import { ParticipantsPanel } from "@/components/vip-battle/ParticipantsPanel";
+import { ChatPanel } from "@/components/vip-battle/ChatPanel";
+import { RotatePassPanel } from "@/components/vip-battle/RotatePassPanel";
 
-type LifecycleStatus = "LOBBY" | "LIVE" | "PAUSED" | "LOCKING" | "ENDED";
-type VisibilityMode = "ADMIN" | "APP" | "BOTH";
+type UserTab = "LOBBY" | "MY" | "PASSCODE" | "LEADERBOARD";
+type AdminTab = "CREATE" | "PENDING" | "LIFECYCLE" | "HISTORY" | "ROTATE";
 
-type VipBattleRow = {
-  id: string;
-  title: string;
-  tier?: "BEGINNER" | "PRO" | "ELITE";
-  mode?: "SIMPLE" | "PRO_DD";
-  visibility?: VisibilityMode;
-  status?: LifecycleStatus;
-  starting_capital_inr?: number;
-  leverage?: number;
-  duration_seconds?: number;
-  remaining_seconds?: number;
-  paused_remaining_sec?: number | null;
-  trader_seat_cap?: number;
-  spectator_seat_cap?: number;
-  require_approval?: boolean;
-  allowed_symbols?: string[];
-  rules_json?: Partial<VipRulesMap>;
-  ended_at?: string | null;
-  settled_at?: string | null;
-  archived_at?: string | null;
-  created_at: string;
-  created_by: string;
-};
-
-type JoinRequestRow = {
-  id: string;
-  battle_id: string;
-  user_id: string;
-  nickname: string;
-  role: "TRADER" | "SPECTATOR";
-  status: "PENDING" | "APPROVED" | "REJECTED";
-  created_at: string;
-};
-
-const LEVERAGE_PRESETS = [1, 10, 50, 100, 200, 500, 1000, 2000];
-const SYMBOL_OPTIONS = ["XAUUSD", "BTCUSDT", "ETHUSDT", "EURUSD", "GBPUSD", "US30"];
-
-export default function VipBattlePage(props: {
+interface Props {
   currentUserId?: string;
   currentUserEmail?: string;
-}) {
-  
-    const [resolvedUser, setResolvedUser] = useState<{ id: string; email: string }>({
-    id: props.currentUserId ?? "",
-    email: props.currentUserEmail ?? "",
-  });
+}
 
-  useEffect(() => {
-    if (props.currentUserId || props.currentUserEmail) {
-      setResolvedUser({
-        id: props.currentUserId ?? "",
-        email: props.currentUserEmail ?? "",
-      });
-      return;
-    }
-    try {
-      const rawSession =
-        window.localStorage.getItem("bp_session_user") ||
-        window.localStorage.getItem("bharatpips_user") ||
-        "";
-      if (rawSession) {
-        const parsed = JSON.parse(rawSession) as { id?: string; userId?: string; email?: string };
-        setResolvedUser({
-          id: String(parsed.id ?? parsed.userId ?? ""),
-          email: String(parsed.email ?? ""),
-        });
-      }
-    } catch {}
-  }, [resolvedUser.id, resolvedUser.email]
-  );
-
-    const [serverIsAdmin, setServerIsAdmin] = useState(false);
-  const clientIsAdmin = useMemo(
-    () => isVipOwnerAdmin(resolvedUser.id, resolvedUser.email),
-    [resolvedUser.id, resolvedUser.email]
-  );
-  const isAdmin = Boolean(serverIsAdmin && clientIsAdmin && isVipOwnerAdmin(resolvedUser.id, resolvedUser.email));
-  const actorId = (resolvedUser.id || resolvedUser.email || "GUEST").trim();
-
-  const [userTab, setUserTab] = useState<"LIVE" | "ENDED">("LIVE");
-  const [showCreate, setShowCreate] = useState(false);
+export default function VipBattlePage({ currentUserId, currentUserEmail }: Props) {
+  const [auth, setAuth] = useState({ userId: currentUserId || "", email: currentUserEmail || "", isAdmin: false, token: "" });
   const [battles, setBattles] = useState<VipBattleRow[]>([]);
-  const [requests, setRequests] = useState<JoinRequestRow[]>([]);
-  const [statusMsg, setStatusMsg] = useState<string | null>(null);
-  const loadingPollRef = useRef(false);
+  const [participants, setParticipants] = useState<VipParticipantRow[]>([]);
+  const [requests, setRequests] = useState<VipJoinRequestRow[]>([]);
+  const [userTab, setUserTab] = useState<UserTab>("LOBBY");
+  const [adminTab, setAdminTab] = useState<AdminTab>("CREATE");
+  const [userBattleTab, setUserBattleTab] = useState<"LIVE" | "ENDED">("LIVE");
+  const [selectedBattle, setSelectedBattle] = useState<VipBattleRow | null>(null);
+  const [joinTarget, setJoinTarget] = useState<VipBattleRow | null>(null);
+  const [joinBusy, setJoinBusy] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [refreshTick, setRefreshTick] = useState(0);
+  const [selectedAdminBattle, setSelectedAdminBattle] = useState<string>("");
 
-  // Builder form state
-  const [title, setTitle] = useState("");
-  const [tier, setTier] = useState<"BEGINNER" | "PRO" | "ELITE">("PRO");
-  const [mode, setMode] = useState<"SIMPLE" | "PRO_DD">("PRO_DD");
-  const [visibility, setVisibility] = useState<VisibilityMode>("BOTH");
-  const [capitalInr, setCapitalInr] = useState(100000);
-  const [leverage, setLeverage] = useState(100);
-  const [durationHours, setDurationHours] = useState(2);
-  const [traderCap, setTraderCap] = useState(25);
-  const [spectatorCap, setSpectatorCap] = useState(200);
-  const [requireApproval, setRequireApproval] = useState(true);
-  const [traderPass, setTraderPass] = useState("");
-  const [spectatorPass, setSpectatorPass] = useState("");
-  const [symbols, setSymbols] = useState<string[]>(["XAUUSD", "BTCUSDT", "ETHUSDT", "EURUSD"]);
-  const [rules, setRules] = useState<VipRulesMap>(() => createDefaultVipRules());
-  const [ruleTab, setRuleTab] = useState<"ALL" | VipRuleMeta["category"]>("ALL");
+  // Load auth
+  useEffect(() => {
+    (async () => {
+      const a = await getVipAuth();
+      const isAdmin = isVipOwnerAdmin(a.userId, a.email);
+      setAuth({ ...a, isAdmin });
+    })();
+  }, []);
 
-  // Passcode modal state
-  const [joinBattleId, setJoinBattleId] = useState<string | null>(null);
-  const [joinRole, setJoinRole] = useState<"TRADER" | "SPECTATOR">("TRADER");
-  const [joinPass, setJoinPass] = useState("");
-    const [selectedBattle, setSelectedBattle] = useState<VipBattleRow | null>(null);
-  const [inspectBattleId, setInspectBattleId] = useState<string | null>(null);
-  const [editDraft, setEditDraft] = useState<{
-    title: string;
-    visibility: VisibilityMode;
-    starting_capital_inr: number;
-    leverage: number;
-    trader_seat_cap: number;
-    spectator_seat_cap: number;
-    require_approval: boolean;
-  } | null>(null);
-  const [rotTraderPass, setRotTraderPass] = useState("");
-  const [rotSpectatorPass, setRotSpectatorPass] = useState("");
+  const loadAll = useCallback(async () => {
+    const bRes = await vipFetch<{ battles: VipBattleRow[] }>("/api/vip-battle");
+    if (bRes.ok && bRes.data?.battles) setBattles(bRes.data.battles);
 
-  const authHeaders = useMemo(
-    () => ({
-      "Content-Type": "application/json",
-      "x-bp-user-id": resolvedUser.id,
-      "x-bp-email": resolvedUser.email,
-    }),
-    [resolvedUser.id, resolvedUser.email]
-  );
+    if (auth.userId) {
+      const mineRes = await vipFetch<{ battles: VipBattleRow[] }>("/api/vip-battle");
+      // participants fetch per battle handled below
+    }
+  }, [auth.userId]);
 
-  const loadState = useCallback(async () => {
-    if (loadingPollRef.current) return;
-    loadingPollRef.current = true;
-    try {
-      const res = await fetch("/api/vip-battle/lifecycle", {
-        cache: "no-store",
-        headers: authHeaders,
-      });
-      if (!res.ok) return;
-      const data = await res.json().catch(() => null);
-                  const verifiedAdmin = data?.isAdmin === true && isVipOwnerAdmin(resolvedUser.id, resolvedUser.email);
-      setServerIsAdmin(verifiedAdmin);
-      if (res.ok && Array.isArray(data?.battles)) {
-        setBattles((prev) => (data.battles.length === 0 && prev.length > 0 ? prev : data.battles));
+  // Load battles every 0.5 sec (polling fallback; realtime ready)
+  useEffect(() => {
+    loadAll();
+    const t = setInterval(loadAll, 500);
+    return () => clearInterval(t);
+  }, [loadAll]);
+
+  // Load participants for selected admin battle
+  useEffect(() => {
+    if (!selectedAdminBattle) { setParticipants([]); return; }
+    vipFetch<{ participants: VipParticipantRow[] }>(`/api/vip-battle/${selectedAdminBattle}/participants`)
+      .then((r) => setParticipants(r.data?.participants || []));
+  }, [selectedAdminBattle, refreshTick]);
+
+  // Load pending requests for admin
+  useEffect(() => {
+    if (!auth.isAdmin) return;
+    (async () => {
+      const all: VipJoinRequestRow[] = [];
+      for (const b of battles) {
+        const r = await vipFetch<{ requests: VipJoinRequestRow[] }>(`/api/vip-battle/${b.id}/requests`);
+        if (r.ok && r.data?.requests) all.push(...r.data.requests);
       }
-      if (Array.isArray(data?.requests)) setRequests(data.requests);
-    } catch {}
-  }, [authHeaders]);
+      setRequests(all);
+    })();
+  }, [battles, auth.isAdmin]);
 
-    useEffect(() => {
-    setServerIsAdmin(false);
-    void loadState();
-    const timer = window.setInterval(() => void loadState(), 5000);
-    return () => window.clearInterval(timer);
-  }, [loadState]);
-
-  const activeRulesCount = useMemo(() => countActiveVipRules(rules), [rules]);
-  const visibleRules = useMemo(
-    () => (ruleTab === "ALL" ? VIP_RULE_METAS : VIP_RULE_METAS.filter((m) => m.category === ruleTab)),
-    [ruleTab]
-  );
-
-  const liveBattles = useMemo(
-    () => battles.filter((b) => b.status !== "ENDED" && !b.archived_at),
-    [battles]
-  );
-  const endedBattles = useMemo(
-    () => battles.filter((b) => b.status === "ENDED" || Boolean(b.archived_at)),
-    [battles]
-  );
-  const visibleBattles = isAdmin ? battles : userTab === "LIVE" ? liveBattles : endedBattles;
-
-  function toggleRule(key: VipRuleKey) {
-    setRules((prev) => ({
-      ...prev,
-      [key]: { ...prev[key], enabled: !prev[key].enabled },
-    }));
-  }
-
-  function updateRuleValue(key: VipRuleKey, raw: string) {
-    const n = Number(raw);
-    setRules((prev) => ({
-      ...prev,
-      [key]: { ...prev[key], value: Number.isFinite(n) ? n : 0 },
-    }));
-  }
-
-  function toggleSymbol(sym: string) {
-    setSymbols((prev) =>
-      prev.includes(sym) ? (prev.length > 1 ? prev.filter((x) => x !== sym) : prev) : [...prev, sym]
-    );
-  }
-
-  async function handleCreate(e: React.FormEvent) {
-    e.preventDefault();
-    if (!isAdmin || busy) return;
-    if (title.trim().length < 3) {
-      setStatusMsg("Battle title kam se kam 3 letters ka hona chahiye.");
-      return;
-    }
-    if (!traderPass.trim() || !spectatorPass.trim() || traderPass.trim() === spectatorPass.trim()) {
-      setStatusMsg("Trader aur Spectator passcode alag-alag zaroori hain.");
-      return;
-    }
+  async function handleCreate(input: Parameters<typeof CreateBattleForm>[0]["onCreate"] extends (i: infer I) => void ? I : never) {
     setBusy(true);
     setStatusMsg(null);
     try {
-      const res = await fetch("/api/vip-battle/admin/battles", {
-        method: "POST",
-        headers: authHeaders,
-        body: JSON.stringify({
-          title: title.trim(),
-          tier,
-          mode,
-          visibility,
-          starting_capital_inr: Number(capitalInr) || 100000,
-          leverage: Math.max(1, Math.min(2000, Number(leverage) || 100)),
-          duration_seconds: Math.max(60, Math.round((Number(durationHours) || 1) * 3600)),
-          trader_seat_cap: Math.max(1, Number(traderCap) || 25),
-          spectator_seat_cap: Math.max(1, Number(spectatorCap) || 200),
-          require_approval: requireApproval,
-          allowed_symbols: symbols,
-          rules_json: rules,
-          trader_pass: traderPass.trim(),
-          spectator_pass: spectatorPass.trim(),
-        }),
-      });
-      const data = await res.json().catch(() => null);
-      if (!res.ok) {
-        setStatusMsg(data?.error || "Create failed.");
-        return;
-      }
-      const created = data?.battle ?? data?.data?.battle;
-      if (created && created.id) {
-        setBattles((prev) => [created, ...prev.filter((b) => b.id !== created.id)]);
-      }
-      setTitle("");
-      setTraderPass("");
-      setSpectatorPass("");
-      setRules(createDefaultVipRules());
-      setShowCreate(false);
-      setStatusMsg("Battle created with " + activeRulesCount + " active rules.");
-      await loadState();
-    } finally {
-      setBusy(false);
-    }
+      const r = await vipFetch<{ battle: VipBattleRow }>("/api/vip-battle", { method: "POST", body: input });
+      if (!r.ok) { setStatusMsg(r.error || "Create failed"); return; }
+      setStatusMsg("Battle created.");
+      await loadAll();
+      setAdminTab("LIFECYCLE");
+    } finally { setBusy(false); }
   }
 
-  async function runLifecycle(battleId: string, action: "START" | "PAUSE" | "RESUME" | "END" | "ARCHIVE_NOW" | "DELETE") {
-    if (!isAdmin || busy) return;
+  async function handleLifecycle(b: VipBattleRow, action: "START" | "PAUSE" | "RESUME" | "END" | "ARCHIVE" | "CANCEL" | "DELETE") {
     setBusy(true);
     try {
-      const res = await fetch("/api/vip-battle/lifecycle", {
-        method: "POST",
-        headers: authHeaders,
-        body: JSON.stringify({ battleId, action }),
-      });
-      const data = await res.json().catch(() => null);
-      setStatusMsg(res.ok ? action + " applied." : data?.error || "Action failed.");
-      await loadState();
-    } finally {
-      setBusy(false);
-    }
+      const r = await vipFetch(`/api/vip-battle/${b.id}`, { method: "PATCH", body: { action } });
+      setStatusMsg(r.ok ? `${action} done.` : (r.error || "Failed"));
+      await loadAll();
+      setRefreshTick((t) => t + 1);
+    } finally { setBusy(false); }
   }
 
-  async function handleJoinSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!joinBattleId || busy) return;
-    setBusy(true);
+  async function handleJoinSubmit(target: VipBattleRow, input: { nickname: string; passcode: string }) {
+    setJoinBusy(true);
     try {
-      const res = await fetch("/api/vip-battle/requests", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-bp-user-id": actorId },
-        body: JSON.stringify({
-          mode: "REQUEST",
-          battleId: joinBattleId,
-          role: joinRole,
-          passcode: joinPass.trim(),
-          userId: actorId,
-          nickname: actorId,
-        }),
-      });
-      const data = await res.json().catch(() => null);
-      if (!res.ok) {
-        setStatusMsg(data?.error || "Invalid passcode.");
-        return;
-      }
-      setJoinBattleId(null);
-      setJoinPass("");
-      setStatusMsg("Request status: " + (data?.request?.status || "PENDING"));
-      await loadState();
-    } finally {
-      setBusy(false);
-    }
+      const r = await vipFetch(`/api/vip-battle/${target.id}/join`, { method: "POST", body: input });
+      if (!r.ok) { setStatusMsg(r.error || "Join failed"); return; }
+      const data = r.data as { status?: string; role?: string };
+      setStatusMsg(`Join: ${data?.status || "ok"}${data?.role ? ` as ${data.role}` : ""}`);
+      setJoinTarget(null);
+      await loadAll();
+    } finally { setJoinBusy(false); }
   }
 
-  async function handleReviewRequest(requestId: string, decision: "APPROVED" | "REJECTED") {
-    if (!isAdmin || busy) return;
+  async function handleJoinByPasscode(battleId: string, nickname: string, passcode: string) {
+    const b = battles.find((x) => x.id === battleId);
+    if (!b) return;
+    await handleJoinSubmit(b, { nickname, passcode });
+  }
+
+  async function handleReview(requestId: string, decision: "APPROVED" | "REJECTED") {
     setBusy(true);
     try {
-      await fetch("/api/vip-battle/requests", {
-        method: "POST",
-        headers: authHeaders,
-        body: JSON.stringify({ mode: "REVIEW", requestId, decision }),
-      });
-      setStatusMsg("Request " + decision.toLowerCase() + ".");
-      await loadState();
-    } finally {
-      setBusy(false);
-    }
+      const req = requests.find((r) => r.id === requestId);
+      if (!req) return;
+      const r = await vipFetch(`/api/vip-battle/${req.battle_id}/requests`, { method: "POST", body: { requestId, decision } });
+      setStatusMsg(r.ok ? `Request ${decision}` : (r.error || "Failed"));
+      await loadAll();
+    } finally { setBusy(false); }
   }
+
+  async function handleKick(battleId: string, userId: string) {
+    setBusy(true);
+    try {
+      const r = await vipFetch(`/api/vip-battle/${battleId}/participants`, { method: "DELETE", body: { userId } });
+      setStatusMsg(r.ok ? `Kicked ${userId}` : (r.error || "Failed"));
+      setRefreshTick((t) => t + 1);
+    } finally { setBusy(false); }
+  }
+
+  async function handleRotatePass(battleId: string, traderPass: string, spectatorPass: string) {
+    setBusy(true);
+    try {
+      const r = await vipFetch(`/api/vip-battle/${battleId}/rotate-pass`, { method: "POST", body: { trader_pass: traderPass, spectator_pass: spectatorPass } });
+      setStatusMsg(r.ok ? "Passcodes rotated" : (r.error || "Failed"));
+    } finally { setBusy(false); }
+  }
+
+  const myParticipations = useMemo(() => participants.filter((p) => p.user_id === auth.userId), [participants, auth.userId]);
 
   return (
-    <div className="space-y-5 rounded-3xl border border-slate-800 bg-[#080c14] p-5 text-slate-200">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-4 rounded-3xl border border-slate-800 bg-[#080c14] p-5 text-slate-200">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-xl font-extrabold text-white">VIP Battles</h1>
           <p className="text-xs text-slate-400">
-            {isAdmin ? "Admin command deck active." : "2-tab lobby: Live/Available & Ended VIP Battles."}
+            {auth.isAdmin ? "Admin command deck" : "Lobby, My Battles, Passcode, Leaderboard"}
           </p>
         </div>
         <div className="flex items-center gap-2">
-          {!isAdmin && (
-            <>
-              <button type="button" onClick={() => setUserTab("LIVE")} className={userTab === "LIVE" ? "rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-bold text-slate-950" : "rounded-xl bg-slate-900 px-3 py-1.5 text-xs text-slate-300"}>
-                Available / Live ({liveBattles.length})
-              </button>
-              <button type="button" onClick={() => setUserTab("ENDED")} className={userTab === "ENDED" ? "rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-bold text-slate-950" : "rounded-xl bg-slate-900 px-3 py-1.5 text-xs text-slate-300"}>
-                Ended VIP Battles ({endedBattles.length})
-              </button>
-            </>
-          )}
-          {isAdmin === true && (
-            <button type="button" onClick={() => setShowCreate((v) => !v)} className="rounded-xl bg-amber-400 px-4 py-2 text-xs font-extrabold text-slate-950">
-              {showCreate ? "Close Builder" : "+ Create Battle"}
-            </button>
+          <span className="rounded-lg bg-slate-900 px-2 py-1 font-mono text-[11px] text-amber-300">
+            {auth.userId || "GUEST"}
+          </span>
+          {auth.isAdmin && (
+            <span className="rounded-lg bg-amber-400 px-2 py-1 text-[11px] font-bold text-slate-950">ADMIN</span>
           )}
         </div>
       </div>
@@ -361,187 +186,126 @@ export default function VipBattlePage(props: {
         </div>
       )}
 
-      {isAdmin === true && showCreate && (
-        <form onSubmit={(e) => void handleCreate(e)} className="space-y-4 rounded-2xl border border-amber-400/25 bg-[#0e1524] p-4">
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-            <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Battle Title" className="sm:col-span-2 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white" />
-            <select value={visibility} onChange={(e) => setVisibility(e.target.value as VisibilityMode)} className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white">
-              <option value="BOTH">BOTH (App + Admin)</option>
-              <option value="APP">APP Only</option>
-              <option value="ADMIN">ADMIN Only</option>
-            </select>
-            <select value={tier} onChange={(e) => setTier(e.target.value as "BEGINNER" | "PRO" | "ELITE")} className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white">
-              <option value="BEGINNER">BEGINNER</option>
-              <option value="PRO">PRO</option>
-              <option value="ELITE">ELITE</option>
-            </select>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
-            <label className="space-y-1"><span className="text-slate-400">Capital (INR)</span><input type="number" value={capitalInr} onChange={(e) => setCapitalInr(Number(e.target.value))} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" /></label>
-            <label className="space-y-1"><span className="text-slate-400">Leverage (1x-2000x)</span><input type="number" min={1} max={2000} value={leverage} onChange={(e) => setLeverage(Number(e.target.value))} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" /></label>
-            <label className="space-y-1"><span className="text-slate-400">Duration (Hours)</span><input type="number" min={0.5} step={0.5} value={durationHours} onChange={(e) => setDurationHours(Number(e.target.value))} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" /></label>
-            <label className="space-y-1"><span className="text-slate-400">Trader Seats</span><input type="number" min={1} value={traderCap} onChange={(e) => setTraderCap(Number(e.target.value))} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" /></label>
-            <label className="space-y-1"><span className="text-slate-400">Spectator Seats</span><input type="number" min={1} value={spectatorCap} onChange={(e) => setSpectatorCap(Number(e.target.value))} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" /></label>
-          </div>
-
-          <div className="flex flex-wrap gap-1.5">
-            {LEVERAGE_PRESETS.map((lv) => (
-              <button key={lv} type="button" onClick={() => setLeverage(lv)} className={leverage === lv ? "rounded-lg bg-emerald-400 px-2.5 py-1 text-[11px] font-bold text-slate-950" : "rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] text-slate-300"}>
-                {lv}x
-              </button>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-            <input value={traderPass} onChange={(e) => setTraderPass(e.target.value)} placeholder="Trader Passcode" className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
-            <input value={spectatorPass} onChange={(e) => setSpectatorPass(e.target.value)} placeholder="Spectator Passcode" className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
-            <label className="flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2">
-              <input type="checkbox" checked={requireApproval} onChange={(e) => setRequireApproval(e.target.checked)} />
-              <span>Require Admin Approval</span>
-            </label>
-          </div>
-
-          <div className="flex flex-wrap gap-1.5">
-            {SYMBOL_OPTIONS.map((sym) => (
-              <button key={sym} type="button" onClick={() => toggleSymbol(sym)} className={symbols.includes(sym) ? "rounded-lg border border-amber-400/50 bg-amber-400/15 px-2.5 py-1 text-[11px] font-bold text-amber-200" : "rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1 text-[11px] text-slate-400"}>
-                {sym}
-              </button>
-            ))}
-          </div>
-
-          <div className="space-y-2 border-t border-slate-800 pt-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-bold text-amber-300">Prop & Risk Rules ({activeRulesCount}/18 Active)</span>
-              <div className="flex gap-1.5 text-[11px]">
-                {(["ALL", "EXECUTION", "RISK", "TIME_LIMITS"] as const).map((t) => (
-                  <button key={t} type="button" onClick={() => setRuleTab(t)} className={ruleTab === t ? "rounded-lg bg-slate-700 px-2.5 py-1 text-white" : "rounded-lg bg-slate-900 px-2.5 py-1 text-slate-400"}>
-                    {t}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-              {visibleRules.map((meta) => {
-                const st = rules[meta.key];
-                return (
-                  <div key={meta.key} onClick={() => toggleRule(meta.key)} className={st?.enabled ? "flex items-center justify-between gap-2 rounded-xl border border-emerald-400/45 bg-emerald-500/10 px-3 py-2 cursor-pointer" : "flex items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 cursor-pointer"}>
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold text-white truncate">{meta.label}</div>
-                      <div className="text-[10px] text-slate-400 truncate">{meta.desc}</div>
-                    </div>
-                                        <div className="flex items-center gap-2 shrink-0">
-                      {meta.hasValue && (
-                        <input
-                          type="number"
-                          value={st?.value ?? meta.defaultValue}
-                          disabled={!st?.enabled}
-                          onClick={(e) => e.stopPropagation()}
-                          onChange={(e) => updateRuleValue(meta.key, e.target.value)}
-                          className={st?.enabled ? "w-16 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-right text-xs text-white" : "w-16 rounded-lg border border-slate-800 bg-slate-950 px-2 py-1 text-right text-xs text-slate-600 cursor-not-allowed"}
-                        />
-                      )}
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          toggleRule(meta.key);
-                        }}
-                        className={st?.enabled ? "rounded-lg bg-emerald-400 px-2.5 py-1 text-[10px] font-extrabold text-slate-950" : "rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-[10px] font-bold text-slate-400"}
-                      >
-                        {st?.enabled ? "ON" : "OFF"}
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          <button type="submit" disabled={busy} className="rounded-xl bg-emerald-400 px-5 py-2.5 text-xs font-extrabold text-slate-950">
-            {busy ? "Creating..." : "Create & Sync Battle"}
-          </button>
-        </form>
-      )}
-
-      {isAdmin === true && requests.filter((r) => r.status === "PENDING").length > 0 && (
-        <div className="space-y-2 rounded-2xl border border-slate-800 bg-[#0d1320] p-4">
-          <div className="text-xs font-bold text-amber-300">Pending Approval Queue</div>
-          {requests
-            .filter((r) => r.status === "PENDING")
-            .map((req) => (
-              <div key={req.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs">
-                <span>{req.nickname} ({req.role}) &rarr; {req.battle_id.slice(0, 8)}</span>
-                <div className="flex gap-1.5">
-                  <button type="button" onClick={() => void handleReviewRequest(req.id, "APPROVED")} className="rounded-lg bg-emerald-400 px-3 py-1 font-bold text-slate-950">Approve</button>
-                  <button type="button" onClick={() => void handleReviewRequest(req.id, "REJECTED")} className="rounded-lg bg-rose-500 px-3 py-1 font-bold text-white">Reject</button>
-                </div>
-              </div>
-            ))}
+      {/* User tabs */}
+      {!auth.isAdmin && (
+        <div className="flex flex-wrap gap-2">
+          {(["LOBBY", "MY", "PASSCODE", "LEADERBOARD"] as UserTab[]).map((t) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => setUserTab(t)}
+              className={userTab === t ? "rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-bold text-slate-950" : "rounded-xl bg-slate-900 px-3 py-1.5 text-xs text-slate-300"}
+            >
+              {t === "LOBBY" ? "Lobby" : t === "MY" ? "My Battles" : t === "PASSCODE" ? "Join by Passcode" : "Leaderboard"}
+            </button>
+          ))}
         </div>
       )}
 
-      <div className="space-y-2.5">
-        {visibleBattles.length === 0 ? (
-          <div className="rounded-2xl border border-slate-800 bg-slate-950 p-5 text-xs text-slate-400">No battles in this view.</div>
-        ) : (
-          visibleBattles.map((b) => (
-            <div key={b.id} className="space-y-3 rounded-2xl border border-slate-800 bg-[#0d1320] p-4 text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <button type="button" onClick={() => setSelectedBattle(b)} className="text-sm font-bold text-white hover:underline">{b.title}</button>
-                    <span className="rounded-full bg-slate-800 px-2 py-0.5 font-mono text-[10px] text-amber-300">{b.status || "LOBBY"}</span>
-                    <span className="rounded-full bg-slate-900 border border-slate-700 px-2 py-0.5 font-mono text-[10px] text-emerald-300">{b.leverage || 100}x</span>
-                    <span className="rounded-full bg-slate-900 border border-slate-700 px-2 py-0.5 font-mono text-[10px] text-slate-300">{b.visibility || "BOTH"}</span>
+      {/* Admin tabs */}
+      {auth.isAdmin && (
+        <div className="flex flex-wrap gap-2">
+          {(["CREATE", "PENDING", "LIFECYCLE", "HISTORY", "ROTATE"] as AdminTab[]).map((t) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => setAdminTab(t)}
+              className={adminTab === t ? "rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-bold text-slate-950" : "rounded-xl bg-slate-900 px-3 py-1.5 text-xs text-slate-300"}
+            >
+              {t === "CREATE" ? "Create Battle" : t === "PENDING" ? "Pending Requests" : t === "LIFECYCLE" ? "Lifecycle" : t === "HISTORY" ? "History" : "Rotate Pass"}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* User views */}
+      {!auth.isAdmin && (
+        <>
+          {userTab === "LOBBY" && (
+            <BattleLobby
+              battles={battles}
+              isAdmin={false}
+              userTab={userBattleTab}
+              onUserTab={setUserBattleTab}
+              onSelect={setSelectedBattle}
+              onJoin={setJoinTarget}
+              onLifecycle={() => {}}
+              busy={busy}
+            />
+          )}
+          {userTab === "MY" && (
+            <MyBattles battles={battles} participants={myParticipations} userId={auth.userId} onSelect={setSelectedBattle} />
+          )}
+          {userTab === "PASSCODE" && (
+            <JoinByPasscode battles={battles} userId={auth.userId} defaultNickname={auth.userId} onSubmit={handleJoinByPasscode} busy={busy} />
+          )}
+          {userTab === "LEADERBOARD" && <Leaderboard battles={battles} />}
+        </>
+      )}
+
+      {/* Admin views */}
+      {auth.isAdmin && (
+        <>
+          {adminTab === "CREATE" && <CreateBattleForm busy={busy} onCreate={handleCreate} />}
+          {adminTab === "PENDING" && <PendingRequests requests={requests} onReview={handleReview} busy={busy} />}
+          {adminTab === "LIFECYCLE" && (
+            <BattleLobby
+              battles={battles}
+              isAdmin={true}
+              userTab="LIVE"
+              onUserTab={() => {}}
+              onSelect={setSelectedBattle}
+              onJoin={() => {}}
+              onLifecycle={handleLifecycle}
+              busy={busy}
+            />
+          )}
+          {adminTab === "HISTORY" && (
+            <div className="space-y-3">
+              {battles.filter((b) => b.status === "ENDED" || b.status === "ARCHIVED").length === 0 ? (
+                <div className="rounded-2xl border border-slate-800 bg-slate-950 p-5 text-xs text-slate-400">Koi ended battle nahi.</div>
+              ) : (
+                battles.filter((b) => b.status === "ENDED" || b.status === "ARCHIVED").map((b) => (
+                  <div key={b.id} className="rounded-2xl border border-slate-800 bg-[#0d1320] p-4 text-xs">
+                    <div className="flex items-center justify-between">
+                      <div className="font-bold text-white">{b.title}</div>
+                      <div className="text-slate-400">{b.status} | post-end: {b.post_end_visibility}</div>
+                    </div>
                   </div>
-                  <div className="text-[11px] text-slate-400">Capital: Rs.{b.starting_capital_inr || 100000} | Rules: {countActiveVipRules(b.rules_json)}/18 | ID: {b.id.slice(0, 8)}</div>
-                </div>
-
-                <div className="flex flex-wrap gap-1.5">
-                  {!isAdmin && b.status !== "ENDED" && (
-                    <button type="button" onClick={() => { setJoinBattleId(b.id); setJoinPass(""); }} className="rounded-lg bg-amber-400 px-3 py-1.5 font-bold text-slate-950">Enter Passcode</button>
-                  )}
-                  {isAdmin === true && (
-                    <>
-                      <button type="button" onClick={() => void runLifecycle(b.id, "START")} className="rounded-lg bg-emerald-400 px-2.5 py-1 font-bold text-slate-950">Start</button>
-                      <button type="button" onClick={() => void runLifecycle(b.id, b.status === "PAUSED" ? "RESUME" : "PAUSE")} className="rounded-lg bg-amber-300 px-2.5 py-1 font-bold text-slate-950">{b.status === "PAUSED" ? "Resume" : "Pause"}</button>
-                      <button type="button" onClick={() => void runLifecycle(b.id, "END")} className="rounded-lg bg-sky-400 px-2.5 py-1 font-bold text-slate-950">End</button>
-                      <button type="button" onClick={() => void runLifecycle(b.id, "ARCHIVE_NOW")} className="rounded-lg bg-slate-700 px-2.5 py-1 font-bold text-white">Move Ended</button>
-                      <button type="button" onClick={() => void runLifecycle(b.id, "DELETE")} className="rounded-lg bg-rose-600 px-2.5 py-1 font-bold text-white">Delete</button>
-                    </>
-                  )}
-                </div>
-              </div>
+                ))
+              )}
             </div>
-          ))
-        )}
-      </div>
+          )}
+          {adminTab === "ROTATE" && (
+            <div className="space-y-2">
+              <select value={selectedAdminBattle} onChange={(e) => setSelectedAdminBattle(e.target.value)} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white">
+                <option value="">-- Battle select karo --</option>
+                {battles.map((b) => <option key={b.id} value={b.id}>{b.title} ({b.status})</option>)}
+              </select>
+              {selectedAdminBattle && (() => {
+                const b = battles.find((x) => x.id === selectedAdminBattle);
+                if (!b) return null;
+                return <RotatePassPanel battleId={b.id} battleTitle={b.title} onRotate={handleRotatePass} busy={busy} />;
+              })()}
+            </div>
+          )}
+        </>
+      )}
 
-      {joinBattleId && (
-        <form onSubmit={(e) => void handleJoinSubmit(e)} className="space-y-3 rounded-2xl border border-amber-400/40 bg-[#0f172a] p-4 text-xs">
-          <div className="font-bold text-white">Join Battle (Admin Approval Required)</div>
-          <div className="flex flex-wrap gap-2">
-            <select value={joinRole} onChange={(e) => setJoinRole(e.target.value as "TRADER" | "SPECTATOR")} className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white">
-              <option value="TRADER">TRADER</option>
-              <option value="SPECTATOR">SPECTATOR</option>
-            </select>
-            <input value={joinPass} onChange={(e) => setJoinPass(e.target.value)} placeholder="Enter Passcode" className="flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
-            <button type="submit" className="rounded-xl bg-emerald-400 px-4 py-2 font-bold text-slate-950">Request Entry</button>
-            <button type="button" onClick={() => setJoinBattleId(null)} className="rounded-xl bg-slate-800 px-3 py-2 text-slate-300">Cancel</button>
-          </div>
-        </form>
+      {/* Modals */}
+      {joinTarget && (
+        <JoinModal
+          battleTitle={joinTarget.title}
+          userId={auth.userId}
+          defaultNickname={auth.userId}
+          onSubmit={(input) => handleJoinSubmit(joinTarget, input)}
+          onClose={() => setJoinTarget(null)}
+          busy={joinBusy}
+        />
       )}
 
       {selectedBattle && (
-        <div className="space-y-2 rounded-2xl border border-slate-700 bg-[#0b101b] p-4 text-xs">
-          <div className="flex items-center justify-between">
-            <span className="font-bold text-white">Battle History & Rank Snapshot: {selectedBattle.title}</span>
-            <button type="button" onClick={() => setSelectedBattle(null)} className="text-slate-400 hover:text-white">Close</button>
-          </div>
-          <div className="text-slate-400">Status: {selectedBattle.status || "LOBBY"} | Symbols: {(selectedBattle.allowed_symbols || []).join(", ")}</div>
-          <div className="text-slate-400">Active Rules: {countActiveVipRules(selectedBattle.rules_json)}/18 | Settled At: {selectedBattle.settled_at || "Pending"}</div>
-        </div>
+        <BattleDetailModal battle={selectedBattle} onClose={() => setSelectedBattle(null)} isAdmin={auth.isAdmin} />
       )}
     </div>
   );
