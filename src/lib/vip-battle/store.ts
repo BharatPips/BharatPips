@@ -155,23 +155,41 @@ export function createBattleRecord(input: {
 }
 export function persistVipStore() { writeDiskStore(getVipStore()); }
 
-// VIP_SUPABASE_SYNC
-const SB_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "";
+
+
+// VIP_SUPABASE_SYNC_V2
+const SB_URL = (process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "").replace(/\/+$/, "");
 const SB_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
 
 async function syncStoreToSupabase(snapshot: { battles: unknown[]; requests: unknown[] }) {
   if (!SB_URL || !SB_KEY) return;
   try {
-    await fetch(`${SB_URL}/rest/v1/vip_battle_store?id=eq.default`, {
-      method: "PATCH",
+    const res = await fetch(`${SB_URL}/rest/v1/vip_battle_store?on_conflict=id`, {
+      method: "POST",
       headers: {
         "Content-Type": "application/json",
         apikey: SB_KEY,
         Authorization: `Bearer ${SB_KEY}`,
-        Prefer: "return=minimal",
+        Prefer: "resolution=merge-duplicates,return=minimal",
       },
-      body: JSON.stringify({ payload: snapshot, updated_at: new Date().toISOString() }),
+      body: JSON.stringify([{
+        id: "default",
+        payload: snapshot,
+        updated_at: new Date().toISOString(),
+      }]),
     });
+    if (!res.ok) {
+      await fetch(`${SB_URL}/rest/v1/vip_battle_store?id=eq.default`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          apikey: SB_KEY,
+          Authorization: `Bearer ${SB_KEY}`,
+          Prefer: "return=minimal",
+        },
+        body: JSON.stringify({ payload: snapshot, updated_at: new Date().toISOString() }),
+      });
+    }
   } catch {}
 }
 
@@ -187,10 +205,9 @@ export async function hydrateVipStoreFromSupabase() {
     const payload = rows?.[0]?.payload;
     if (payload && Array.isArray(payload.battles)) {
       const gStore = getVipStore();
-      if (payload.battles.length > 0 || gStore.battles.length === 0) {
-        gStore.battles = payload.battles;
-        if (Array.isArray(payload.requests)) gStore.requests = payload.requests;
-      }
+      gStore.battles = payload.battles as typeof gStore.battles;
+      gStore.requests = Array.isArray(payload.requests) ? (payload.requests as typeof gStore.requests) : [];
+      writeDiskStore(gStore);
     }
   } catch {}
 }

@@ -12,6 +12,7 @@ function hashPass(pass: string): string {
 
 export async function GET(req: NextRequest) {
   await hydrateVipStoreFromSupabase();
+  await hydrateVipStoreFromSupabase();
   const userId = req.headers.get("x-bp-user-id");
   const email = req.headers.get("x-bp-email");
   const isAdmin = isVipOwnerAdmin(userId, email);
