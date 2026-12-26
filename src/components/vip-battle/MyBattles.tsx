@@ -5,14 +5,15 @@ import { BattleCard } from "./BattleCard";
 
 interface Props {
   battles: VipBattleRow[];
-  participants: VipParticipantRow[];
-  userId: string;
+  myParticipations: VipParticipantRow[];
   onSelect: (b: VipBattleRow) => void;
+  onEnterRoom: (b: VipBattleRow, p: VipParticipantRow) => void;
 }
 
-export function MyBattles({ battles, participants, userId, onSelect }: Props) {
-  const myBattleIds = new Set(participants.filter((p) => p.user_id === userId).map((p) => p.battle_id));
-  const mine = battles.filter((b) => myBattleIds.has(b.id));
+export function MyBattles({ battles, myParticipations, onSelect, onEnterRoom }: Props) {
+  const mineIds = new Set(myParticipations.map((p) => p.battle_id));
+  const mine = battles.filter((b) => mineIds.has(b.id));
+  const pMap = new Map(myParticipations.map((p) => [p.battle_id, p]));
 
   return (
     <div className="space-y-2.5">
@@ -22,7 +23,16 @@ export function MyBattles({ battles, participants, userId, onSelect }: Props) {
         </div>
       ) : (
         mine.map((b) => (
-          <BattleCard key={b.id} battle={b} isAdmin={false} onSelect={onSelect} onJoin={() => {}} onLifecycle={() => {}} />
+          <BattleCard
+            key={b.id}
+            battle={b}
+            isAdmin={false}
+            myParticipant={pMap.get(b.id) || null}
+            onSelect={onSelect}
+            onJoin={() => {}}
+            onEnterRoom={onEnterRoom}
+            onLifecycle={() => {}}
+          />
         ))
       )}
     </div>

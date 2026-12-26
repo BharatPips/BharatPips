@@ -1,12 +1,15 @@
 ﻿"use client";
 
-import type { VipBattleRow } from "./types";
+import type { VipBattleRow, VipParticipantRow } from "./types";
 
 interface Props {
   battle: VipBattleRow;
   isAdmin: boolean;
+  myParticipant?: VipParticipantRow | null;
   onSelect: (b: VipBattleRow) => void;
   onJoin: (b: VipBattleRow) => void;
+  onEnterRoom?: (b: VipBattleRow, p: VipParticipantRow) => void;
+  onSpectate?: (b: VipBattleRow) => void;
   onLifecycle?: (b: VipBattleRow, action: "START" | "PAUSE" | "RESUME" | "END" | "ARCHIVE" | "CANCEL" | "DELETE") => void;
   busy?: boolean;
 }
@@ -21,8 +24,9 @@ const STATUS_COLOR: Record<string, string> = {
   CANCELLED: "bg-rose-900/40 text-rose-300",
 };
 
-export function BattleCard({ battle: b, isAdmin, onSelect, onJoin, onLifecycle, busy }: Props) {
-  const canJoin = !isAdmin && (b.status === "LOBBY" || b.status === "LIVE");
+export function BattleCard({ battle: b, isAdmin, myParticipant, onSelect, onJoin, onEnterRoom, onSpectate, onLifecycle, busy }: Props) {
+  const canJoin = !myParticipant && (b.status === "LOBBY" || b.status === "LIVE");
+  const canSpectate = isAdmin && (b.status === "LOBBY" || b.status === "LIVE" || b.status === "PAUSED" || b.status === "LOCKING");
   return (
     <div className="space-y-3 rounded-2xl border border-slate-800 bg-[#0d1320] p-4 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -31,18 +35,15 @@ export function BattleCard({ battle: b, isAdmin, onSelect, onJoin, onLifecycle, 
             <button type="button" onClick={() => onSelect(b)} className="text-sm font-bold text-white hover:underline truncate">
               {b.title}
             </button>
-            <span className={`rounded-full px-2 py-0.5 font-mono text-[10px] ${STATUS_COLOR[b.status] || "bg-slate-800 text-slate-300"}`}>
-              {b.status}
-            </span>
-            <span className="rounded-full border border-slate-700 bg-slate-900 px-2 py-0.5 font-mono text-[10px] text-emerald-300">
-              {b.leverage}x
-            </span>
-            <span className="rounded-full border border-slate-700 bg-slate-900 px-2 py-0.5 font-mono text-[10px] text-slate-300">
-              {b.visibility}
-            </span>
+            <span className={`rounded-full px-2 py-0.5 font-mono text-[10px] ${STATUS_COLOR[b.status] || "bg-slate-800 text-slate-300"}`}>{b.status}</span>
+            <span className="rounded-full border border-slate-700 bg-slate-900 px-2 py-0.5 font-mono text-[10px] text-emerald-300">{b.leverage}x</span>
+            <span className="rounded-full border border-slate-700 bg-slate-900 px-2 py-0.5 font-mono text-[10px] text-slate-300">{b.visibility}</span>
             {b.entry_fee_bp > 0 && (
-              <span className="rounded-full border border-amber-400/40 bg-amber-400/10 px-2 py-0.5 font-mono text-[10px] text-amber-200">
-                Entry {b.entry_fee_bp} BP
+              <span className="rounded-full border border-amber-400/40 bg-amber-400/10 px-2 py-0.5 font-mono text-[10px] text-amber-200">Entry {b.entry_fee_bp} BP</span>
+            )}
+            {myParticipant && (
+              <span className={`rounded-full px-2 py-0.5 font-mono text-[10px] ${myParticipant.role === "TRADER" ? "bg-emerald-500/20 text-emerald-300" : "bg-sky-500/20 text-sky-300"}`}>
+                JOINED as {myParticipant.role}
               </span>
             )}
           </div>
@@ -52,31 +53,31 @@ export function BattleCard({ battle: b, isAdmin, onSelect, onJoin, onLifecycle, 
         </div>
 
         <div className="flex flex-wrap gap-1.5">
-          {canJoin && (
-            <button type="button" onClick={() => onJoin(b)} className="rounded-lg bg-amber-400 px-3 py-1.5 font-bold text-slate-950">
-              Join
+          {canSpectate && onSpectate && (
+            <button type="button" onClick={() => onSpectate(b)} className="rounded-lg bg-sky-500 px-2.5 py-1.5 font-bold text-white">
+              Spectate
             </button>
+          )}
+          {myParticipant && onEnterRoom && (
+            <button type="button" onClick={() => onEnterRoom(b, myParticipant)} className="rounded-lg bg-emerald-400 px-3 py-1.5 font-bold text-slate-950">
+              Enter Room
+            </button>
+          )}
+          {canJoin && (
+            <button type="button" onClick={() => onJoin(b)} className="rounded-lg bg-amber-400 px-3 py-1.5 font-bold text-slate-950">Join</button>
           )}
           {isAdmin && onLifecycle && (
             <>
-              {b.status === "LOBBY" && (
-                <button type="button" disabled={busy} onClick={() => onLifecycle(b, "START")} className="rounded-lg bg-emerald-400 px-2.5 py-1 font-bold text-slate-950">Start</button>
-              )}
+              {b.status === "LOBBY" && <button type="button" disabled={busy} onClick={() => onLifecycle(b, "START")} className="rounded-lg bg-emerald-400 px-2.5 py-1 font-bold text-slate-950">Start</button>}
               {b.status === "LIVE" && (
                 <>
                   <button type="button" disabled={busy} onClick={() => onLifecycle(b, "PAUSE")} className="rounded-lg bg-amber-300 px-2.5 py-1 font-bold text-slate-950">Pause</button>
                   <button type="button" disabled={busy} onClick={() => onLifecycle(b, "END")} className="rounded-lg bg-sky-400 px-2.5 py-1 font-bold text-slate-950">End</button>
                 </>
               )}
-              {b.status === "PAUSED" && (
-                <button type="button" disabled={busy} onClick={() => onLifecycle(b, "RESUME")} className="rounded-lg bg-emerald-400 px-2.5 py-1 font-bold text-slate-950">Resume</button>
-              )}
-              {(b.status === "ENDED" || b.status === "ARCHIVED") && (
-                <button type="button" disabled={busy} onClick={() => onLifecycle(b, "ARCHIVE")} className="rounded-lg bg-slate-700 px-2.5 py-1 font-bold text-white">Archive</button>
-              )}
-              {b.status !== "ENDED" && b.status !== "ARCHIVED" && b.status !== "CANCELLED" && (
-                <button type="button" disabled={busy} onClick={() => onLifecycle(b, "CANCEL")} className="rounded-lg bg-rose-600 px-2.5 py-1 font-bold text-white">Cancel</button>
-              )}
+              {b.status === "PAUSED" && <button type="button" disabled={busy} onClick={() => onLifecycle(b, "RESUME")} className="rounded-lg bg-emerald-400 px-2.5 py-1 font-bold text-slate-950">Resume</button>}
+              {(b.status === "ENDED" || b.status === "ARCHIVED") && <button type="button" disabled={busy} onClick={() => onLifecycle(b, "ARCHIVE")} className="rounded-lg bg-slate-700 px-2.5 py-1 font-bold text-white">Archive</button>}
+              {b.status !== "ENDED" && b.status !== "ARCHIVED" && b.status !== "CANCELLED" && <button type="button" disabled={busy} onClick={() => onLifecycle(b, "CANCEL")} className="rounded-lg bg-rose-600 px-2.5 py-1 font-bold text-white">Cancel</button>}
               <button type="button" disabled={busy} onClick={() => onLifecycle(b, "DELETE")} className="rounded-lg bg-rose-800 px-2.5 py-1 font-bold text-white">Del</button>
             </>
           )}

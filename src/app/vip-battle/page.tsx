@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { isVipOwnerAdmin } from "@/lib/vip-battle/auth";
 import {
   vipFetch,
@@ -17,9 +17,9 @@ import { CreateBattleForm } from "@/components/vip-battle/CreateBattleForm";
 import { PendingRequests } from "@/components/vip-battle/PendingRequests";
 import { JoinModal } from "@/components/vip-battle/JoinModal";
 import { BattleDetailModal } from "@/components/vip-battle/BattleDetailModal";
-import { ParticipantsPanel } from "@/components/vip-battle/ParticipantsPanel";
-import { ChatPanel } from "@/components/vip-battle/ChatPanel";
 import { RotatePassPanel } from "@/components/vip-battle/RotatePassPanel";
+import { BattleRoom } from "@/components/vip-battle/BattleRoom";
+import { SpectatorRankBoard } from "@/components/vip-battle/SpectatorRankBoard";
 
 type UserTab = "LOBBY" | "MY" | "PASSCODE" | "LEADERBOARD";
 type AdminTab = "CREATE" | "PENDING" | "LIFECYCLE" | "HISTORY" | "ROTATE";
@@ -32,20 +32,20 @@ interface Props {
 export default function VipBattlePage({ currentUserId, currentUserEmail }: Props) {
   const [auth, setAuth] = useState({ userId: currentUserId || "", email: currentUserEmail || "", isAdmin: false, token: "" });
   const [battles, setBattles] = useState<VipBattleRow[]>([]);
-  const [participants, setParticipants] = useState<VipParticipantRow[]>([]);
+  const [myParticipations, setMyParticipations] = useState<VipParticipantRow[]>([]);
   const [requests, setRequests] = useState<VipJoinRequestRow[]>([]);
   const [userTab, setUserTab] = useState<UserTab>("LOBBY");
   const [adminTab, setAdminTab] = useState<AdminTab>("CREATE");
   const [userBattleTab, setUserBattleTab] = useState<"LIVE" | "ENDED">("LIVE");
   const [selectedBattle, setSelectedBattle] = useState<VipBattleRow | null>(null);
+  const [activeRoom, setActiveRoom] = useState<{ battle: VipBattleRow; participant: VipParticipantRow } | null>(null);
+  const [spectatorBattle, setSpectatorBattle] = useState<VipBattleRow | null>(null);
   const [joinTarget, setJoinTarget] = useState<VipBattleRow | null>(null);
   const [joinBusy, setJoinBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
-  const [refreshTick, setRefreshTick] = useState(0);
   const [selectedAdminBattle, setSelectedAdminBattle] = useState<string>("");
 
-  // Load auth
   useEffect(() => {
     (async () => {
       const a = await getVipAuth();
@@ -55,30 +55,17 @@ export default function VipBattlePage({ currentUserId, currentUserEmail }: Props
   }, []);
 
   const loadAll = useCallback(async () => {
-    const bRes = await vipFetch<{ battles: VipBattleRow[] }>("/api/vip-battle");
+    const bRes = await vipFetch<{ battles: VipBattleRow[]; myParticipations?: VipParticipantRow[] }>("/api/vip-battle");
     if (bRes.ok && bRes.data?.battles) setBattles(bRes.data.battles);
+    if (bRes.ok && Array.isArray(bRes.data?.myParticipations)) setMyParticipations(bRes.data.myParticipations);
+  }, []);
 
-    if (auth.userId) {
-      const mineRes = await vipFetch<{ battles: VipBattleRow[] }>("/api/vip-battle");
-      // participants fetch per battle handled below
-    }
-  }, [auth.userId]);
-
-  // Load battles every 0.5 sec (polling fallback; realtime ready)
   useEffect(() => {
     loadAll();
-    const t = setInterval(loadAll, 500);
+    const t = setInterval(loadAll, 1000);
     return () => clearInterval(t);
   }, [loadAll]);
 
-  // Load participants for selected admin battle
-  useEffect(() => {
-    if (!selectedAdminBattle) { setParticipants([]); return; }
-    vipFetch<{ participants: VipParticipantRow[] }>(`/api/vip-battle/${selectedAdminBattle}/participants`)
-      .then((r) => setParticipants(r.data?.participants || []));
-  }, [selectedAdminBattle, refreshTick]);
-
-  // Load pending requests for admin
   useEffect(() => {
     if (!auth.isAdmin) return;
     (async () => {
@@ -91,7 +78,7 @@ export default function VipBattlePage({ currentUserId, currentUserEmail }: Props
     })();
   }, [battles, auth.isAdmin]);
 
-  async function handleCreate(input: Parameters<typeof CreateBattleForm>[0]["onCreate"] extends (i: infer I) => void ? I : never) {
+  async function handleCreate(input: any) {
     setBusy(true);
     setStatusMsg(null);
     try {
@@ -109,19 +96,21 @@ export default function VipBattlePage({ currentUserId, currentUserEmail }: Props
       const r = await vipFetch(`/api/vip-battle/${b.id}`, { method: "PATCH", body: { action } });
       setStatusMsg(r.ok ? `${action} done.` : (r.error || "Failed"));
       await loadAll();
-      setRefreshTick((t) => t + 1);
     } finally { setBusy(false); }
   }
 
   async function handleJoinSubmit(target: VipBattleRow, input: { nickname: string; passcode: string }) {
     setJoinBusy(true);
     try {
-      const r = await vipFetch(`/api/vip-battle/${target.id}/join`, { method: "POST", body: input });
+      const r = await vipFetch<{ status?: string; role?: string; participant?: VipParticipantRow }>(`/api/vip-battle/${target.id}/join`, { method: "POST", body: input });
       if (!r.ok) { setStatusMsg(r.error || "Join failed"); return; }
-      const data = r.data as { status?: string; role?: string };
+      const data = r.data;
       setStatusMsg(`Join: ${data?.status || "ok"}${data?.role ? ` as ${data.role}` : ""}`);
       setJoinTarget(null);
       await loadAll();
+      if (data?.status === "JOINED" && data.participant) {
+        setActiveRoom({ battle: target, participant: data.participant });
+      }
     } finally { setJoinBusy(false); }
   }
 
@@ -142,15 +131,6 @@ export default function VipBattlePage({ currentUserId, currentUserEmail }: Props
     } finally { setBusy(false); }
   }
 
-  async function handleKick(battleId: string, userId: string) {
-    setBusy(true);
-    try {
-      const r = await vipFetch(`/api/vip-battle/${battleId}/participants`, { method: "DELETE", body: { userId } });
-      setStatusMsg(r.ok ? `Kicked ${userId}` : (r.error || "Failed"));
-      setRefreshTick((t) => t + 1);
-    } finally { setBusy(false); }
-  }
-
   async function handleRotatePass(battleId: string, traderPass: string, spectatorPass: string) {
     setBusy(true);
     try {
@@ -159,82 +139,100 @@ export default function VipBattlePage({ currentUserId, currentUserEmail }: Props
     } finally { setBusy(false); }
   }
 
-  const myParticipations = useMemo(() => participants.filter((p) => p.user_id === auth.userId), [participants, auth.userId]);
+  const myParticipantFor = (battleId: string) => myParticipations.find((p) => p.battle_id === battleId) || null;
+
+  function openBattleOrRoom(b: VipBattleRow) {
+    const p = myParticipantFor(b.id);
+    if (p) setActiveRoom({ battle: b, participant: p });
+    else setSelectedBattle(b);
+  }
+
+  // Direct admin spectator view (no join needed)
+  if (spectatorBattle) {
+    return (
+      <div className="space-y-4 rounded-3xl border border-slate-800 bg-[#080c14] p-5 text-slate-200">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={() => setSpectatorBattle(null)} className="rounded-lg bg-slate-800 px-2.5 py-1 text-xs text-slate-300">Back to Admin</button>
+            <span className="font-bold text-white">{spectatorBattle.title}</span>
+            <span className="rounded-full bg-slate-800 px-2 py-0.5 font-mono text-[10px] text-amber-300">{spectatorBattle.status}</span>
+            <span className="rounded-full bg-sky-500/20 px-2 py-0.5 font-mono text-[10px] text-sky-300">ADMIN SPECTATOR</span>
+          </div>
+          <div className="text-xs text-slate-400">
+            <span className="font-mono text-amber-300">{auth.userId}</span>
+          </div>
+        </div>
+        <SpectatorRankBoard battle={spectatorBattle} userId={auth.userId} nickname={auth.userId} />
+      </div>
+    );
+  }
+
+  if (activeRoom) {
+    return (
+      <div className="space-y-4 rounded-3xl border border-slate-800 bg-[#080c14] p-5 text-slate-200">
+        <BattleRoom battle={activeRoom.battle} participant={activeRoom.participant} onBack={() => setActiveRoom(null)} />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4 rounded-3xl border border-slate-800 bg-[#080c14] p-5 text-slate-200">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-xl font-extrabold text-white">VIP Battles</h1>
-          <p className="text-xs text-slate-400">
-            {auth.isAdmin ? "Admin command deck" : "Lobby, My Battles, Passcode, Leaderboard"}
-          </p>
+          <p className="text-xs text-slate-400">{auth.isAdmin ? "Admin command deck" : "Lobby, My Battles, Passcode, Leaderboard"}</p>
         </div>
         <div className="flex items-center gap-2">
-          <span className="rounded-lg bg-slate-900 px-2 py-1 font-mono text-[11px] text-amber-300">
-            {auth.userId || "GUEST"}
-          </span>
-          {auth.isAdmin && (
-            <span className="rounded-lg bg-amber-400 px-2 py-1 text-[11px] font-bold text-slate-950">ADMIN</span>
-          )}
+          <span className="rounded-lg bg-slate-900 px-2 py-1 font-mono text-[11px] text-amber-300">{auth.userId || "GUEST"}</span>
+          {auth.isAdmin && <span className="rounded-lg bg-amber-400 px-2 py-1 text-[11px] font-bold text-slate-950">ADMIN</span>}
         </div>
       </div>
 
-      {statusMsg && (
-        <div className="rounded-xl border border-amber-400/30 bg-amber-500/10 px-4 py-2 text-xs text-amber-200">
-          {statusMsg}
-        </div>
-      )}
+      {statusMsg && <div className="rounded-xl border border-amber-400/30 bg-amber-500/10 px-4 py-2 text-xs text-amber-200">{statusMsg}</div>}
 
-      {/* User tabs */}
       {!auth.isAdmin && (
         <div className="flex flex-wrap gap-2">
           {(["LOBBY", "MY", "PASSCODE", "LEADERBOARD"] as UserTab[]).map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => setUserTab(t)}
-              className={userTab === t ? "rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-bold text-slate-950" : "rounded-xl bg-slate-900 px-3 py-1.5 text-xs text-slate-300"}
-            >
+            <button key={t} type="button" onClick={() => setUserTab(t)} className={userTab === t ? "rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-bold text-slate-950" : "rounded-xl bg-slate-900 px-3 py-1.5 text-xs text-slate-300"}>
               {t === "LOBBY" ? "Lobby" : t === "MY" ? "My Battles" : t === "PASSCODE" ? "Join by Passcode" : "Leaderboard"}
             </button>
           ))}
         </div>
       )}
 
-      {/* Admin tabs */}
       {auth.isAdmin && (
         <div className="flex flex-wrap gap-2">
           {(["CREATE", "PENDING", "LIFECYCLE", "HISTORY", "ROTATE"] as AdminTab[]).map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => setAdminTab(t)}
-              className={adminTab === t ? "rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-bold text-slate-950" : "rounded-xl bg-slate-900 px-3 py-1.5 text-xs text-slate-300"}
-            >
+            <button key={t} type="button" onClick={() => setAdminTab(t)} className={adminTab === t ? "rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-bold text-slate-950" : "rounded-xl bg-slate-900 px-3 py-1.5 text-xs text-slate-300"}>
               {t === "CREATE" ? "Create Battle" : t === "PENDING" ? "Pending Requests" : t === "LIFECYCLE" ? "Lifecycle" : t === "HISTORY" ? "History" : "Rotate Pass"}
             </button>
           ))}
         </div>
       )}
 
-      {/* User views */}
       {!auth.isAdmin && (
         <>
           {userTab === "LOBBY" && (
             <BattleLobby
               battles={battles}
               isAdmin={false}
+              myParticipations={myParticipations}
               userTab={userBattleTab}
               onUserTab={setUserBattleTab}
-              onSelect={setSelectedBattle}
+              onSelect={openBattleOrRoom}
               onJoin={setJoinTarget}
+              onEnterRoom={(b, p) => setActiveRoom({ battle: b, participant: p })}
               onLifecycle={() => {}}
               busy={busy}
             />
           )}
           {userTab === "MY" && (
-            <MyBattles battles={battles} participants={myParticipations} userId={auth.userId} onSelect={setSelectedBattle} />
+            <MyBattles
+              battles={battles}
+              myParticipations={myParticipations}
+              onSelect={openBattleOrRoom}
+              onEnterRoom={(b, p) => setActiveRoom({ battle: b, participant: p })}
+            />
           )}
           {userTab === "PASSCODE" && (
             <JoinByPasscode battles={battles} userId={auth.userId} defaultNickname={auth.userId} onSubmit={handleJoinByPasscode} busy={busy} />
@@ -243,7 +241,6 @@ export default function VipBattlePage({ currentUserId, currentUserEmail }: Props
         </>
       )}
 
-      {/* Admin views */}
       {auth.isAdmin && (
         <>
           {adminTab === "CREATE" && <CreateBattleForm busy={busy} onCreate={handleCreate} />}
@@ -252,10 +249,13 @@ export default function VipBattlePage({ currentUserId, currentUserEmail }: Props
             <BattleLobby
               battles={battles}
               isAdmin={true}
+              myParticipations={myParticipations}
               userTab="LIVE"
               onUserTab={() => {}}
               onSelect={setSelectedBattle}
-              onJoin={() => {}}
+              onJoin={setJoinTarget}
+              onEnterRoom={(b, p) => setActiveRoom({ battle: b, participant: p })}
+              onSpectate={(b) => setSpectatorBattle(b)}
               onLifecycle={handleLifecycle}
               busy={busy}
             />
@@ -292,7 +292,6 @@ export default function VipBattlePage({ currentUserId, currentUserEmail }: Props
         </>
       )}
 
-      {/* Modals */}
       {joinTarget && (
         <JoinModal
           battleTitle={joinTarget.title}

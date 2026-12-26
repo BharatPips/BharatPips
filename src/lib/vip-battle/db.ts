@@ -473,3 +473,13 @@ export async function logAudit(input: {
 
 
 
+
+export async function listMyParticipations(userId: string): Promise<VipParticipant[]> {
+  const sb = getServiceClient();
+  const { data, error } = await sb
+    .from("vip_battle_participants")
+    .select("*")
+    .eq("user_id", userId);
+  if (error) throw new Error(error.message);
+  return (data || []) as VipParticipant[];
+}

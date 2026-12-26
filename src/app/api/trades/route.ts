@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+﻿import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServerConfig } from "@/lib/coupons";
 
 function settingsKey(accountKey: string) {
@@ -152,3 +152,4 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: err?.message || "Sync failed" }, { status: 200 });
   }
 }
+

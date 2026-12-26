@@ -21,6 +21,10 @@ export const MARKET_SYMBOLS: MarketSymbolSpec[] = [
   { symbol: "ETHUSDT", label: "ETH / USDT", contractSize: 10, pipSize: 0.1, swapLongDaily: -1.5, swapShortDaily: -1.0 },
   { symbol: "SOLUSDT", label: "SOL / USDT", contractSize: 100, pipSize: 0.01, swapLongDaily: -2.0, swapShortDaily: -1.4 },
   { symbol: "BNBUSDT", label: "BNB / USDT", contractSize: 20, pipSize: 0.05, swapLongDaily: -1.2, swapShortDaily: -0.9 },
+  { symbol: "XAUUSD", label: "XAU / USD", contractSize: 1, pipSize: 0.01, swapLongDaily: -1.0, swapShortDaily: -0.8 },
+  { symbol: "EURUSD", label: "EUR / USD", contractSize: 100000, pipSize: 0.0001, swapLongDaily: -0.6, swapShortDaily: -0.4 },
+  { symbol: "GBPUSD", label: "GBP / USD", contractSize: 100000, pipSize: 0.0001, swapLongDaily: -0.7, swapShortDaily: -0.5 },
+  { symbol: "US30", label: "US30", contractSize: 1, pipSize: 1, swapLongDaily: -1.5, swapShortDaily: -1.2 },
 ];
 
 export type TimeframeKey = "1m" | "5m" | "15m" | "1h" | "4h" | "1d";
@@ -52,9 +56,15 @@ export function generateFallbackCandles(symbol: string, tf: TimeframeKey, count 
   const stepSec = TF_SECONDS[tf];
   const baseMap: Record<string, number> = {
     BTCUSDT: 86500,
+    BTCUSD: 86500,
     ETHUSDT: 3180,
+    ETHUSD: 3180,
     SOLUSDT: 185,
     BNBUSDT: 640,
+    XAUUSD: 2650,
+    EURUSD: 1.08,
+    GBPUSD: 1.27,
+    US30: 39000,
   };
   let price = baseMap[symbol] || 1000;
   const nowSec = Math.floor(Date.now() / 1000);
@@ -90,10 +100,14 @@ export async function fetchHistoricalCandles(
   limit = 2000
 ): Promise<CandleBar[]> {
   const clampedLimit = Math.max(100, Math.min(2000, limit));
+  const binanceSymbol = symbol === "BTCUSD" ? "BTCUSDT" : symbol === "ETHUSD" ? "ETHUSDT" : symbol;
+  if (["XAUUSD", "EURUSD", "GBPUSD", "US30"].includes(symbol)) {
+    return generateFallbackCandles(symbol, tf, clampedLimit);
+  }
   const interval = TF_BINANCE_INTERVAL[tf];
   try {
     const res = await fetch(
-      `https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${clampedLimit}`,
+      `https://api.binance.com/api/v3/klines?symbol=${binanceSymbol}&interval=${interval}&limit=${clampedLimit}`,
       { cache: "no-store" }
     );
     if (!res.ok) return generateFallbackCandles(symbol, tf, clampedLimit);
@@ -150,3 +164,4 @@ export function calcSwapAmount(
   const dailyRate = side === "BUY" ? spec.swapLongDaily : spec.swapShortDaily;
   return Number((dailyRate * lots * Math.max(1, daysHeld)).toFixed(2));
 }
+

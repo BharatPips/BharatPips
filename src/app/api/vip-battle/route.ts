@@ -1,5 +1,5 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
-import { authenticate, listBattles, createBattle, logAudit } from "@/lib/vip-battle/db";
+import { authenticate, listBattles, createBattle, logAudit, listMyParticipations } from "@/lib/vip-battle/db";
 import { hashPasscode } from "@/lib/vip-battle/security";
 import type { VipCreateBattleInput } from "@/lib/vip-battle/types";
 
@@ -11,7 +11,8 @@ export async function GET(req: NextRequest) {
 
   try {
     const battles = await listBattles({ isAdmin: Boolean(auth.isAdmin) });
-    return NextResponse.json({ ok: true, battles }, { headers: { "Cache-Control": "no-store" } });
+    const myParticipations = auth.userId ? await listMyParticipations(auth.userId) : [];
+    return NextResponse.json({ ok: true, battles, myParticipations }, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 500 });
   }
@@ -69,3 +70,4 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 500 });
   }
 }
+
