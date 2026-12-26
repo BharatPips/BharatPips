@@ -65,7 +65,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const snapRows = ranks.map((r, i) => ({
       user_id: r.user_id,
       nickname: r.nickname,
-      role: "TRADER",
+      role: "TRADER" as const,
       rank: i + 1,
       pnl: Number((r.equity - defaultCap).toFixed(2)),
       final_balance: Number(r.equity.toFixed(2)),
@@ -79,3 +79,4 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 500 });
   }
 }
+
