@@ -157,7 +157,9 @@ export default function VipBattlePage(props: {
       const data = await res.json().catch(() => null);
                   const verifiedAdmin = data?.isAdmin === true && isVipOwnerAdmin(resolvedUser.id, resolvedUser.email);
       setServerIsAdmin(verifiedAdmin);
-      if (res.ok && Array.isArray(data?.battles)) setBattles(data.battles);
+      if (res.ok && Array.isArray(data?.battles)) {
+        setBattles((prev) => (data.battles.length === 0 && prev.length > 0 ? prev : data.battles));
+      }
       if (Array.isArray(data?.requests)) setRequests(data.requests);
     } catch {}
   }, [authHeaders]);

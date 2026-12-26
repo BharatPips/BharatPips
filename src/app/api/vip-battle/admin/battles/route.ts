@@ -14,8 +14,7 @@ export async function GET(req: NextRequest) {
     const { trader_pass_hash: _t, spectator_pass_hash: _s, ...safe } = b;
     return safe;
   });
-  persistVipStore();
-  return NextResponse.json({ ok: true, battles, requests: getVipStore().requests });
+return NextResponse.json({ ok: true, battles, requests: getVipStore().requests });
 }
 
 export async function POST(req: NextRequest) {
