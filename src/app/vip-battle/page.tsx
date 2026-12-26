@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRef, } from "react";
 import { isVipOwnerAdmin } from "@/lib/vip-battle/auth";
 import {
   VIP_RULE_METAS,
