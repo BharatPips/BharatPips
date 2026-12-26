@@ -537,10 +537,7 @@ export default function VipBattlePage(props: {
         <div className="space-y-2 rounded-2xl border border-slate-700 bg-[#0b101b] p-4 text-xs">
           <div className="flex items-center justify-between">
             <span className="font-bold text-white">Battle History & Rank Snapshot: {selectedBattle.title}</span>
-            <button type="button" onClick={() => setSelectedBattle(null)}
-</div>
-      )}
- className="text-slate-400 hover:text-white">Close</button>
+            <button type="button" onClick={() => setSelectedBattle(null)} className="text-slate-400 hover:text-white">Close</button>
           </div>
           <div className="text-slate-400">Status: {selectedBattle.status || "LOBBY"} | Symbols: {(selectedBattle.allowed_symbols || []).join(", ")}</div>
           <div className="text-slate-400">Active Rules: {countActiveVipRules(selectedBattle.rules_json)}/18 | Settled At: {selectedBattle.settled_at || "Pending"}</div>
