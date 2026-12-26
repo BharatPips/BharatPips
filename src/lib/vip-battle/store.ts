@@ -50,8 +50,9 @@ const g = globalThis as typeof globalThis & {
   __vipBattleV2Store?: {
     battles: VipBattleRecord[];
     requests: VipJoinRequest[];
-    __vipBattleHydrated?: boolean;
+
 };
+  __vipBattleHydrated?: boolean;
 };
 
 if (!g.__vipBattleV2Store) {
