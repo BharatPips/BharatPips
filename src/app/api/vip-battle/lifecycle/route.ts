@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { isVipOwnerAdmin } from "@/lib/vip-battle/auth";
-import { getVipStore } from "@/lib/vip-battle/store";
+import { getVipStore , persistVipStore} from "@/lib/vip-battle/store";
 
 export const dynamic = "force-dynamic";
 
@@ -73,7 +73,8 @@ export async function POST(req: NextRequest) {
     store.battles.splice(idx, 1);
     store.requests = store.requests.filter((r) => String(r.battle_id) !== battleId);
     store.participants = store.participants.filter((p) => String(p.battle_id) !== battleId);
-    return NextResponse.json({ ok: true, deleted: battleId });
+    persistVipStore();
+  return NextResponse.json({ ok: true, deleted: battleId });
   }
 
   if (action === "EDIT") {
@@ -113,5 +114,6 @@ export async function POST(req: NextRequest) {
   }
 
   const { trader_pass_hash: _t, spectator_pass_hash: _s, ...safe } = battle;
+  persistVipStore();
   return NextResponse.json({ ok: true, battle: safe });
 }

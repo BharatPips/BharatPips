@@ -98,6 +98,7 @@ export default function VipBattlePage(props: {
   const [battles, setBattles] = useState<VipBattleRow[]>([]);
   const [requests, setRequests] = useState<JoinRequestRow[]>([]);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const loadingPollRef = useRef(false);
   const [busy, setBusy] = useState(false);
 
   // Builder form state
@@ -145,6 +146,8 @@ export default function VipBattlePage(props: {
   );
 
   const loadState = useCallback(async () => {
+    if (loadingPollRef.current) return;
+    loadingPollRef.current = true;
     try {
       const res = await fetch("/api/vip-battle/lifecycle", {
         cache: "no-store",
@@ -154,7 +157,7 @@ export default function VipBattlePage(props: {
       const data = await res.json().catch(() => null);
                   const verifiedAdmin = data?.isAdmin === true && isVipOwnerAdmin(resolvedUser.id, resolvedUser.email);
       setServerIsAdmin(verifiedAdmin);
-      if (Array.isArray(data?.battles)) setBattles(data.battles);
+      if (res.ok && Array.isArray(data?.battles)) setBattles(data.battles);
       if (Array.isArray(data?.requests)) setRequests(data.requests);
     } catch {}
   }, [authHeaders]);

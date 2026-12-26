@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isVipOwnerAdmin } from "@/lib/vip-battle/auth";
-import { createBattleRecord, getVipStore } from "@/lib/vip-battle/store";
+import { createBattleRecord, getVipStore , persistVipStore} from "@/lib/vip-battle/store";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +14,7 @@ export async function GET(req: NextRequest) {
     const { trader_pass_hash: _t, spectator_pass_hash: _s, ...safe } = b;
     return safe;
   });
+  persistVipStore();
   return NextResponse.json({ ok: true, battles, requests: getVipStore().requests });
 }
 
@@ -59,5 +60,6 @@ export async function POST(req: NextRequest) {
   });
 
   const { trader_pass_hash: _t, spectator_pass_hash: _s, ...safe } = created;
+  persistVipStore();
   return NextResponse.json({ ok: true, battle: safe }, { status: 201 });
 }

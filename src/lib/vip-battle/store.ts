@@ -1,3 +1,5 @@
+import fs from "fs";
+import path from "path";
 import { createDefaultVipRules, type VipRulesMap } from "@/lib/vip-battle/rules";
 import { hashPasscode } from "@/lib/vip-battle/security";
 
@@ -53,6 +55,28 @@ const g = globalThis as typeof globalThis & {
 
 if (!g.__vipBattleV2Store) {
   g.__vipBattleV2Store = { battles: [], requests: [] };
+}
+
+
+const STORE_FILE = path.join(process.cwd(), ".next", "vip-battle-store.json");
+
+function readDiskStore() {
+  try {
+    if (!fs.existsSync(STORE_FILE)) return null;
+    const raw = fs.readFileSync(STORE_FILE, "utf8");
+    const parsed = JSON.parse(raw);
+    if (parsed && Array.isArray(parsed.battles) && Array.isArray(parsed.requests)) {
+      return parsed;
+    }
+  } catch {}
+  return null;
+}
+
+function writeDiskStore(store: unknown) {
+  try {
+    fs.mkdirSync(path.dirname(STORE_FILE), { recursive: true });
+    fs.writeFileSync(STORE_FILE, JSON.stringify(store, null, 2), "utf8");
+  } catch {}
 }
 
 export function getVipStore() {
@@ -114,3 +138,4 @@ export function createBattleRecord(input: {
   getVipStore().battles.unshift(record);
   return record;
 }
+export function persistVipStore() { writeDiskStore(getVipStore()); }
