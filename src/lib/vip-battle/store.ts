@@ -50,7 +50,8 @@ const g = globalThis as typeof globalThis & {
   __vipBattleV2Store?: {
     battles: VipBattleRecord[];
     requests: VipJoinRequest[];
-  };
+    __vipBattleHydrated?: boolean;
+};
 };
 
 if (!g.__vipBattleV2Store) {
@@ -80,6 +81,19 @@ function writeDiskStore(store: unknown) {
 }
 
 export function getVipStore() {
+  if (!g.__vipBattleV2Store) {
+    g.__vipBattleV2Store = { battles: [], requests: [] };
+  }
+  if (!g.__vipBattleHydrated) {
+    g.__vipBattleHydrated = true;
+    const disk = readDiskStore();
+    if (disk && Array.isArray(disk.battles) && disk.battles.length > 0) {
+      g.__vipBattleV2Store.battles = disk.battles;
+      if (Array.isArray(disk.requests)) {
+        g.__vipBattleV2Store.requests = disk.requests;
+      }
+    }
+  }
   return g.__vipBattleV2Store!;
 }
 
