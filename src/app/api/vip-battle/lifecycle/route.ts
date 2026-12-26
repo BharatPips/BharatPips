@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { isVipOwnerAdmin } from "@/lib/vip-battle/auth";
 import { getVipStore , persistVipStore} from "@/lib/vip-battle/store";
+import { hydrateVipStoreFromSupabase } from "@/lib/vip-battle/store";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +11,7 @@ function hashPass(pass: string): string {
 }
 
 export async function GET(req: NextRequest) {
+  await hydrateVipStoreFromSupabase();
   const userId = req.headers.get("x-bp-user-id");
   const email = req.headers.get("x-bp-email");
   const isAdmin = isVipOwnerAdmin(userId, email);
