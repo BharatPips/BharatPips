@@ -13,6 +13,7 @@ interface Props {
   battle: VipBattleRow;
   participant: VipParticipantRow;
   onBreach?: () => void;
+  onUserClick?: (bpId: string) => void;
 }
 
 const SYNTHETIC = ["XAUUSD", "EURUSD", "GBPUSD", "US30"];
@@ -33,7 +34,7 @@ function specFor(symbol: string) {
   );
 }
 
-export function TraderDashboard({ battle, participant, onBreach }: Props) {
+export function TraderDashboard({ battle, participant, onBreach, onUserClick }: Props) {
   const userId = participant.user_id;
   const nickname = participant.nickname;
   const accountKey = `vip:${battle.id}:${userId}`;
@@ -195,7 +196,15 @@ export function TraderDashboard({ battle, participant, onBreach }: Props) {
     syncTimer.current = window.setTimeout(() => { void syncNow(); }, 300);
   }, [loaded, syncNow]);
 
-  const canTrade = battle.status === "LIVE" && !breached;
+  const isTimeUp = remainingSec <= 0 || ["LOCKING","ENDED","ARCHIVED","CANCELLED"].includes(battle.status);
+  const canTrade = battle.status === "LIVE" && !isTimeUp && !breached;
+
+  useEffect(() => {
+    if (isTimeUp && openTrades.length > 0 && loaded) {
+      closeAllPositions("TIMEOUT");
+      setMsg("⏱ Time up — all open positions closed & locked.");
+    }
+  }, [isTimeUp, openTrades.length, loaded]);
 
   async function sendWarning(reason: string) {
     setMsg(`⚠️ ${reason}`);
@@ -608,7 +617,12 @@ export function TraderDashboard({ battle, participant, onBreach }: Props) {
                 Account BREACHED — trading disabled.
               </div>
             )}
-            {!breached && battle.status !== "LIVE" && (
+            {isTimeUp && !breached && (
+              <div className="rounded-lg border border-amber-400/40 bg-amber-500/15 px-2 py-1.5 text-amber-200 font-bold">
+                ⏱ TIME UP — Trading Locked. Final Rank Locked.
+              </div>
+            )}
+            {!breached && !isTimeUp && battle.status !== "LIVE" && (
               <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-2 py-1 text-rose-300">
                 {battle.status === "LOBBY" ? "Waiting for admin to START battle." : `Trading disabled — status: ${battle.status}`}
               </div>
@@ -650,14 +664,15 @@ export function TraderDashboard({ battle, participant, onBreach }: Props) {
             </div>
 
             <button type="button" disabled={!canTrade} onClick={placeOrder}
-              className="w-full rounded-xl bg-amber-400 px-4 py-2 font-extrabold text-slate-950 disabled:opacity-50">
+              className="w-full rounded-xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 px-4 py-2 font-extrabold text-slate-950 shadow-lg disabled:opacity-40">
               Place {side} Order
             </button>
           </div>
 
-          <ChatPanel battleId={battle.id} userId={userId} nickname={nickname} />
+          <ChatPanel battleId={battle.id} userId={userId} nickname={nickname} onUserClick={onUserClick} />
         </div>
       </div>
     </div>
   );
 }
+

@@ -72,7 +72,18 @@ export async function authenticate(req: Request): Promise<AuthContext> {
     const { data, error } = await sb.auth.getUser(token);
     if (error || !data?.user) return { ok: false, error: "Unauthorized", status: 401 };
     const email = (data.user.email || "").toLowerCase();
-    const userId = String(data.user.user_metadata?.bp_user_id || data.user.id || "").trim().toUpperCase();
+    let userId = String(data.user.user_metadata?.bp_user_id || data.user.user_metadata?.user_id || "").trim().toUpperCase();
+    if (!userId || userId.includes("-")) {
+      try {
+        const svc = getServiceClient();
+        const { data: prof } = await svc.from("profiles").select("user_id,email").ilike("email", email).maybeSingle();
+        if (prof?.user_id) userId = String(prof.user_id).trim().toUpperCase();
+      } catch {}
+    }
+    if (!userId || userId.includes("-")) {
+      const metaId = String(data.user.id || "").slice(0, 6).toUpperCase();
+      userId = userId || `BP${metaId}`;
+    }
     const isAdmin = isVipOwnerAdmin(userId, email);
     return { ok: true, userId, email, isAdmin };
   } catch (e) {
@@ -488,4 +499,5 @@ export async function listMyParticipations(userId: string): Promise<VipParticipa
   if (error) throw new Error(error.message);
   return (data || []) as VipParticipant[];
 }
+
 

@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { isVipOwnerAdmin } from "@/lib/vip-battle/auth";
 import {
   vipFetch,
@@ -20,6 +20,7 @@ import { BattleDetailModal } from "@/components/vip-battle/BattleDetailModal";
 import { RotatePassPanel } from "@/components/vip-battle/RotatePassPanel";
 import { BattleRoom } from "@/components/vip-battle/BattleRoom";
 import { SpectatorRankBoard } from "@/components/vip-battle/SpectatorRankBoard";
+import { UserProfileModal } from "@/components/vip-battle/UserProfileModal";
 
 type UserTab = "LOBBY" | "MY" | "PASSCODE" | "LEADERBOARD";
 type AdminTab = "CREATE" | "PENDING" | "LIFECYCLE" | "HISTORY" | "ROTATE";
@@ -45,6 +46,7 @@ export default function VipBattlePage({ currentUserId, currentUserEmail }: Props
   const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [selectedAdminBattle, setSelectedAdminBattle] = useState<string>("");
+  const [profileUserId, setProfileUserId] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -54,11 +56,27 @@ export default function VipBattlePage({ currentUserId, currentUserEmail }: Props
     })();
   }, []);
 
+  const autoEndRef = useRef<Set<string>>(new Set());
+
   const loadAll = useCallback(async () => {
     const bRes = await vipFetch<{ battles: VipBattleRow[]; myParticipations?: VipParticipantRow[] }>("/api/vip-battle");
-    if (bRes.ok && bRes.data?.battles) setBattles(bRes.data.battles);
+    if (bRes.ok && bRes.data?.battles) {
+      setBattles(bRes.data.battles);
+      // Auto-end when LIVE time is up
+      for (const b of bRes.data.battles) {
+        if (b.status === "LIVE" && b.ends_at && new Date(b.ends_at).getTime() <= Date.now() && !autoEndRef.current.has(b.id)) {
+          autoEndRef.current.add(b.id);
+          try {
+            await vipFetch(`/api/vip-battle/${b.id}`, { method: "PATCH", body: { action: "END" } });
+            if (auth.isAdmin) {
+              await vipFetch(`/api/vip-battle/${b.id}/snapshot`, { method: "POST" });
+            }
+          } catch {}
+        }
+      }
+    }
     if (bRes.ok && Array.isArray(bRes.data?.myParticipations)) setMyParticipations(bRes.data.myParticipations);
-  }, []);
+  }, [auth.isAdmin]);
 
   useEffect(() => {
     loadAll();
@@ -163,7 +181,7 @@ export default function VipBattlePage({ currentUserId, currentUserEmail }: Props
             <span className="font-mono text-amber-300">{auth.userId}</span>
           </div>
         </div>
-        <SpectatorRankBoard battle={liveSpecBattle} userId={auth.userId} nickname={auth.userId} />
+        <SpectatorRankBoard battle={liveSpecBattle} userId={auth.userId} nickname={auth.userId} onUserClick={(id) => setProfileUserId(id)} />
       </div>
     );
   }
@@ -180,7 +198,9 @@ export default function VipBattlePage({ currentUserId, currentUserEmail }: Props
           participant={liveParticipant}
           onBack={() => setActiveRoom(null)}
           onBreach={() => { void loadAll(); }}
+          onUserClick={(id) => setProfileUserId(id)}
         />
+        {profileUserId && <UserProfileModal userId={profileUserId} onClose={() => setProfileUserId(null)} />}
       </div>
     );
   }
@@ -316,8 +336,10 @@ export default function VipBattlePage({ currentUserId, currentUserEmail }: Props
       {selectedBattle && (
         <BattleDetailModal battle={selectedBattle} onClose={() => setSelectedBattle(null)} isAdmin={auth.isAdmin} />
       )}
+      {profileUserId && <UserProfileModal userId={profileUserId} onClose={() => setProfileUserId(null)} />}
     </div>
   );
 }
+
 
 

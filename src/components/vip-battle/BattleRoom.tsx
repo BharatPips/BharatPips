@@ -10,6 +10,7 @@ interface Props {
   participant: VipParticipantRow;
   onBack: () => void;
   onBreach?: () => void;
+  onUserClick?: (bpId: string) => void;
 }
 
 function fmtTime(sec: number) {
@@ -20,7 +21,7 @@ function fmtTime(sec: number) {
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
 }
 
-export function BattleRoom({ battle, participant, onBack, onBreach }: Props) {
+export function BattleRoom({ battle, participant, onBack, onBreach, onUserClick }: Props) {
   const isTrader = participant.role === "TRADER";
   const breached = participant.status === "BREACHED";
   const [tick, setTick] = useState(0);
@@ -38,34 +39,41 @@ export function BattleRoom({ battle, participant, onBack, onBreach }: Props) {
     return 0;
   }, [battle.status, battle.ends_at, battle.paused_remaining_sec, battle.duration_seconds, tick]);
 
+  const urgent = remainingSec > 0 && remainingSec <= 300;
+
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-800 bg-[#0d1320] p-3 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-400/30 bg-gradient-to-r from-[#121a2e] via-[#0d1322] to-[#121a2e] p-3 text-xs shadow-lg">
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={onBack} className="rounded-lg bg-slate-800 px-2.5 py-1 text-slate-300">← Back</button>
-          <span className="font-bold text-white">{battle.title}</span>
-          <span className="rounded-full bg-slate-800 px-2 py-0.5 font-mono text-[10px] text-amber-300">{battle.status}</span>
-          <span className="rounded-full border border-slate-700 bg-slate-900 px-2 py-0.5 font-mono text-[10px] text-emerald-300">{battle.leverage}x</span>
-          <span className="rounded-full bg-slate-900 px-2 py-0.5 font-mono text-[10px] text-white">⏱ {fmtTime(remainingSec)}</span>
+          <button type="button" onClick={onBack} className="rounded-lg bg-slate-800/90 px-2.5 py-1 text-slate-300 hover:text-white">← Back</button>
+          <span className="font-extrabold text-amber-200 tracking-wide">{battle.title}</span>
+          <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-2 py-0.5 font-mono text-[10px] text-amber-300">{battle.status}</span>
+          <span className="rounded-full border border-emerald-400/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] text-emerald-300">{battle.leverage}x</span>
+          <span className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold ${urgent ? "bg-rose-500/20 text-rose-300 animate-pulse border border-rose-500/40" : "bg-slate-900 border border-slate-700 text-white"}`}>
+            ⏱ {fmtTime(remainingSec)}
+          </span>
           <span className={`rounded-full px-2 py-0.5 font-mono text-[10px] ${isTrader ? "bg-emerald-500/20 text-emerald-300" : "bg-sky-500/20 text-sky-300"}`}>
             {participant.role}
           </span>
         </div>
         <div className="text-slate-400">
-          <span className="font-mono text-amber-300">{participant.user_id}</span> ({participant.nickname})
+          <button type="button" onClick={() => onUserClick?.(participant.user_id)} className="font-mono text-amber-300 hover:underline">
+            #{participant.user_id}
+          </button>{" "}
+          ({participant.nickname})
         </div>
       </div>
 
       {breached && (
-        <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
-          BREACHED: {participant.breach_reason || "Rule violation"} — trading disabled, rank bottom.
+        <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300 font-bold">
+          🚫 BREACHED: {participant.breach_reason || "Rule violation"} — trading disabled, rank bottom.
         </div>
       )}
 
       {isTrader ? (
-        <TraderDashboard battle={battle} participant={participant} onBreach={onBreach} />
+        <TraderDashboard battle={battle} participant={participant} onBreach={onBreach} onUserClick={onUserClick} />
       ) : (
-        <SpectatorRankBoard battle={battle} userId={participant.user_id} nickname={participant.nickname} />
+        <SpectatorRankBoard battle={battle} userId={participant.user_id} nickname={participant.nickname} onUserClick={onUserClick} />
       )}
     </div>
   );

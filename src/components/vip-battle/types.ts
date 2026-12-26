@@ -92,6 +92,23 @@ export interface VipAuthInfo {
   token: string;
 }
 
+function extractBpIdFromStorage(): string {
+  try {
+    const keys = ["bp_user_id", "currentUserId", "bp_current_user_id"];
+    for (const k of keys) {
+      const v = localStorage.getItem(k);
+      if (v && /^#?BP\d+$/i.test(v.trim())) return v.trim().replace(/^#/, "").toUpperCase();
+    }
+    const stateRaw = localStorage.getItem("bp_platform_state") || localStorage.getItem("bp_state_v1");
+    if (stateRaw) {
+      const st = JSON.parse(stateRaw);
+      const uid = st?.currentUserId || st?.activeUserId || st?.authUser?.user_id;
+      if (uid && /^#?BP\d+$/i.test(String(uid).trim())) return String(uid).trim().replace(/^#/, "").toUpperCase();
+    }
+  } catch {}
+  return "";
+}
+
 export async function getVipAuth(): Promise<VipAuthInfo> {
   let token = "";
   let userId = "";
@@ -107,11 +124,13 @@ export async function getVipAuth(): Promise<VipAuthInfo> {
         token = String(t);
         const u = parsed?.user || parsed?.currentSession?.user || {};
         email = String(u.email || "").trim().toLowerCase();
-        userId = String(u.user_metadata?.bp_user_id || u.user_metadata?.user_id || u.id || "").trim().toUpperCase();
+        const metaUid = String(u.user_metadata?.bp_user_id || u.user_metadata?.user_id || "").trim().toUpperCase();
+        if (metaUid && !metaUid.includes("-")) userId = metaUid;
         break;
       }
     }
   } catch {}
+  if (!userId || userId.includes("-")) userId = extractBpIdFromStorage();
   if (!userId) userId = (localStorage.getItem("bp_current_user_id") || "").trim().toUpperCase();
   if (!email) email = (localStorage.getItem("bp_current_email") || "").trim().toLowerCase();
   const { isVipOwnerAdmin } = await import("@/lib/vip-battle/auth");
@@ -144,4 +163,5 @@ export async function vipFetch<T = unknown>(
     return { ok: false, status: 0, data: null, error: (e as Error).message };
   }
 }
+
 
