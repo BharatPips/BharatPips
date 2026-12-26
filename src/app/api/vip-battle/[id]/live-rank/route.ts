@@ -44,7 +44,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       return {
         user_id: t.user_id,
         nickname: t.nickname,
-        status: t.status,
+        status: t.status, breachReason: t.breach_reason || null,
         balance,
         equity,
         floatingPnlInr,
@@ -58,7 +58,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       };
     });
 
-    ranks.sort((a, b) => b.equity - a.equity);
+    ranks.sort((a, b) => {
+      const ab = a.status === "BREACHED" ? 1 : 0;
+      const bb = b.status === "BREACHED" ? 1 : 0;
+      if (ab !== bb) return ab - bb;
+      return b.equity - a.equity;
+    });
     const ranked = ranks.map((r, i) => ({ ...r, rank: i + 1 }));
 
     return NextResponse.json(
@@ -69,3 +74,4 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 500 });
   }
 }
+

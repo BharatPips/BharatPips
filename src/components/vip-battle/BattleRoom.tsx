@@ -9,6 +9,7 @@ interface Props {
   battle: VipBattleRow;
   participant: VipParticipantRow;
   onBack: () => void;
+  onBreach?: () => void;
 }
 
 function fmtTime(sec: number) {
@@ -19,7 +20,7 @@ function fmtTime(sec: number) {
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
 }
 
-export function BattleRoom({ battle, participant, onBack }: Props) {
+export function BattleRoom({ battle, participant, onBack, onBreach }: Props) {
   const isTrader = participant.role === "TRADER";
   const breached = participant.status === "BREACHED";
   const [tick, setTick] = useState(0);
@@ -57,12 +58,12 @@ export function BattleRoom({ battle, participant, onBack }: Props) {
 
       {breached && (
         <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
-          Breached: {participant.breach_reason || "Rule violation"} — trading disabled.
+          BREACHED: {participant.breach_reason || "Rule violation"} — trading disabled, rank bottom.
         </div>
       )}
 
       {isTrader ? (
-        <TraderDashboard battle={battle} userId={participant.user_id} nickname={participant.nickname} />
+        <TraderDashboard battle={battle} participant={participant} onBreach={onBreach} />
       ) : (
         <SpectatorRankBoard battle={battle} userId={participant.user_id} nickname={participant.nickname} />
       )}

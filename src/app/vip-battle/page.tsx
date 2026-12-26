@@ -170,9 +170,17 @@ export default function VipBattlePage({ currentUserId, currentUserEmail }: Props
 
   if (activeRoom) {
     const liveRoomBattle = battles.find((x) => x.id === activeRoom.battle.id) || activeRoom.battle;
+    const liveParticipant =
+      myParticipations.find((p) => p.battle_id === activeRoom.battle.id && p.user_id === activeRoom.participant.user_id) ||
+      activeRoom.participant;
     return (
       <div className="space-y-4 rounded-3xl border border-slate-800 bg-[#080c14] p-5 text-slate-200">
-        <BattleRoom battle={liveRoomBattle} participant={activeRoom.participant} onBack={() => setActiveRoom(null)} />
+        <BattleRoom
+          battle={liveRoomBattle}
+          participant={liveParticipant}
+          onBack={() => setActiveRoom(null)}
+          onBreach={() => { void loadAll(); }}
+        />
       </div>
     );
   }
@@ -311,4 +319,5 @@ export default function VipBattlePage({ currentUserId, currentUserEmail }: Props
     </div>
   );
 }
+
 
