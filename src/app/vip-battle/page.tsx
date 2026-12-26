@@ -538,31 +538,7 @@ export default function VipBattlePage(props: {
           <div className="flex items-center justify-between">
             <span className="font-bold text-white">Battle History & Rank Snapshot: {selectedBattle.title}</span>
             <button type="button" onClick={() => setSelectedBattle(null)}
-
-      {isAdmin && (
-        <div className="space-y-2 rounded-2xl border border-slate-800 bg-[#0d1320] p-4 text-xs">
-          <div className="flex items-center justify-between">
-            <div className="font-bold text-white">Pending Join Requests ({requests.filter((r) => !r.status || r.status === "PENDING").length})</div>
-          </div>
-          {requests.length === 0 ? (
-            <div className="text-slate-400">No join requests yet.</div>
-          ) : (
-            <div className="space-y-2">
-              {requests.map((r) => (
-                <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950 p-3">
-                  <div>
-                    <div className="font-semibold text-white">{r.user_name || r.user_id || r.email || r.id}</div>
-                    <div className="text-[11px] text-slate-400">Battle: {r.battle_id} | Role: {r.role || "TRADER"} | Status: {r.status || "PENDING"}</div>
-                  </div>
-                  <div className="flex gap-2">
-                    <button type="button" onClick={() => void reviewRequest(r.id, "APPROVED")} className="rounded-lg bg-emerald-400 px-2.5 py-1 font-bold text-slate-950">Approve</button>
-                    <button type="button" onClick={() => void reviewRequest(r.id, "REJECTED")} className="rounded-lg bg-rose-600 px-2.5 py-1 font-bold text-white">Reject</button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+</div>
       )}
  className="text-slate-400 hover:text-white">Close</button>
           </div>
