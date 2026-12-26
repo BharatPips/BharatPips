@@ -247,6 +247,10 @@ export default function VipBattlePage(props: {
         setStatusMsg(data?.error || "Create failed.");
         return;
       }
+      const created = data?.battle ?? data?.data?.battle;
+      if (created && created.id) {
+        setBattles((prev) => [created, ...prev.filter((b) => b.id !== created.id)]);
+      }
       setTitle("");
       setTraderPass("");
       setSpectatorPass("");
