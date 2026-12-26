@@ -2,10 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { isVipOwnerAdmin } from "@/lib/vip-battle/auth";
 import { verifyPasscode } from "@/lib/vip-battle/security";
 import { getVipStore } from "@/lib/vip-battle/store";
+import { hydrateVipStoreFromSupabase } from "@/lib/vip-battle/store";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
+  await hydrateVipStoreFromSupabase();
   const userId = req.headers.get("x-bp-user-id");
   const email = req.headers.get("x-bp-email");
   if (!isVipOwnerAdmin(userId, email)) {
