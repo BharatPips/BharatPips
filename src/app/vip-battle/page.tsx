@@ -149,6 +149,7 @@ export default function VipBattlePage({ currentUserId, currentUserEmail }: Props
 
   // Direct admin spectator view (no join needed)
   if (spectatorBattle) {
+    const liveSpecBattle = battles.find((x) => x.id === spectatorBattle.id) || spectatorBattle;
     return (
       <div className="space-y-4 rounded-3xl border border-slate-800 bg-[#080c14] p-5 text-slate-200">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -162,15 +163,16 @@ export default function VipBattlePage({ currentUserId, currentUserEmail }: Props
             <span className="font-mono text-amber-300">{auth.userId}</span>
           </div>
         </div>
-        <SpectatorRankBoard battle={spectatorBattle} userId={auth.userId} nickname={auth.userId} />
+        <SpectatorRankBoard battle={liveSpecBattle} userId={auth.userId} nickname={auth.userId} />
       </div>
     );
   }
 
   if (activeRoom) {
+    const liveRoomBattle = battles.find((x) => x.id === activeRoom.battle.id) || activeRoom.battle;
     return (
       <div className="space-y-4 rounded-3xl border border-slate-800 bg-[#080c14] p-5 text-slate-200">
-        <BattleRoom battle={activeRoom.battle} participant={activeRoom.participant} onBack={() => setActiveRoom(null)} />
+        <BattleRoom battle={liveRoomBattle} participant={activeRoom.participant} onBack={() => setActiveRoom(null)} />
       </div>
     );
   }
@@ -309,3 +311,4 @@ export default function VipBattlePage({ currentUserId, currentUserEmail }: Props
     </div>
   );
 }
+

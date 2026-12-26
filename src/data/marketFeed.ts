@@ -17,11 +17,13 @@ export interface MarketSymbolSpec {
 }
 
 export const MARKET_SYMBOLS: MarketSymbolSpec[] = [
-  { symbol: "BTCUSDT", label: "BTC / USDT", contractSize: 1, pipSize: 1, swapLongDaily: -1.8, swapShortDaily: -1.2 },
-  { symbol: "ETHUSDT", label: "ETH / USDT", contractSize: 10, pipSize: 0.1, swapLongDaily: -1.5, swapShortDaily: -1.0 },
+  { symbol: "BTCUSDT", label: "BTC / USD", contractSize: 1, pipSize: 1, swapLongDaily: -1.8, swapShortDaily: -1.2 },
+  { symbol: "BTCUSD", label: "BTC / USD", contractSize: 1, pipSize: 1, swapLongDaily: -1.8, swapShortDaily: -1.2 },
+  { symbol: "ETHUSDT", label: "ETH / USD", contractSize: 10, pipSize: 0.1, swapLongDaily: -1.5, swapShortDaily: -1.0 },
+  { symbol: "ETHUSD", label: "ETH / USD", contractSize: 10, pipSize: 0.1, swapLongDaily: -1.5, swapShortDaily: -1.0 },
   { symbol: "SOLUSDT", label: "SOL / USDT", contractSize: 100, pipSize: 0.01, swapLongDaily: -2.0, swapShortDaily: -1.4 },
   { symbol: "BNBUSDT", label: "BNB / USDT", contractSize: 20, pipSize: 0.05, swapLongDaily: -1.2, swapShortDaily: -0.9 },
-  { symbol: "XAUUSD", label: "XAU / USD", contractSize: 1, pipSize: 0.01, swapLongDaily: -1.0, swapShortDaily: -0.8 },
+  { symbol: "XAUUSD", label: "XAU / USD", contractSize: 100, pipSize: 0.01, swapLongDaily: -1.0, swapShortDaily: -0.8 },
   { symbol: "EURUSD", label: "EUR / USD", contractSize: 100000, pipSize: 0.0001, swapLongDaily: -0.6, swapShortDaily: -0.4 },
   { symbol: "GBPUSD", label: "GBP / USD", contractSize: 100000, pipSize: 0.0001, swapLongDaily: -0.7, swapShortDaily: -0.5 },
   { symbol: "US30", label: "US30", contractSize: 1, pipSize: 1, swapLongDaily: -1.5, swapShortDaily: -1.2 },
@@ -164,4 +166,5 @@ export function calcSwapAmount(
   const dailyRate = side === "BUY" ? spec.swapLongDaily : spec.swapShortDaily;
   return Number((dailyRate * lots * Math.max(1, daysHeld)).toFixed(2));
 }
+
 

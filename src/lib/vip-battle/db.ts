@@ -163,17 +163,22 @@ export async function updateBattleLifecycle(id: string, action: VipLifecycleActi
       patch.starts_at = now;
       patch.ends_at = new Date(Date.now() + battle.duration_seconds * 1000).toISOString();
       break;
-    case "PAUSE":
+    case "PAUSE": {
+      const endsMs = battle.ends_at ? new Date(battle.ends_at).getTime() : 0;
+      const rem = endsMs > Date.now() ? Math.max(0, Math.floor((endsMs - Date.now()) / 1000)) : Number(battle.remaining_seconds) || 0;
       patch.status = "PAUSED";
-      patch.paused_remaining_sec = battle.remaining_seconds;
+      patch.paused_remaining_sec = rem;
+      patch.remaining_seconds = rem;
       break;
-    case "RESUME":
+    }
+    case "RESUME": {
+      const rem = Number(battle.paused_remaining_sec ?? battle.remaining_seconds) || 0;
       patch.status = "LIVE";
       patch.paused_remaining_sec = null;
-      if (battle.remaining_seconds > 0) {
-        patch.ends_at = new Date(Date.now() + battle.remaining_seconds * 1000).toISOString();
-      }
+      patch.remaining_seconds = rem;
+      patch.ends_at = new Date(Date.now() + rem * 1000).toISOString();
       break;
+    }
     case "END":
       patch.status = "ENDED";
       patch.ended_at = now;
@@ -483,3 +488,4 @@ export async function listMyParticipations(userId: string): Promise<VipParticipa
   if (error) throw new Error(error.message);
   return (data || []) as VipParticipant[];
 }
+

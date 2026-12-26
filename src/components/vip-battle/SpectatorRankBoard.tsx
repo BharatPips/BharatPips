@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { vipFetch, type VipBattleRow } from "./types";
 import { ChatPanel } from "./ChatPanel";
 
@@ -32,6 +32,7 @@ export function SpectatorRankBoard({ battle, userId, nickname }: Props) {
   const [selected, setSelected] = useState<RankRow | null>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
+  const [tick, setTick] = useState(0);
 
   async function load() {
     const r = await vipFetch<{ ranks: RankRow[] }>(`/api/vip-battle/${battle.id}/live-rank`);
@@ -49,6 +50,27 @@ export function SpectatorRankBoard({ battle, userId, nickname }: Props) {
     const t = setInterval(load, 1000);
     return () => clearInterval(t);
   }, [battle.id]);
+
+  useEffect(() => {
+    const t = setInterval(() => setTick((x) => x + 1), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  const remainingSec = useMemo(() => {
+    const now = Date.now();
+    if (battle.status === "LIVE" && battle.ends_at) return Math.max(0, Math.floor((new Date(battle.ends_at).getTime() - now) / 1000));
+    if (battle.status === "PAUSED" && battle.paused_remaining_sec != null) return Number(battle.paused_remaining_sec) || 0;
+    if (battle.status === "LOBBY") return Number(battle.duration_seconds) || 0;
+    return 0;
+  }, [battle.status, battle.ends_at, battle.paused_remaining_sec, battle.duration_seconds, tick]);
+
+  const fmt = (s: number) => {
+    const x = Math.max(0, Math.floor(s));
+    const h = Math.floor(x / 3600);
+    const m = Math.floor((x % 3600) / 60);
+    const r = x % 60;
+    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+  };
 
   return (
     <div className="space-y-3 text-xs">
@@ -107,7 +129,7 @@ export function SpectatorRankBoard({ battle, userId, nickname }: Props) {
             <div className="text-slate-400">Status: <span className="text-white">{battle.status}</span></div>
             <div className="text-slate-400">Leverage: <span className="text-emerald-300">{battle.leverage}x</span></div>
             <div className="text-slate-400">Capital: <span className="text-white">Rs.{battle.starting_capital_inr.toLocaleString()}</span></div>
-            <div className="text-slate-400">Traders: <span className="text-white">{ranks.length}</span></div>
+            <div className="text-slate-400">Traders: <span className="text-white">{ranks.length}</span></div><div className="text-slate-400">Time Left: <span className="text-white font-mono">{fmt(remainingSec)}</span></div>
           </div>
 
           <ChatPanel battleId={battle.id} userId={userId} nickname={nickname} />
@@ -183,3 +205,4 @@ export function SpectatorRankBoard({ battle, userId, nickname }: Props) {
     </div>
   );
 }
+
