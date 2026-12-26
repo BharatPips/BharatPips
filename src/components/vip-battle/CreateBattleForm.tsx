@@ -142,8 +142,8 @@ export function CreateBattleForm({ busy, onCreate }: Props) {
 
       <div className="space-y-2 border-t border-slate-800 pt-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-bold text-amber-300">Rules ({activeCount}/23 Active)</span>
-          <div className="flex gap-1.5 text-[11px]">
+          <span className="font-bold text-amber-300">Prop & Risk Rules ({activeCount}/23 Active — Rule hit = Direct Breach)</span>
+          <div className="flex flex-wrap gap-1.5 text-[11px]">
             {(["ALL", "EXECUTION", "RISK", "TIME_LIMITS", "WAR"] as const).map((t) => (
               <button key={t} type="button" onClick={() => setRuleTab(t)} className={ruleTab === t ? "rounded-lg bg-slate-700 px-2.5 py-1 text-white" : "rounded-lg bg-slate-900 px-2.5 py-1 text-slate-400"}>
                 {t}
@@ -151,30 +151,57 @@ export function CreateBattleForm({ busy, onCreate }: Props) {
             ))}
           </div>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
           {visibleRules.map((meta) => {
             const st = rules[meta.key];
+            const on = Boolean(st?.enabled);
             return (
-              <div key={meta.key} onClick={() => toggleRule(meta.key)} className={st?.enabled ? "flex items-center justify-between gap-2 rounded-xl border border-emerald-400/45 bg-emerald-500/10 px-3 py-2 cursor-pointer" : "flex items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 cursor-pointer"}>
-                <div className="min-w-0">
-                  <div className="font-bold text-white truncate">{meta.label}</div>
-                  <div className="text-[10px] text-slate-400 truncate">{meta.desc}</div>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  {meta.hasValue && (
-                    <input type="number" value={st?.value ?? meta.defaultValue} disabled={!st?.enabled} onClick={(e) => e.stopPropagation()} onChange={(e) => updateRuleValue(meta.key, e.target.value)} className={st?.enabled ? "w-16 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-right text-white" : "w-16 rounded-lg border border-slate-800 bg-slate-950 px-2 py-1 text-right text-slate-600 cursor-not-allowed"} />
-                  )}
-                  <button type="button" onClick={(e) => { e.stopPropagation(); toggleRule(meta.key); }} className={st?.enabled ? "rounded-lg bg-emerald-400 px-2.5 py-1 text-[10px] font-extrabold text-slate-950" : "rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-[10px] font-bold text-slate-400"}>
-                    {st?.enabled ? "ON" : "OFF"}
+              <div
+                key={meta.key}
+                className={on
+                  ? "rounded-xl border border-emerald-400/50 bg-emerald-500/10 px-3 py-2.5"
+                  : "rounded-xl border border-slate-800 bg-slate-950 px-3 py-2.5"}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-white leading-snug">{meta.label}</div>
+                    <div className="mt-0.5 text-[10px] text-slate-400 leading-snug">{meta.desc}</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => toggleRule(meta.key)}
+                    className={on
+                      ? "shrink-0 rounded-lg bg-emerald-400 px-3 py-1 text-[10px] font-extrabold text-slate-950"
+                      : "shrink-0 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1 text-[10px] font-bold text-slate-400"}
+                  >
+                    {on ? "ON" : "OFF"}
                   </button>
                 </div>
+
+                {meta.hasValue && (
+                  <div className="mt-2 flex items-center justify-between gap-2">
+                    <span className="text-[10px] text-slate-500">Limit ({meta.unit})</span>
+                    <input
+                      type="number"
+                      value={st?.value ?? meta.defaultValue}
+                      disabled={!on}
+                      step={meta.step || 1}
+                      min={meta.min || 0}
+                      onChange={(e) => updateRuleValue(meta.key, e.target.value)}
+                      className={on
+                        ? "w-24 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-right text-xs font-mono text-white"
+                        : "w-24 rounded-lg border border-slate-800 bg-slate-950 px-2 py-1 text-right text-xs font-mono text-slate-600 cursor-not-allowed"}
+                    />
+                  </div>
+                )}
               </div>
             );
           })}
         </div>
       </div>
 
-      <button type="submit" disabled={busy} className="rounded-xl bg-emerald-400 px-5 py-2.5 font-extrabold text-slate-950">
+      <button type="submit" disabled={busy} className="rounded-xl bg-gradient-to-r from-emerald-400 to-green-500 px-6 py-2.5 font-extrabold text-slate-950 disabled:opacity-50">
         {busy ? "Creating..." : "Create Battle"}
       </button>
     </form>

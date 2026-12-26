@@ -64,8 +64,8 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
 
   const syncTimer = useRef<number | null>(null);
   const anchorRef = useRef<number>(0);
-  const warnAtRef = useRef<number>(0);
   const breachRef = useRef(false);
+  const recentOrderTimesRef = useRef<number[]>([]);
 
   const breached = participant.status === "BREACHED" || localBreached;
   const spec = useMemo(() => specFor(symbol), [symbol]);
@@ -196,28 +196,8 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
     syncTimer.current = window.setTimeout(() => { void syncNow(); }, 300);
   }, [loaded, syncNow]);
 
-  const isTimeUp = remainingSec <= 0 || ["LOCKING","ENDED","ARCHIVED","CANCELLED"].includes(battle.status);
+  const isTimeUp = remainingSec <= 0 || ["LOCKING", "ENDED", "ARCHIVED", "CANCELLED"].includes(battle.status);
   const canTrade = battle.status === "LIVE" && !isTimeUp && !breached;
-
-  useEffect(() => {
-    if (isTimeUp && openTrades.length > 0 && loaded) {
-      closeAllPositions("TIMEOUT");
-      setMsg("⏱ Time up — all open positions closed & locked.");
-    }
-  }, [isTimeUp, openTrades.length, loaded]);
-
-  async function sendWarning(reason: string) {
-    setMsg(`⚠️ ${reason}`);
-    const now = Date.now();
-    if (now - warnAtRef.current < 8000) return;
-    warnAtRef.current = now;
-    try {
-      await vipFetch(`/api/vip-battle/${battle.id}/breach`, {
-        method: "POST",
-        body: { userId, reason, mode: "WARNING" },
-      });
-    } catch {}
-  }
 
   function closeAllPositions(reason: string) {
     if (openTrades.length === 0) return;
@@ -265,20 +245,31 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
     onBreach?.();
   }
 
+  // Timeout auto-close
   useEffect(() => {
-    if (breached || !loaded) return;
+    if (isTimeUp && openTrades.length > 0 && loaded) {
+      closeAllPositions("TIMEOUT");
+      setMsg("⏱ Time up — all open positions closed & locked.");
+    }
+  }, [isTimeUp, openTrades.length, loaded]);
+
+  // Live rules enforcement
+  useEffect(() => {
+    if (breached || !loaded || !canTrade) return;
     const rules = battle.rules_json || {};
     const today = todayStr();
+
     const todayRealized = closedTrades.reduce((acc, t) => {
       if (!t.closedAt) return acc;
       return new Date(t.closedAt).toDateString() === today ? acc + Number(t.realizedPnlInr || 0) : acc;
     }, 0);
     const floating = account.floatingPnlInr;
     const dailyLossInr = Math.max(0, -(todayRealized + floating));
-    const base = balance > 0 ? balance : (Number(battle.starting_capital_inr) || 100000);
+    const base = Number(battle.starting_capital_inr) || 100000;
     const floatingLossPct = base > 0 ? Math.max(0, (-floating / base) * 100) : 0;
     const ddPct = peakEquity > 0 ? Math.max(0, ((peakEquity - account.equity) / peakEquity) * 100) : 0;
 
+    // Margin Stop-out (broker mechanic)
     const marginLevel = account.usedMargin > 0 ? (account.equity / account.usedMargin) * 100 : null;
     if (openTrades.length > 0 && (account.equity <= 0 || (marginLevel !== null && marginLevel <= 50))) {
       setMsg(`MARGIN STOP-OUT — margin level ${marginLevel ? marginLevel.toFixed(1) : 0}%`);
@@ -288,27 +279,36 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
     }
 
     if (isRuleEnabled(rules as any, "maxDailyLossUsd")) {
-      const limitUsd = getRuleValue(rules as any, "maxDailyLossUsd");
-      const limitInr = limitUsd * DEFAULT_USD_INR;
-      if (limitInr > 0) {
-        if (dailyLossInr >= limitInr) { void triggerBreach(`Max daily loss exceeded (Rs.${dailyLossInr.toFixed(0)} >= Rs.${limitInr.toFixed(0)})`); return; }
-        if (dailyLossInr >= limitInr * 0.8) void sendWarning(`Max daily loss ke close (Rs.${dailyLossInr.toFixed(0)} / Rs.${limitInr.toFixed(0)})`);
+      const limitInr = getRuleValue(rules as any, "maxDailyLossUsd") * DEFAULT_USD_INR;
+      if (limitInr > 0 && dailyLossInr >= limitInr) {
+        void triggerBreach(`Max daily loss exceeded (Rs.${dailyLossInr.toFixed(0)})`);
+        return;
       }
     }
 
     if (isRuleEnabled(rules as any, "maxFloatingLossPct")) {
       const limit = getRuleValue(rules as any, "maxFloatingLossPct");
-      if (limit > 0) {
-        if (floatingLossPct >= limit) { void triggerBreach(`Max floating loss ${limit}% exceeded (${floatingLossPct.toFixed(2)}%)`); return; }
-        if (floatingLossPct >= limit * 0.8) void sendWarning(`Max floating loss ${limit}% ke close (${floatingLossPct.toFixed(1)}%)`);
+      if (limit > 0 && floatingLossPct >= limit) {
+        void triggerBreach(`Max floating loss ${limit}% exceeded`);
+        return;
       }
     }
 
     if (isRuleEnabled(rules as any, "maxDrawdownFromPeakPct")) {
       const limit = getRuleValue(rules as any, "maxDrawdownFromPeakPct");
-      if (limit > 0) {
-        if (ddPct >= limit) { void triggerBreach(`Max drawdown ${limit}% exceeded (${ddPct.toFixed(2)}%)`); return; }
-        if (ddPct >= limit * 0.8) void sendWarning(`Drawdown ${ddPct.toFixed(1)}% / ${limit}% ke close`);
+      if (limit > 0 && ddPct >= limit) {
+        void triggerBreach(`Max drawdown ${limit}% exceeded`);
+        return;
+      }
+    }
+
+    if (isRuleEnabled(rules as any, "dailyProfitCapPct")) {
+      const limit = getRuleValue(rules as any, "dailyProfitCapPct");
+      const todayProfitInr = Math.max(0, todayRealized + floating);
+      const profitPct = base > 0 ? (todayProfitInr / base) * 100 : 0;
+      if (limit > 0 && profitPct >= limit) {
+        void triggerBreach(`Daily profit cap ${limit}% exceeded`);
+        return;
       }
     }
 
@@ -320,11 +320,38 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
           if (Number(t.realizedPnlInr) < 0) cons++;
           else break;
         }
-        if (cons >= limit) void triggerBreach(`Max consecutive losses ${limit} reached`);
+        if (cons >= limit) {
+          void triggerBreach(`Max consecutive losses ${limit} reached`);
+          return;
+        }
       }
     }
-  }, [account, openTrades, closedTrades, balance, peakEquity, breached, loaded, battle]);
 
+    if (isRuleEnabled(rules as any, "maxTradeHoldMin")) {
+      const limitMin = getRuleValue(rules as any, "maxTradeHoldMin");
+      if (limitMin > 0) {
+        for (const t of openTrades) {
+          const heldMin = t.openedAt ? (Date.now() - new Date(t.openedAt).getTime()) / 60000 : 0;
+          if (heldMin > limitMin) {
+            void triggerBreach(`Max trade hold ${limitMin} min exceeded`);
+            return;
+          }
+        }
+      }
+    }
+
+    if (isRuleEnabled(rules as any, "inactivityLimitDays") && Number(battle.duration_seconds) >= 86400) {
+      const limitDays = getRuleValue(rules as any, "inactivityLimitDays");
+      const lastAct = [...closedTrades.map((t) => t.closedAt), ...openTrades.map((t) => t.openedAt)].filter(Boolean).sort().pop();
+      const refTime = lastAct ? new Date(lastAct).getTime() : new Date(battle.starts_at || battle.created_at).getTime();
+      if (limitDays > 0 && (Date.now() - refTime) / 86400000 >= limitDays) {
+        void triggerBreach(`Inactivity limit ${limitDays} days exceeded`);
+        return;
+      }
+    }
+  }, [account, openTrades, closedTrades, balance, peakEquity, breached, loaded, battle, canTrade]);
+
+  // SL/TP auto-close
   useEffect(() => {
     if (!livePrice || openTrades.length === 0 || breached) return;
     const toClose: any[] = [];
@@ -371,68 +398,85 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
   }, [livePrice, prices, openTrades, balance, realizedPnlInr, closedTrades, breached]);
 
   function placeOrder() {
-    if (breached) { setMsg("Account breached — trading disabled."); return; }
+    if (breached) { void triggerBreach("Trading while breached"); return; }
     if (battle.status !== "LIVE") { setMsg("Battle LIVE nahi hai — trading disabled."); return; }
+    if (isTimeUp) { setMsg("Time up — trading locked."); return; }
     if (!livePrice || livePrice <= 0) { setMsg("Price load ho raha hai..."); return; }
     const l = Number(lot);
     if (!Number.isFinite(l) || l <= 0) { setMsg("Lot valid nahi hai."); return; }
 
     const rules = battle.rules_json || {};
+    const sl = slInput.trim() ? Number(slInput) : null;
+    const tp = tpInput.trim() ? Number(tpInput) : null;
 
+    // Bot / Copy rapid-fire detection
+    const nowMs = Date.now();
+    recentOrderTimesRef.current = recentOrderTimesRef.current.filter((t) => nowMs - t < 5000);
+    recentOrderTimesRef.current.push(nowMs);
+    if (isRuleEnabled(rules as any, "noEaAlgo") && recentOrderTimesRef.current.length > 8) {
+      void triggerBreach("No EA/Algo violated (rapid orders detected)");
+      return;
+    }
+    if (isRuleEnabled(rules as any, "noCopySignal") && recentOrderTimesRef.current.length > 4 && recentOrderTimesRef.current.slice(-2).every((t, i, arr) => i > 0 && arr[1] - arr[0] < 400)) {
+      void triggerBreach("No Copy/Signal violated (mirrored timing)");
+      return;
+    }
+
+    if (isRuleEnabled(rules as any, "mandatorySl") && !sl) { void triggerBreach("Mandatory SL violated"); return; }
+    if (isRuleEnabled(rules as any, "mandatoryTp") && !tp) { void triggerBreach("Mandatory TP violated"); return; }
     if (isRuleEnabled(rules as any, "maxLotSize")) {
       const maxL = getRuleValue(rules as any, "maxLotSize");
-      if (maxL > 0 && l > maxL) { setMsg(`Max lot ${maxL} cross.`); void sendWarning(`Order rejected: max lot ${maxL}`); return; }
+      if (maxL > 0 && l > maxL) { void triggerBreach(`Max lot size ${maxL} exceeded`); return; }
     }
-    if (isRuleEnabled(rules as any, "mandatorySl") && !slInput.trim()) { setMsg("SL zaroori hai."); void sendWarning("Order rejected: mandatory SL"); return; }
-    if (isRuleEnabled(rules as any, "mandatoryTp") && !tpInput.trim()) { setMsg("TP zaroori hai."); void sendWarning("Order rejected: mandatory TP"); return; }
     if (isRuleEnabled(rules as any, "maxOpenPositions")) {
       const maxPos = getRuleValue(rules as any, "maxOpenPositions");
-      if (maxPos > 0 && openTrades.length >= maxPos) { setMsg(`Max open positions ${maxPos}.`); return; }
+      if (maxPos > 0 && openTrades.length >= maxPos) { void triggerBreach(`Max open positions ${maxPos} exceeded`); return; }
     }
     if (isRuleEnabled(rules as any, "maxTotalLot")) {
       const maxTotalLot = getRuleValue(rules as any, "maxTotalLot");
       const sumLot = openTrades.reduce((a, t) => a + Number(t.lotSize || 0), 0) + l;
-      if (maxTotalLot > 0 && sumLot > maxTotalLot) { setMsg(`Max total lot ${maxTotalLot} cross.`); return; }
+      if (maxTotalLot > 0 && sumLot > maxTotalLot) { void triggerBreach(`Max total lot ${maxTotalLot} exceeded`); return; }
     }
     if (isRuleEnabled(rules as any, "noHedging")) {
       const opp = openTrades.some((t) => t.symbol === symbol && t.side !== side);
-      if (opp) { setMsg("No hedging — opposite trade open hai."); return; }
+      if (opp) { void triggerBreach("No Hedging violated"); return; }
+    }
+    if (isRuleEnabled(rules as any, "noMartingale")) {
+      const losingSame = openTrades.some((t) => {
+        if (t.symbol !== symbol || t.side !== side) return false;
+        const px = prices[t.symbol] || livePrice;
+        const sp = specFor(t.symbol);
+        const pnl = calcPositionPnl(t.side, Number(t.lotSize), Number(t.entryPrice), px, sp.contractSize, 0);
+        return pnl < 0 && l >= Number(t.lotSize || 0);
+      });
+      if (losingSame) { void triggerBreach("No Martingale/Grid violated"); return; }
     }
     if (isRuleEnabled(rules as any, "maxTotalTrades")) {
       const maxTotal = getRuleValue(rules as any, "maxTotalTrades");
-      if (maxTotal > 0 && openTrades.length + closedTrades.length >= maxTotal) { setMsg(`Max total trades ${maxTotal}.`); return; }
+      if (maxTotal > 0 && openTrades.length + closedTrades.length >= maxTotal) { void triggerBreach(`Max total trades ${maxTotal} exceeded`); return; }
     }
     if (isRuleEnabled(rules as any, "maxDailyTrades")) {
       const maxDaily = getRuleValue(rules as any, "maxDailyTrades");
       const today = todayStr();
-      const todayCount = closedTrades.filter((t) => t.closedAt && new Date(t.closedAt).toDateString() === today).length +
+      const todayCount =
+        closedTrades.filter((t) => t.closedAt && new Date(t.closedAt).toDateString() === today).length +
         openTrades.filter((t) => t.openedAt && new Date(t.openedAt).toDateString() === today).length;
-      if (maxDaily > 0 && todayCount >= maxDaily) { setMsg(`Max daily trades ${maxDaily}.`); return; }
+      if (maxDaily > 0 && todayCount >= maxDaily) { void triggerBreach(`Max daily trades ${maxDaily} exceeded`); return; }
     }
-
-    const sl = slInput.trim() ? Number(slInput) : null;
-    const tp = tpInput.trim() ? Number(tpInput) : null;
-
     if (isRuleEnabled(rules as any, "maxRiskPerTradePct")) {
       const limitPct = getRuleValue(rules as any, "maxRiskPerTradePct");
-      if (!sl) { setMsg("Max risk rule ke liye SL zaroori hai."); void sendWarning("Order rejected: SL required for risk rule"); return; }
+      if (!sl) { void triggerBreach("Max risk rule requires SL — violated"); return; }
       const riskUsd = Math.abs(livePrice - sl) * l * spec.contractSize;
       const riskInr = riskUsd * DEFAULT_USD_INR;
       const riskPct = account.equity > 0 ? (riskInr / account.equity) * 100 : 100;
-      if (limitPct > 0 && riskPct > limitPct) {
-        setMsg(`Risk ${riskPct.toFixed(2)}% > max ${limitPct}%`);
-        void sendWarning(`Order rejected: risk ${riskPct.toFixed(2)}% > ${limitPct}%`);
-        return;
-      }
+      if (limitPct > 0 && riskPct > limitPct) { void triggerBreach(`Max risk per trade ${limitPct}% exceeded`); return; }
     }
 
     const marginUsd = computeTradeMargin(livePrice, l, leverage, spec.contractSize);
     const requiredMargin = Number((marginUsd * DEFAULT_USD_INR).toFixed(2));
-
     if (account.equity <= 0) { setMsg("Equity zero — trading blocked."); return; }
     if (requiredMargin > account.freeMargin) {
-      setMsg(`Free margin kam hai. Required Rs.${requiredMargin} / Free Rs.${account.freeMargin}`);
-      void sendWarning(`Order rejected: insufficient margin (need Rs.${requiredMargin})`);
+      setMsg(`Broker reject: Free margin kam hai. Required Rs.${requiredMargin} / Free Rs.${account.freeMargin}`);
       return;
     }
 
@@ -460,14 +504,23 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
     const t = openTrades.find((x) => x.id === id);
     if (!t) return;
     const rules = battle.rules_json || {};
-    if (isRuleEnabled(rules as any, "minTradeDurationSec")) {
-      const minSec = getRuleValue(rules as any, "minTradeDurationSec");
-      const held = t.openedAt ? (Date.now() - new Date(t.openedAt).getTime()) / 1000 : 0;
-      if (minSec > 0 && held < minSec) {
-        setMsg(`Min hold ${minSec}s — abhi ${Math.floor(held)}s hue.`);
+    const heldSec = t.openedAt ? (Date.now() - new Date(t.openedAt).getTime()) / 1000 : 0;
+
+    if (isRuleEnabled(rules as any, "minScalpingHoldSec")) {
+      const minSec = getRuleValue(rules as any, "minScalpingHoldSec");
+      if (minSec > 0 && heldSec < minSec) {
+        void triggerBreach(`Min scalping hold ${minSec}s violated`);
         return;
       }
     }
+    if (isRuleEnabled(rules as any, "minTradeDurationSec")) {
+      const minSec = getRuleValue(rules as any, "minTradeDurationSec");
+      if (minSec > 0 && heldSec < minSec) {
+        void triggerBreach(`Min trade duration ${minSec}s violated`);
+        return;
+      }
+    }
+
     const px = prices[t.symbol] || livePrice || t.entryPrice;
     const sp = specFor(t.symbol);
     let pnlUsd = calcPositionPnl(t.side, Number(t.lotSize), Number(t.entryPrice), px, sp.contractSize, Number(t.swap || 0));
@@ -660,7 +713,7 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
               <div>Contract Size: <span className="text-white font-mono">{spec.contractSize}</span></div>
               <div>Notional: <span className="text-white font-mono">${((livePrice || 0) * (lot || 0) * spec.contractSize).toFixed(2)}</span></div>
               <div>Margin ({leverage}x): <span className="text-amber-300">Rs.{marginPreview}</span></div>
-              <div className="text-[10px] text-slate-500">PnL = price move × lot × contract size; Stop-out margin level ≤ 50%</div>
+              <div className="text-[10px] text-slate-500">Active rule hit = direct BREACH</div>
             </div>
 
             <button type="button" disabled={!canTrade} onClick={placeOrder}
@@ -675,4 +728,3 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
     </div>
   );
 }
-
