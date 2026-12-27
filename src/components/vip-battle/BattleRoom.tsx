@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { VipBattleRow, VipParticipantRow } from "./types";
 import { TraderDashboard } from "./TraderDashboard";
 import { SpectatorRankBoard } from "./SpectatorRankBoard";
+import { BattleResultSummary } from "./BattleResultSummary";
 
 interface Props {
   battle: VipBattleRow;
@@ -11,6 +12,7 @@ interface Props {
   onBack: () => void;
   onBreach?: () => void;
   onUserClick?: (bpId: string) => void;
+  isAdmin?: boolean;
 }
 
 function fmtTime(sec: number) {
@@ -21,7 +23,7 @@ function fmtTime(sec: number) {
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
 }
 
-export function BattleRoom({ battle, participant, onBack, onBreach, onUserClick }: Props) {
+export function BattleRoom({ battle, participant, onBack, onBreach, onUserClick, isAdmin }: Props) {
   const isTrader = participant.role === "TRADER";
   const breached = participant.status === "BREACHED";
   const [tick, setTick] = useState(0);
@@ -64,6 +66,8 @@ export function BattleRoom({ battle, participant, onBack, onBreach, onUserClick 
         </div>
       </div>
 
+      {["ENDED", "ARCHIVED"].includes(battle.status) && <BattleResultSummary battle={battle} />}
+
       {breached && (
         <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300 font-bold">
           🚫 BREACHED: {participant.breach_reason || "Rule violation"} — trading disabled, rank bottom.
@@ -73,8 +77,9 @@ export function BattleRoom({ battle, participant, onBack, onBreach, onUserClick 
       {isTrader ? (
         <TraderDashboard battle={battle} participant={participant} onBreach={onBreach} onUserClick={onUserClick} />
       ) : (
-        <SpectatorRankBoard battle={battle} userId={participant.user_id} nickname={participant.nickname} onUserClick={onUserClick} />
+        <SpectatorRankBoard battle={battle} userId={participant.user_id} nickname={participant.nickname} onUserClick={onUserClick} isAdmin={isAdmin} />
       )}
     </div>
   );
 }
+

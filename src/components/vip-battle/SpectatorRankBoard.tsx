@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { vipFetch, type VipBattleRow } from "./types";
 import { ChatPanel } from "./ChatPanel";
 
@@ -27,14 +27,17 @@ interface Props {
   userId: string;
   nickname: string;
   onUserClick?: (bpId: string) => void;
+  isAdmin?: boolean;
 }
 
-export function SpectatorRankBoard({ battle, userId, nickname, onUserClick }: Props) {
+export function SpectatorRankBoard({ battle, userId, nickname, onUserClick, isAdmin }: Props) {
   const [ranks, setRanks] = useState<RankRow[]>([]);
   const [selected, setSelected] = useState<RankRow | null>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
+  const prevRanksRef = useRef<Record<string, number>>({});
+  const [deltas, setDeltas] = useState<Record<string, number>>({});
 
   const isLocked = ["ENDED", "ARCHIVED", "CANCELLED"].includes(battle.status);
 
@@ -55,6 +58,33 @@ export function SpectatorRankBoard({ battle, userId, nickname, onUserClick }: Pr
     const t = setInterval(load, 1000);
     return () => clearInterval(t);
   }, [battle.id, isLocked]);
+
+  useEffect(() => {
+    if (ranks.length === 0) return;
+    const newDeltas: Record<string, number> = {};
+    let hasChange = false;
+    for (const r of ranks) {
+      const prev = prevRanksRef.current[r.user_id];
+      if (prev && prev !== r.rank) {
+        newDeltas[r.user_id] = prev - r.rank;
+        hasChange = true;
+      }
+    }
+    const next: Record<string, number> = {};
+    for (const r of ranks) next[r.user_id] = r.rank;
+    prevRanksRef.current = next;
+    if (hasChange) {
+      setDeltas(newDeltas);
+      setTimeout(() => setDeltas({}), 3000);
+    }
+  }, [ranks]);
+
+  async function handleKick(targetUserId: string) {
+    if (!isAdmin) return;
+    if (!confirm(`Kick ${targetUserId} from battle?`)) return;
+    const r = await vipFetch(`/api/vip-battle/${battle.id}/participants`, { method: "DELETE", body: { userId: targetUserId } });
+    if (r.ok) await load();
+  }
 
   useEffect(() => {
     if (isLocked) return;
@@ -116,6 +146,11 @@ export function SpectatorRankBoard({ battle, userId, nickname, onUserClick }: Pr
                   >
                     <span className="flex items-center gap-2 min-w-0">
                       <span className={`rounded-lg px-2 py-0.5 font-mono text-[11px] font-extrabold ${medal}`}>#{r.rank}</span>
+                      {deltas[r.user_id] && (
+                        <span className={`text-[10px] font-extrabold ${deltas[r.user_id] > 0 ? "text-emerald-400" : "text-rose-400"}`}>
+                          {deltas[r.user_id] > 0 ? `↑${deltas[r.user_id]}` : `↓${Math.abs(deltas[r.user_id])}`}
+                        </span>
+                      )}
                       <button
                         type="button"
                         onClick={(e) => { e.stopPropagation(); onUserClick?.(r.user_id); }}
@@ -133,6 +168,15 @@ export function SpectatorRankBoard({ battle, userId, nickname, onUserClick }: Pr
                       <span className={`font-bold ${up ? "text-emerald-400" : "text-rose-400"}`}>
                         {up ? "+" : ""}{r.pnlPct}%
                       </span>
+                      {isAdmin && r.status !== "REFUNDED" && (
+                        <button
+                          type="button"
+                          onClick={(e) => { e.stopPropagation(); void handleKick(r.user_id); }}
+                          className="rounded bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white"
+                        >
+                          Kick
+                        </button>
+                      )}
                     </span>
                   </div>
                 );
@@ -213,3 +257,4 @@ export function SpectatorRankBoard({ battle, userId, nickname, onUserClick }: Pr
     </div>
   );
 }
+

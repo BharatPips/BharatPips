@@ -1,7 +1,7 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
 import {
   authenticate, getBattle, getParticipant, countSeats,
-  createParticipant, getJoinRequest, createJoinRequest,
+  createParticipant, getJoinRequest, createJoinRequest, adjustBp, getServiceClient,
 } from "@/lib/vip-battle/db";
 import { verifyPasscode } from "@/lib/vip-battle/security";
 
@@ -48,12 +48,32 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       return NextResponse.json({ ok: true, status: "PENDING", request, role });
     }
 
-    const participant = await createParticipant({
-      battle_id: id, user_id: auth.userId!, nickname, role, entry_fee_paid: fee,
-    });
+    // Auto-join: insert participant first (atomic via unique), then deduct fee
+    let participant;
+    try {
+      participant = await createParticipant({
+        battle_id: id, user_id: auth.userId!, nickname, role, entry_fee_paid: fee,
+      });
+    } catch (e) {
+      return NextResponse.json({ ok: false, error: "Already joined" }, { status: 409 });
+    }
+
+    if (fee > 0) {
+      const adj = await adjustBp(auth.userId!, -fee, `VIP Battle entry: ${battle.title}`);
+      if (!adj.ok) {
+        // Rollback participant
+        try {
+          const sb = getServiceClient();
+          await sb.from("vip_battle_participants").delete().eq("battle_id", id).eq("user_id", auth.userId!);
+        } catch {}
+        return NextResponse.json({ ok: false, error: adj.error || `Insufficient BP (need ${fee})` }, { status: 402 });
+      }
+    }
+
     return NextResponse.json({ ok: true, status: "JOINED", participant, role });
   } catch (e) {
     return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 500 });
   }
 }
+
 

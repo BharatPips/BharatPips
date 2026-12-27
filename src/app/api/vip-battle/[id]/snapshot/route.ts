@@ -1,5 +1,5 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
-import { authenticate, listSnapshots, saveSnapshots, listParticipants, logAudit, getBattle, getServiceClient } from "@/lib/vip-battle/db";
+import { authenticate, listSnapshots, saveSnapshots, listParticipants, logAudit, getBattle, getServiceClient, adjustBp, postChat } from "@/lib/vip-battle/db";
 
 export const dynamic = "force-dynamic";
 
@@ -19,11 +19,24 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const { id } = await params;
   const auth = await authenticate(req);
   if (!auth.ok) return NextResponse.json({ ok: false, error: auth.error }, { status: auth.status || 401 });
-  if (!auth.isAdmin) return NextResponse.json({ ok: false, error: "Admin only" }, { status: 403 });
 
   try {
     const battle = await getBattle(id);
     if (!battle) return NextResponse.json({ ok: false, error: "Battle not found" }, { status: 404 });
+
+    const existingSnaps = await listSnapshots(id);
+    const isFresh = existingSnaps.length === 0;
+
+    // Non-admin: allow only if battle ended/archived AND not yet settled
+    if (!auth.isAdmin) {
+      if (!["ENDED", "ARCHIVED"].includes(battle.status)) {
+        return NextResponse.json({ ok: false, error: "Admin only" }, { status: 403 });
+      }
+      if (!isFresh) {
+        return NextResponse.json({ ok: true, snapshots: existingSnaps }, { headers: { "Cache-Control": "no-store" } });
+      }
+    }
+
     const participants = await listParticipants(id);
     const traders = participants.filter((p) => p.role === "TRADER" && p.status !== "REFUNDED");
 
@@ -73,10 +86,35 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     }));
 
     await saveSnapshots(id, snapRows);
-    await logAudit({ battle_id: id, admin_id: auth.userId!, action: "SETTLE" });
+
+    // Prize payout (only once, based on audit log)
+    if (isFresh && battle.entry_fee_bp > 0 && snapRows.length > 0) {
+      const { data: existingPrize } = await sb.from("vip_battle_audit_log").select("id").eq("battle_id", id).eq("action", "PRIZE_PAID").limit(1);
+      if (!existingPrize || existingPrize.length === 0) {
+        const winner = snapRows.find((r) => r.rank === 1 && r.role === "TRADER");
+        if (winner) {
+          const pool = battle.entry_fee_bp * traders.length;
+          if (pool > 0) {
+            const adj = await adjustBp(winner.user_id, pool, `VIP Battle prize: ${battle.title}`);
+            if (adj.ok) {
+              await postChat({
+                battle_id: id,
+                user_id: "SYSTEM",
+                nickname: "System",
+                role: "ADMIN",
+                message: `🏆 Winner ${winner.user_id} wins ${pool} BP prize!`,
+                is_system: true,
+              });
+              await logAudit({ battle_id: id, admin_id: "SYSTEM", action: "PRIZE_PAID", details: { winner: winner.user_id, amount: pool, traders: traders.length } });
+            }
+          }
+        }
+      }
+    }
+
+    await logAudit({ battle_id: id, admin_id: auth.userId || "SYSTEM", action: "SETTLE" });
     return NextResponse.json({ ok: true, snapshots: snapRows });
   } catch (e) {
     return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 500 });
   }
 }
-

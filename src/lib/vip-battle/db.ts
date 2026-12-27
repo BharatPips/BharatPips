@@ -501,3 +501,20 @@ export async function listMyParticipations(userId: string): Promise<VipParticipa
 }
 
 
+
+export async function adjustBp(userId: string, deltaBp: number, reason: string): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const sb = getServiceClient();
+    const { data: prof, error: fetchErr } = await sb.from("profiles").select("user_id, bp_balance").ilike("user_id", userId).maybeSingle();
+    if (fetchErr) return { ok: false, error: fetchErr.message };
+    if (!prof) return { ok: false, error: `Profile not found for ${userId}` };
+    const current = Number(prof.bp_balance || 0);
+    const next = current + deltaBp;
+    if (next < 0) return { ok: false, error: `Insufficient BP (need ${Math.abs(deltaBp)}, have ${current})` };
+    const { error: updErr } = await sb.from("profiles").update({ bp_balance: next }).ilike("user_id", userId);
+    if (updErr) return { ok: false, error: updErr.message };
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}

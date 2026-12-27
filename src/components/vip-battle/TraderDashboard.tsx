@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import LightweightTradingChart from "@/components/LightweightTradingChart";
 import { MARKET_SYMBOLS, fetchHistoricalCandles, calcPositionPnl, type TimeframeKey, type CandleBar } from "@/data/marketFeed";
 import { computeTradeMargin, DEFAULT_USD_INR } from "@/lib/tradingEngine";
-import { isRuleEnabled, getRuleValue } from "@/lib/vip-battle/rules";
+import { isRuleEnabled, getRuleValue, VIP_RULE_METAS } from "@/lib/vip-battle/rules";
 import type { VipBattleRow, VipParticipantRow } from "./types";
 import { vipFetch } from "./types";
 import { ChatPanel } from "./ChatPanel";
@@ -68,6 +68,8 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
   const recentOrderTimesRef = useRef<number[]>([]);
 
   const breached = participant.status === "BREACHED" || localBreached;
+  const rules = (battle.rules_json || {}) as Record<string, { enabled?: boolean; value?: number }>;
+  const activeRulesList = VIP_RULE_METAS.filter((m) => rules[m.key]?.enabled);
   const spec = useMemo(() => specFor(symbol), [symbol]);
   const leverage = Number(battle.leverage) || 100;
 
@@ -648,15 +650,34 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
             </button>
             {showHistory && (
               <div className="mt-2 space-y-1">
-                {closedTrades.length === 0 ? <div className="text-slate-500">Koi closed trade nahi.</div> : closedTrades.slice(0, 50).map((t) => (
-                  <div key={t.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950 px-2 py-1">
-                    <span>
-                      <span className={t.side === "BUY" ? "text-emerald-400" : "text-rose-400"}>{t.side}</span>{" "}
-                      {t.symbol} {t.lotSize} @ {t.entryPrice} → {t.exitPrice} <span className="text-slate-500">({t.reason})</span>
-                    </span>
-                    <span className={Number(t.realizedPnlInr) >= 0 ? "text-emerald-400" : "text-rose-400"}>Rs.{t.realizedPnlInr}</span>
-                  </div>
-                ))}
+                {closedTrades.length === 0 ? <div className="text-slate-500">Koi closed trade nahi.</div> : closedTrades.slice(0, 50).map((t) => {
+                  const opened = t.openedAt ? new Date(t.openedAt) : null;
+                  const closed = t.closedAt ? new Date(t.closedAt) : null;
+                  const holdSec = opened && closed ? Math.max(0, Math.floor((closed.getTime() - opened.getTime()) / 1000)) : 0;
+                  const holdStr = holdSec >= 3600
+                    ? `${Math.floor(holdSec / 3600)}h ${Math.floor((holdSec % 3600) / 60)}m`
+                    : holdSec >= 60
+                    ? `${Math.floor(holdSec / 60)}m ${holdSec % 60}s`
+                    : `${holdSec}s`;
+                  return (
+                    <div key={t.id} className="rounded-lg border border-slate-800 bg-slate-950 px-2 py-1.5 space-y-0.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span>
+                          <span className={t.side === "BUY" ? "text-emerald-400 font-bold" : "text-rose-400 font-bold"}>{t.side}</span>{" "}
+                          <span className="text-white">{t.symbol}</span>{" "}
+                          <span className="text-slate-400">{t.lotSize} lot</span>{" "}
+                          {t.sl ? <span className="text-rose-300 text-[10px]">SL:{t.sl}</span> : null}{" "}
+                          {t.tp ? <span className="text-emerald-300 text-[10px]">TP:{t.tp}</span> : null}
+                          <span className="ml-1 text-[10px] text-slate-500">({t.reason})</span>
+                        </span>
+                        <span className={Number(t.realizedPnlInr) >= 0 ? "text-emerald-400 font-bold" : "text-rose-400 font-bold"}>Rs.{t.realizedPnlInr}</span>
+                      </div>
+                      <div className="text-[10px] text-slate-500">
+                        {t.entryPrice} → {t.exitPrice} · Open: {opened?.toLocaleTimeString() || "—"} · Close: {closed?.toLocaleTimeString() || "—"} · Hold: {holdStr}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -676,8 +697,8 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
               </div>
             )}
             {!breached && !isTimeUp && battle.status !== "LIVE" && (
-              <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-2 py-1 text-rose-300">
-                {battle.status === "LOBBY" ? "Waiting for admin to START battle." : `Trading disabled — status: ${battle.status}`}
+              <div className={battle.status === "PAUSED" ? "rounded-lg border-2 border-amber-400/60 bg-amber-400/15 px-3 py-2 text-center font-extrabold text-amber-200" : "rounded-lg border border-rose-500/40 bg-rose-500/10 px-2 py-1 text-rose-300"}>
+                {battle.status === "LOBBY" ? "Waiting for admin to START battle." : battle.status === "PAUSED" ? "⏸ BATTLE PAUSED — Timer frozen. Admin resume karega." : `Trading disabled — status: ${battle.status}`}
               </div>
             )}
             {msg && <div className="rounded-lg border border-amber-400/30 bg-amber-500/10 px-2 py-1 text-amber-200">{msg}</div>}
@@ -722,9 +743,33 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
             </button>
           </div>
 
+          {activeRulesList.length > 0 && (
+            <div className="rounded-2xl border border-amber-400/30 bg-[#0e1524] p-3 space-y-1.5">
+              <div className="font-bold text-amber-300">📜 Active Rules ({activeRulesList.length}/23)</div>
+              <div className="space-y-1 max-h-64 overflow-y-auto">
+                {activeRulesList.map((meta) => {
+                  const st = rules[meta.key];
+                  return (
+                    <div key={meta.key} className="rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-2 py-1 text-[10px]">
+                      <div className="flex items-center justify-between gap-2 font-bold text-emerald-200">
+                        <span>{meta.label}</span>
+                        {meta.hasValue && st?.value
+                          ? <span className="font-mono text-white">{st.value}{meta.unit}</span>
+                          : <span className="text-[9px] text-emerald-300/70">ON</span>}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="text-[10px] text-slate-500 pt-1 border-t border-slate-800">Rule hit = direct BREACH</div>
+            </div>
+          )}
+
           <ChatPanel battleId={battle.id} userId={userId} nickname={nickname} onUserClick={onUserClick} />
         </div>
       </div>
     </div>
   );
 }
+
+
