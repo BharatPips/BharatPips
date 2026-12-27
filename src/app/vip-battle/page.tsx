@@ -51,11 +51,13 @@ export default function VipBattlePage({ currentUserId, currentUserEmail }: Props
 
   useEffect(() => {
     (async () => {
-      const a = await getVipAuth();
-      const isAdmin = isVipOwnerAdmin(a.userId, a.email);
-      setAuth({ ...a, isAdmin });
+      const a = await getVipAuth(currentUserId, currentUserEmail);
+      const finalUid = a.userId || currentUserId || "";
+      const finalEmail = a.email || currentUserEmail || "";
+      const isAdmin = isVipOwnerAdmin(finalUid, finalEmail);
+      setAuth({ ...a, userId: finalUid, email: finalEmail, isAdmin });
     })();
-  }, []);
+  }, [currentUserId, currentUserEmail]);
 
   const autoEndRef = useRef<Set<string>>(new Set());
 
@@ -116,10 +118,10 @@ export default function VipBattlePage({ currentUserId, currentUserEmail }: Props
     } finally { setBusy(false); }
   }
 
-  async function handleJoinSubmit(target: VipBattleRow, input: { nickname: string; passcode: string }) {
+  async function handleJoinSubmit(target: VipBattleRow, input: { userId?: string; nickname: string; passcode: string }) {
     setJoinBusy(true);
     try {
-      const r = await vipFetch<{ status?: string; role?: string; participant?: VipParticipantRow }>(`/api/vip-battle/${target.id}/join`, { method: "POST", body: input });
+      const r = await vipFetch<{ status?: string; role?: string; participant?: VipParticipantRow }>(`/api/vip-battle/${target.id}/join`, { method: "POST", body: { ...input, userId: input.userId || auth.userId } });
       if (!r.ok) { setStatusMsg(r.error || "Join failed"); return; }
       const data = r.data;
       setStatusMsg(`Join: ${data?.status || "ok"}${data?.role ? ` as ${data.role}` : ""}`);
@@ -131,10 +133,10 @@ export default function VipBattlePage({ currentUserId, currentUserEmail }: Props
     } finally { setJoinBusy(false); }
   }
 
-  async function handleJoinByPasscode(battleId: string, nickname: string, passcode: string) {
+  async function handleJoinByPasscode(battleId: string, nickname: string, passcode: string, uid?: string) {
     const b = battles.find((x) => x.id === battleId);
     if (!b) return;
-    await handleJoinSubmit(b, { nickname, passcode });
+    await handleJoinSubmit(b, { userId: uid, nickname, passcode });
   }
 
   async function handleReview(requestId: string, decision: "APPROVED" | "REJECTED") {
@@ -267,7 +269,7 @@ export default function VipBattlePage({ currentUserId, currentUserEmail }: Props
             />
           )}
           {userTab === "PASSCODE" && (
-            <JoinByPasscode battles={battles} userId={auth.userId} defaultNickname={auth.userId} onSubmit={handleJoinByPasscode} busy={busy} />
+            <JoinByPasscode battles={battles} userId={auth.userId} defaultNickname={auth.userId} onSubmit={(battleId, nickname, passcode, uid) => handleJoinByPasscode(battleId, nickname, passcode, uid)} busy={busy} />
           )}
           {userTab === "LEADERBOARD" && <Leaderboard battles={battles} />}
         </>

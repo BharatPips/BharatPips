@@ -7,13 +7,14 @@ interface Props {
   battles: VipBattleRow[];
   userId: string;
   defaultNickname: string;
-  onSubmit: (battleId: string, nickname: string, passcode: string) => void;
+  onSubmit: (battleId: string, nickname: string, passcode: string, userId?: string) => void;
   busy?: boolean;
 }
 
 export function JoinByPasscode({ battles, userId, defaultNickname, onSubmit, busy }: Props) {
   const [battleId, setBattleId] = useState("");
-  const [nickname, setNickname] = useState(defaultNickname || userId);
+  const [uid, setUid] = useState(userId || "");
+  const [nickname, setNickname] = useState(defaultNickname || userId || "");
   const [passcode, setPasscode] = useState("");
 
   const active = battles.filter((b) => b.status === "LOBBY" || b.status === "LIVE");
@@ -31,18 +32,18 @@ export function JoinByPasscode({ battles, userId, defaultNickname, onSubmit, bus
         </select>
       </div>
       <div className="space-y-1">
-        <label className="text-slate-400">User ID (locked)</label>
-        <input value={userId} readOnly className="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-slate-400" />
+        <label className="text-slate-400">User ID (BP*** editable)</label>
+        <input value={uid} onChange={(e) => setUid(e.target.value.toUpperCase())} placeholder="BP002" autoComplete="off" data-lpignore="true" className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white font-mono" />
       </div>
       <div className="space-y-1">
         <label className="text-slate-400">Nickname</label>
-        <input value={nickname} onChange={(e) => setNickname(e.target.value)} maxLength={40} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
+        <input value={nickname} onChange={(e) => setNickname(e.target.value)} maxLength={40} autoComplete="off" data-lpignore="true" className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
       </div>
       <div className="space-y-1">
         <label className="text-slate-400">Passcode</label>
-        <input value={passcode} onChange={(e) => setPasscode(e.target.value)} type="password" className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
+        <input value={passcode} onChange={(e) => setPasscode(e.target.value)} type="password" autoComplete="new-password" data-lpignore="true" className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
       </div>
-      <button type="button" disabled={busy || !battleId || !passcode.trim()} onClick={() => onSubmit(battleId, nickname.trim() || userId, passcode.trim())} className="rounded-xl bg-emerald-400 px-4 py-2 font-bold text-slate-950 disabled:opacity-50">
+      <button type="button" disabled={busy || !battleId || !passcode.trim() || !uid.trim()} onClick={() => onSubmit(battleId, nickname.trim() || uid.trim().toUpperCase(), passcode.trim(), uid.trim().toUpperCase())} className="rounded-xl bg-emerald-400 px-4 py-2 font-bold text-slate-950 disabled:opacity-50">
         {busy ? "Joining..." : "Join"}
       </button>
     </div>

@@ -109,7 +109,7 @@ function extractBpIdFromStorage(): string {
   return "";
 }
 
-export async function getVipAuth(): Promise<VipAuthInfo> {
+export async function getVipAuth(propUserId?: string, propEmail?: string): Promise<VipAuthInfo> {
   let token = "";
   let userId = "";
   let email = "";
@@ -130,10 +130,33 @@ export async function getVipAuth(): Promise<VipAuthInfo> {
       }
     }
   } catch {}
+
+  if (!email) email = String(propEmail || localStorage.getItem("bp_current_email") || "").trim().toLowerCase();
+
   if (!userId || userId.includes("-")) userId = extractBpIdFromStorage();
-  if (!userId && email && (email === "bharatpipsofficial@gmail.com" || email.startsWith("admin@"))) userId = "BP001";
-  if (!userId) userId = (localStorage.getItem("bp_current_user_id") || "").trim().toUpperCase();
-  if (!email) email = (localStorage.getItem("bp_current_email") || "").trim().toLowerCase();
+  if (!userId && propUserId && !String(propUserId).includes("-")) {
+    userId = String(propUserId).trim().toUpperCase();
+  }
+
+  // Profile lookup by email (DB se BP*** ID resolve)
+  if ((!userId || userId.includes("-")) && email) {
+    try {
+      const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+      const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+      if (url && key) {
+        const res = await fetch(
+          `${url}/rest/v1/profiles?email=ilike.${encodeURIComponent(email)}&select=user_id&limit=1`,
+          { headers: { apikey: key, Authorization: `Bearer ${key}` }, cache: "no-store" }
+        );
+        const rows = await res.json();
+        const dbUid = String(rows?.[0]?.user_id || "").trim().toUpperCase();
+        if (dbUid && /^BP\d+$/i.test(dbUid)) userId = dbUid;
+      }
+    } catch {}
+  }
+
+  if (!userId && email === "bharatpipsofficial@gmail.com") userId = "BP001";
+
   const { isVipOwnerAdmin } = await import("@/lib/vip-battle/auth");
   return {
     userId,

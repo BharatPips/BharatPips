@@ -6,13 +6,14 @@ interface Props {
   battleTitle: string;
   userId: string;
   defaultNickname: string;
-  onSubmit: (input: { nickname: string; passcode: string }) => void;
+  onSubmit: (input: { userId: string; nickname: string; passcode: string }) => void;
   onClose: () => void;
   busy?: boolean;
 }
 
 export function JoinModal({ battleTitle, userId, defaultNickname, onSubmit, onClose, busy }: Props) {
-  const [nickname, setNickname] = useState(defaultNickname || userId);
+  const [uid, setUid] = useState(userId || "");
+  const [nickname, setNickname] = useState(defaultNickname || userId || "");
   const [passcode, setPasscode] = useState("");
 
   return (
@@ -24,23 +25,57 @@ export function JoinModal({ battleTitle, userId, defaultNickname, onSubmit, onCl
         </div>
 
         <div className="space-y-1">
-          <label className="text-slate-400">User ID (locked)</label>
-          <input value={userId} readOnly className="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-slate-400" />
+          <label className="text-slate-400">User ID (BP*** — Admin / Trader / Spectator)</label>
+          <input
+            value={uid}
+            onChange={(e) => setUid(e.target.value.toUpperCase())}
+            placeholder="BP002"
+            autoComplete="off"
+            data-lpignore="true"
+            spellCheck={false}
+            className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white font-mono"
+          />
+          <div className="text-[10px] text-slate-500">Apni BP ID edit kar sakte ho (3 roles / accounts test & access ke liye)</div>
         </div>
 
         <div className="space-y-1">
           <label className="text-slate-400">Nickname (battle me show hoga)</label>
-          <input value={nickname} onChange={(e) => setNickname(e.target.value)} maxLength={40} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
+          <input
+            value={nickname}
+            onChange={(e) => setNickname(e.target.value)}
+            maxLength={40}
+            autoComplete="off"
+            data-lpignore="true"
+            spellCheck={false}
+            className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+          />
         </div>
 
         <div className="space-y-1">
-          <label className="text-slate-400">Passcode (Trader ya Spectator)</label>
-          <input value={passcode} onChange={(e) => setPasscode(e.target.value)} type="password" autoFocus className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
+          <label className="text-slate-400">Passcode (Trader / Spectator)</label>
+          <input
+            value={passcode}
+            onChange={(e) => setPasscode(e.target.value)}
+            type="password"
+            autoComplete="new-password"
+            data-lpignore="true"
+            autoFocus
+            className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+          />
           <div className="text-[10px] text-slate-500">Passcode se role auto-detect hoga (TRADER / SPECTATOR)</div>
         </div>
 
         <div className="flex gap-2 pt-2">
-          <button type="button" disabled={busy || !passcode.trim()} onClick={() => onSubmit({ nickname: nickname.trim() || userId, passcode: passcode.trim() })} className="flex-1 rounded-xl bg-emerald-400 px-4 py-2 font-bold text-slate-950 disabled:opacity-50">
+          <button
+            type="button"
+            disabled={busy || !passcode.trim() || !uid.trim()}
+            onClick={() => onSubmit({
+              userId: uid.trim().toUpperCase(),
+              nickname: nickname.trim() || uid.trim().toUpperCase(),
+              passcode: passcode.trim(),
+            })}
+            className="flex-1 rounded-xl bg-emerald-400 px-4 py-2 font-bold text-slate-950 disabled:opacity-50"
+          >
             {busy ? "Joining..." : "Join"}
           </button>
           <button type="button" onClick={onClose} className="rounded-xl bg-slate-800 px-4 py-2 text-slate-300">Cancel</button>
