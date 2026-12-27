@@ -168,7 +168,7 @@ export default function VipBattlePage({ currentUserId, currentUserEmail }: Props
   if (spectatorBattle) {
     const liveSpecBattle = battles.find((x) => x.id === spectatorBattle.id) || spectatorBattle;
     return (
-      <div className="space-y-4 rounded-3xl border border-slate-800 bg-[#080c14] p-5 text-slate-200">
+      <div className="vip-terminal-bg space-y-4 rounded-3xl border border-amber-500/20 p-5 text-slate-200">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <button type="button" onClick={() => setSpectatorBattle(null)} className="rounded-lg bg-slate-800 px-2.5 py-1 text-xs text-slate-300">Back to Admin</button>
@@ -192,7 +192,7 @@ export default function VipBattlePage({ currentUserId, currentUserEmail }: Props
       myParticipations.find((p) => p.battle_id === activeRoom.battle.id && p.user_id === activeRoom.participant.user_id) ||
       activeRoom.participant;
     return (
-      <div className="space-y-4 rounded-3xl border border-slate-800 bg-[#080c14] p-5 text-slate-200">
+      <div className="vip-terminal-bg space-y-4 rounded-3xl border border-amber-500/20 p-5 text-slate-200">
         <BattleRoom
           battle={liveRoomBattle}
           participant={liveParticipant}
@@ -208,14 +208,14 @@ export default function VipBattlePage({ currentUserId, currentUserEmail }: Props
   }
 
   return (
-    <div className="space-y-4 rounded-3xl border border-slate-800 bg-[#080c14] p-5 text-slate-200">
+    <div className="vip-terminal-bg space-y-4 rounded-3xl border border-amber-500/20 p-5 text-slate-200">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-xl font-extrabold text-white">VIP Battles</h1>
+          <h1 className="vip-gold-text text-2xl font-black tracking-tight">VIP Battles</h1>
           <p className="text-xs text-slate-400">{auth.isAdmin ? "Admin command deck" : "Lobby, My Battles, Passcode, Leaderboard"}</p>
         </div>
         <div className="flex items-center gap-2">
-          <span className="rounded-lg bg-slate-900 px-2 py-1 font-mono text-[11px] text-amber-300">{auth.userId || "GUEST"}</span>
+          <span className="rounded-lg bg-slate-900 px-2 py-1 font-mono text-[11px] text-amber-300">{auth.userId || (auth.isAdmin ? "BP001" : "GUEST")}</span>
           {auth.isAdmin && <span className="rounded-lg bg-amber-400 px-2 py-1 text-[11px] font-bold text-slate-950">ADMIN</span>}
         </div>
       </div>
@@ -225,7 +225,7 @@ export default function VipBattlePage({ currentUserId, currentUserEmail }: Props
       {!auth.isAdmin && (
         <div className="flex flex-wrap gap-2">
           {(["LOBBY", "MY", "PASSCODE", "LEADERBOARD"] as UserTab[]).map((t) => (
-            <button key={t} type="button" onClick={() => setUserTab(t)} className={userTab === t ? "rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-bold text-slate-950" : "rounded-xl bg-slate-900 px-3 py-1.5 text-xs text-slate-300"}>
+            <button key={t} type="button" onClick={() => setUserTab(t)} className={`vip-tab ${userTab === t ? "vip-tab-active" : "vip-tab-idle"} rounded-xl px-3.5 py-1.5 text-xs transition-all`}>
               {t === "LOBBY" ? "Lobby" : t === "MY" ? "My Battles" : t === "PASSCODE" ? "Join by Passcode" : "Leaderboard"}
             </button>
           ))}
@@ -235,7 +235,7 @@ export default function VipBattlePage({ currentUserId, currentUserEmail }: Props
       {auth.isAdmin && (
         <div className="flex flex-wrap gap-2">
           {(["CREATE", "PENDING", "LIFECYCLE", "HISTORY", "ROTATE"] as AdminTab[]).map((t) => (
-            <button key={t} type="button" onClick={() => setAdminTab(t)} className={adminTab === t ? "rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-bold text-slate-950" : "rounded-xl bg-slate-900 px-3 py-1.5 text-xs text-slate-300"}>
+            <button key={t} type="button" onClick={() => setAdminTab(t)} className={`vip-tab ${adminTab === t ? "vip-tab-active" : "vip-tab-idle"} rounded-xl px-3.5 py-1.5 text-xs transition-all`}>
               {t === "CREATE" ? "Create Battle" : t === "PENDING" ? "Pending Requests" : t === "LIFECYCLE" ? "Lifecycle" : t === "HISTORY" ? "History" : "Rotate Pass"}
             </button>
           ))}
@@ -343,6 +343,8 @@ export default function VipBattlePage({ currentUserId, currentUserEmail }: Props
     </div>
   );
 }
+
+
 
 
 

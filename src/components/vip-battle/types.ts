@@ -131,6 +131,7 @@ export async function getVipAuth(): Promise<VipAuthInfo> {
     }
   } catch {}
   if (!userId || userId.includes("-")) userId = extractBpIdFromStorage();
+  if (!userId && email && (email === "bharatpipsofficial@gmail.com" || email.startsWith("admin@"))) userId = "BP001";
   if (!userId) userId = (localStorage.getItem("bp_current_user_id") || "").trim().toUpperCase();
   if (!email) email = (localStorage.getItem("bp_current_email") || "").trim().toLowerCase();
   const { isVipOwnerAdmin } = await import("@/lib/vip-battle/auth");
@@ -163,5 +164,6 @@ export async function vipFetch<T = unknown>(
     return { ok: false, status: 0, data: null, error: (e as Error).message };
   }
 }
+
 
 

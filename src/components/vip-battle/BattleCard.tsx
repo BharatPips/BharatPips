@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 import { Trophy, Timer } from "lucide-react";
 import type { VipBattleRow, VipParticipantRow } from "./types";
 
@@ -28,7 +28,7 @@ export function BattleCard({ battle: b, isAdmin, myParticipant, onSelect, onJoin
   const canJoin = !myParticipant && (b.status === "LOBBY" || b.status === "LIVE");
   const canSpectate = isAdmin && (b.status === "LOBBY" || b.status === "LIVE" || b.status === "PAUSED" || b.status === "LOCKING");
   return (
-    <div className="space-y-3 rounded-2xl border border-slate-800 bg-[#0d1320] p-4 text-xs">
+    <div className="vip-card space-y-3 rounded-2xl p-4 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="space-y-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -36,7 +36,7 @@ export function BattleCard({ battle: b, isAdmin, myParticipant, onSelect, onJoin
               {b.title}
             </button>
             <span className={`rounded-full px-2 py-0.5 font-mono text-[10px] ${STATUS_COLOR[b.status] || "bg-slate-800 text-slate-300"}`}>{b.status}</span>
-            <span className="rounded-full border border-slate-700 bg-slate-900 px-2 py-0.5 font-mono text-[10px] text-emerald-300">{b.leverage}x</span>
+            <span className="vip-live-glow rounded-full border border-emerald-400/40 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-extrabold text-emerald-300">{b.leverage}x</span>
             <span className="rounded-full border border-slate-700 bg-slate-900 px-2 py-0.5 font-mono text-[10px] text-slate-300">{b.visibility}</span>
             {b.entry_fee_bp > 0 && (
               <>
@@ -61,7 +61,7 @@ export function BattleCard({ battle: b, isAdmin, myParticipant, onSelect, onJoin
               </span>
             )}
           </div>
-          <div className="text-[11px] text-slate-400">
+          <div className="trader-num text-[11px] text-slate-400">
             Capital: Rs.{b.starting_capital_inr.toLocaleString()} | Duration: {Math.round(b.duration_seconds / 60)}m | Seats: T {b.trader_seat_cap} / S {b.spectator_seat_cap}
           </div>
         </div>
@@ -100,4 +100,5 @@ export function BattleCard({ battle: b, isAdmin, myParticipant, onSelect, onJoin
     </div>
   );
 }
+
 
