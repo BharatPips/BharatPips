@@ -28,7 +28,14 @@ export async function POST(req: NextRequest) {
   const sbKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
   // Reverse hash: salt|status|udf5|udf4|udf3|udf2|udf1|email|firstname|productinfo|amount|txnid|key
-  if (receivedHash && salt) {
+  if (!salt) {
+    console.error("[payu-webhook] PAYU_MERCHANT_SALT missing — rejecting webhook");
+    return NextResponse.json({ error: "Payment config error" }, { status: 500 });
+  }
+  if (!receivedHash) {
+    return NextResponse.json({ error: "Missing hash" }, { status: 401 });
+  }
+  {
     const reverseStr = `${salt}|${data.status || ""}|||||${data.udf1 || ""}|${email}|${firstname}|${productinfo}|${amount}|${txnid}|${key}`;
     const expectedHash = crypto.createHash("sha512").update(reverseStr).digest("hex");
     if (receivedHash !== expectedHash) {
@@ -86,3 +93,4 @@ export async function POST(req: NextRequest) {
   }
   return NextResponse.json({ ok: true, txnid, status: status || "ignored" });
 }
+
