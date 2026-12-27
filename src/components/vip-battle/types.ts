@@ -92,6 +92,8 @@ export interface VipAuthInfo {
   token: string;
 }
 
+let cachedVipAuth: VipAuthInfo | null = null;
+
 function extractBpIdFromStorage(): string {
   try {
     const keys = ["bp_user_id", "currentUserId", "bp_current_user_id"];
@@ -158,25 +160,25 @@ export async function getVipAuth(propUserId?: string, propEmail?: string): Promi
   if (!userId && email === "bharatpipsofficial@gmail.com") userId = "BP001";
 
   const { isVipOwnerAdmin } = await import("@/lib/vip-battle/auth");
-  return {
-    userId,
-    email,
-    isAdmin: isVipOwnerAdmin(userId, email),
-    token,
-  };
+  const result = { userId, email, isAdmin: isVipOwnerAdmin(userId, email), token };
+  cachedVipAuth = result;
+  return result;
 }
 
 export async function vipFetch<T = unknown>(
   path: string,
   opts: { method?: string; body?: unknown; token?: string } = {}
 ): Promise<{ ok: boolean; status: number; data: T | null; error?: string }> {
-  const token = opts.token ?? (await getVipAuth()).token;
+  const auth = cachedVipAuth || (await getVipAuth());
+  const token = opts.token ?? auth.token;
   try {
     const res = await fetch(path, {
       method: opts.method || "GET",
       headers: {
         "Content-Type": "application/json",
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(auth.userId ? { "x-bp-user-id": auth.userId } : {}),
+        ...(auth.email ? { "x-bp-email": auth.email } : {}),
       },
       body: opts.body ? JSON.stringify(opts.body) : undefined,
       cache: "no-store",

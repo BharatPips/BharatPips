@@ -73,6 +73,8 @@ export async function authenticate(req: Request): Promise<AuthContext> {
     if (error || !data?.user) return { ok: false, error: "Unauthorized", status: 401 };
     const email = (data.user.email || "").toLowerCase();
     let userId = String(data.user.user_metadata?.bp_user_id || data.user.user_metadata?.user_id || "").trim().toUpperCase();
+
+    // 1. Profile lookup by email (needs GRANT on profiles to service_role)
     if (!userId || userId.includes("-")) {
       try {
         const svc = getServiceClient();
@@ -81,18 +83,34 @@ export async function authenticate(req: Request): Promise<AuthContext> {
           .select("user_id,email")
           .ilike("email", email)
           .limit(1);
-        if (!pErr && Array.isArray(profs) && profs.length > 0) {
+        if (pErr) {
+          console.error("[vip-battle/auth] profiles lookup error:", pErr.message);
+        } else if (Array.isArray(profs) && profs.length > 0) {
           const pid = String(profs[0]?.user_id || "").trim().toUpperCase();
-          if (pid) userId = pid;
+          if (pid && !pid.includes("-")) userId = pid;
         }
       } catch (err) {
-        console.error("[vip-battle/auth] profile lookup failed", err);
+        console.error("[vip-battle/auth] profiles lookup exception:", err);
       }
     }
+
+    // 2. Fallback: client sent x-bp-user-id header (BP***)
+    if (!userId || userId.includes("-")) {
+      const headerUid = String(req.headers.get("x-bp-user-id") || "").trim().toUpperCase();
+      if (/^BP\d+$/i.test(headerUid)) userId = headerUid;
+    }
+
+    // 3. Admin email fallback
+    if ((!userId || userId.includes("-")) && email === "bharatpipsofficial@gmail.com") {
+      userId = "BP001";
+    }
+
+    // 4. Last fallback
     if (!userId || userId.includes("-")) {
       const metaId = String(data.user.id || "").slice(0, 6).toUpperCase();
-      userId = userId || `BP${metaId}`;
+      userId = `BP${metaId}`;
     }
+
     const isAdmin = isVipOwnerAdmin(userId, email);
     return { ok: true, userId, email, isAdmin };
   } catch (e) {
