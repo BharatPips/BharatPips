@@ -35,6 +35,7 @@ export default function VipBattlePage({ currentUserId, currentUserEmail }: Props
   const [auth, setAuth] = useState({ userId: currentUserId || "", email: currentUserEmail || "", isAdmin: false, token: "" });
   const [battles, setBattles] = useState<VipBattleRow[]>([]);
   const [myParticipations, setMyParticipations] = useState<VipParticipantRow[]>([]);
+  const [myJoinRequests, setMyJoinRequests] = useState<VipJoinRequestRow[]>([]);
   const [requests, setRequests] = useState<VipJoinRequestRow[]>([]);
   const [userTab, setUserTab] = useState<UserTab>("LOBBY");
   const [adminTab, setAdminTab] = useState<AdminTab>("CREATE");
@@ -62,7 +63,7 @@ export default function VipBattlePage({ currentUserId, currentUserEmail }: Props
   const autoEndRef = useRef<Set<string>>(new Set());
 
   const loadAll = useCallback(async () => {
-    const bRes = await vipFetch<{ battles: VipBattleRow[]; myParticipations?: VipParticipantRow[] }>("/api/vip-battle");
+    const bRes = await vipFetch<{ battles: VipBattleRow[]; myParticipations?: VipParticipantRow[]; myJoinRequests?: VipJoinRequestRow[] }>("/api/vip-battle");
     if (bRes.ok && bRes.data?.battles) {
       setBattles(bRes.data.battles);
       for (const b of bRes.data.battles) {
@@ -251,6 +252,7 @@ export default function VipBattlePage({ currentUserId, currentUserEmail }: Props
               battles={battles}
               isAdmin={false}
               myParticipations={myParticipations}
+              myJoinRequests={myJoinRequests}
               userTab={userBattleTab}
               onUserTab={setUserBattleTab}
               onSelect={openBattleOrRoom}
@@ -264,6 +266,7 @@ export default function VipBattlePage({ currentUserId, currentUserEmail }: Props
             <MyBattles
               battles={battles}
               myParticipations={myParticipations}
+              myJoinRequests={myJoinRequests}
               onSelect={openBattleOrRoom}
               onEnterRoom={(b, p) => setActiveRoom({ battle: b, participant: p })}
             />
@@ -284,6 +287,7 @@ export default function VipBattlePage({ currentUserId, currentUserEmail }: Props
               battles={battles}
               isAdmin={true}
               myParticipations={myParticipations}
+              myJoinRequests={myJoinRequests}
               userTab="LIVE"
               onUserTab={() => {}}
               onSelect={setSelectedBattle}

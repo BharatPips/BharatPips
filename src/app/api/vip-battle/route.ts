@@ -1,5 +1,5 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
-import { authenticate, listBattles, createBattle, logAudit, listMyParticipations } from "@/lib/vip-battle/db";
+import { authenticate, listBattles, createBattle, logAudit, listMyParticipations, listJoinRequests } from "@/lib/vip-battle/db";
 import { hashPasscode } from "@/lib/vip-battle/security";
 import type { VipCreateBattleInput } from "@/lib/vip-battle/types";
 
@@ -12,7 +12,15 @@ export async function GET(req: NextRequest) {
   try {
     const battles = await listBattles({ isAdmin: Boolean(auth.isAdmin) });
     const myParticipations = auth.userId ? await listMyParticipations(auth.userId) : [];
-    return NextResponse.json({ ok: true, battles, myParticipations }, { headers: { "Cache-Control": "no-store" } });
+    let myJoinRequests: any[] = [];
+    if (auth.userId) {
+      try {
+        const sb = getServiceClient();
+        const { data: reqs } = await sb.from("vip_battle_join_requests").select("*").eq("user_id", auth.userId);
+        myJoinRequests = reqs || [];
+      } catch {}
+    }
+    return NextResponse.json({ ok: true, battles, myParticipations, myJoinRequests }, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 500 });
   }

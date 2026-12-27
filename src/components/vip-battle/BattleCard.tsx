@@ -1,11 +1,13 @@
 ﻿"use client";
+
 import { Trophy, Timer } from "lucide-react";
-import type { VipBattleRow, VipParticipantRow } from "./types";
+import type { VipBattleRow, VipParticipantRow, VipJoinRequestRow } from "./types";
 
 interface Props {
   battle: VipBattleRow;
   isAdmin: boolean;
   myParticipant?: VipParticipantRow | null;
+  myRequest?: VipJoinRequestRow | null;
   onSelect: (b: VipBattleRow) => void;
   onJoin: (b: VipBattleRow) => void;
   onEnterRoom?: (b: VipBattleRow, p: VipParticipantRow) => void;
@@ -24,9 +26,11 @@ const STATUS_COLOR: Record<string, string> = {
   CANCELLED: "bg-rose-900/40 text-rose-300",
 };
 
-export function BattleCard({ battle: b, isAdmin, myParticipant, onSelect, onJoin, onEnterRoom, onSpectate, onLifecycle, busy }: Props) {
-  const canJoin = !myParticipant && (b.status === "LOBBY" || b.status === "LIVE");
+export function BattleCard({ battle: b, isAdmin, myParticipant, myRequest, onSelect, onJoin, onEnterRoom, onSpectate, onLifecycle, busy }: Props) {
+  const pending = Boolean(myRequest && myRequest.status === "PENDING");
+  const canJoin = !myParticipant && !pending && (b.status === "LOBBY" || b.status === "LIVE");
   const canSpectate = isAdmin && (b.status === "LOBBY" || b.status === "LIVE" || b.status === "PAUSED" || b.status === "LOCKING");
+
   return (
     <div className="vip-card space-y-3 rounded-2xl p-4 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -41,7 +45,7 @@ export function BattleCard({ battle: b, isAdmin, myParticipant, onSelect, onJoin
             {b.entry_fee_bp > 0 && (
               <>
                 <span className="rounded-full border border-amber-400/40 bg-amber-400/10 px-2 py-0.5 font-mono text-[10px] text-amber-200">Entry: {b.entry_fee_bp} BP</span>
-                <span className="rounded-full border border-yellow-400/40 bg-yellow-400/15 px-2 py-0.5 font-mono text-[10px] text-yellow-200"><Trophy className="w-3 h-3" /> Pool: {(b.entry_fee_bp * b.trader_seat_cap).toLocaleString()} BP</span>
+                <span className="rounded-full border border-yellow-400/40 bg-yellow-400/15 px-2 py-0.5 font-mono text-[10px] text-yellow-200"><Trophy className="w-3 h-3 inline" /> Pool: {(b.entry_fee_bp * b.trader_seat_cap).toLocaleString()} BP</span>
               </>
             )}
             {b.status === "LIVE" && b.ends_at && (() => {
@@ -56,8 +60,13 @@ export function BattleCard({ battle: b, isAdmin, myParticipant, onSelect, onJoin
               );
             })()}
             {myParticipant && (
-              <span className={`rounded-full px-2 py-0.5 font-mono text-[10px] ${myParticipant.role === "TRADER" ? "bg-emerald-500/20 text-emerald-300" : "bg-sky-500/20 text-sky-300"}`}>
+              <span className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold ${myParticipant.role === "TRADER" ? "bg-emerald-500/20 text-emerald-300" : "bg-sky-500/20 text-sky-300"}`}>
                 JOINED as {myParticipant.role}
+              </span>
+            )}
+            {pending && !myParticipant && (
+              <span className="rounded-full border border-amber-400/50 bg-amber-400/15 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-200 animate-pulse">
+                PENDING APPROVAL
               </span>
             )}
           </div>
@@ -76,6 +85,11 @@ export function BattleCard({ battle: b, isAdmin, myParticipant, onSelect, onJoin
             <button type="button" onClick={() => onEnterRoom(b, myParticipant)} className="rounded-lg bg-emerald-400 px-3 py-1.5 font-bold text-slate-950">
               Enter Room
             </button>
+          )}
+          {pending && !myParticipant && (
+            <span className="rounded-lg border border-amber-400/40 bg-amber-400/10 px-3 py-1.5 font-bold text-amber-300 cursor-default">
+              Awaiting Admin
+            </span>
           )}
           {canJoin && (
             <button type="button" onClick={() => onJoin(b)} className="rounded-lg bg-amber-400 px-3 py-1.5 font-bold text-slate-950">Join</button>
@@ -100,5 +114,3 @@ export function BattleCard({ battle: b, isAdmin, myParticipant, onSelect, onJoin
     </div>
   );
 }
-
-

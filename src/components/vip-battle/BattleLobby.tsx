@@ -1,12 +1,13 @@
 ﻿"use client";
 
-import type { VipBattleRow, VipParticipantRow } from "./types";
+import type { VipBattleRow, VipParticipantRow, VipJoinRequestRow } from "./types";
 import { BattleCard } from "./BattleCard";
 
 interface Props {
   battles: VipBattleRow[];
   isAdmin: boolean;
   myParticipations: VipParticipantRow[];
+  myJoinRequests?: VipJoinRequestRow[];
   userTab: "LIVE" | "ENDED";
   onUserTab: (t: "LIVE" | "ENDED") => void;
   onSelect: (b: VipBattleRow) => void;
@@ -17,20 +18,25 @@ interface Props {
   busy?: boolean;
 }
 
-export function BattleLobby({ battles, isAdmin, myParticipations, userTab, onUserTab, onSelect, onJoin, onEnterRoom, onSpectate, onLifecycle, busy }: Props) {
+export function BattleLobby({ battles, isAdmin, myParticipations, myJoinRequests = [], userTab, onUserTab, onSelect, onJoin, onEnterRoom, onSpectate, onLifecycle, busy }: Props) {
   const live = battles.filter((b) => b.status !== "ENDED" && b.status !== "ARCHIVED" && b.status !== "CANCELLED");
   const ended = battles.filter((b) => b.status === "ENDED" || b.status === "ARCHIVED");
   const visible = isAdmin ? battles : userTab === "LIVE" ? live : ended;
+
   const pMap = new Map(myParticipations.map((p) => [p.battle_id, p]));
+  const rMap = new Map<string, VipJoinRequestRow>();
+  for (const r of myJoinRequests) {
+    if (r.status === "PENDING") rMap.set(r.battle_id, r);
+  }
 
   return (
     <div className="space-y-3">
       {!isAdmin && (
         <div className="flex gap-2">
-          <button type="button" onClick={() => onUserTab("LIVE")} className={userTab === "LIVE" ? "rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-bold text-slate-950" : "rounded-xl bg-slate-900 px-3 py-1.5 text-xs text-slate-300"}>
+          <button type="button" onClick={() => onUserTab("LIVE")} className={`vip-tab ${userTab === "LIVE" ? "vip-tab-active" : "vip-tab-idle"} rounded-xl px-3 py-1.5 text-xs`}>
             Available / Live ({live.length})
           </button>
-          <button type="button" onClick={() => onUserTab("ENDED")} className={userTab === "ENDED" ? "rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-bold text-slate-950" : "rounded-xl bg-slate-900 px-3 py-1.5 text-xs text-slate-300"}>
+          <button type="button" onClick={() => onUserTab("ENDED")} className={`vip-tab ${userTab === "ENDED" ? "vip-tab-active" : "vip-tab-idle"} rounded-xl px-3 py-1.5 text-xs`}>
             Ended ({ended.length})
           </button>
         </div>
@@ -46,6 +52,7 @@ export function BattleLobby({ battles, isAdmin, myParticipations, userTab, onUse
               battle={b}
               isAdmin={isAdmin}
               myParticipant={pMap.get(b.id) || null}
+              myRequest={rMap.get(b.id) || null}
               onSelect={onSelect}
               onJoin={onJoin}
               onEnterRoom={onEnterRoom}
