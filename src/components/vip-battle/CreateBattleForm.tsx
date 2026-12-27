@@ -45,6 +45,7 @@ export function CreateBattleForm({ busy, onCreate }: Props) {
   const [spectatorPass, setSpectatorPass] = useState("");
   const [symbols, setSymbols] = useState<string[]>(["XAUUSD", "BTCUSDT", "ETHUSDT", "EURUSD"]);
   const [rules, setRules] = useState<VipRulesMap>(() => createDefaultVipRules());
+  const [validationError, setValidationError] = useState<string | null>(null);
   const [ruleTab, setRuleTab] = useState<"ALL" | VipRuleMeta["category"]>("ALL");
 
   const activeCount = countActiveVipRules(rules);
@@ -63,6 +64,20 @@ export function CreateBattleForm({ busy, onCreate }: Props) {
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    setValidationError(null);
+    const invalidMeta = VIP_RULE_METAS.find((m) => {
+      const st = rules[m.key];
+      if (!st?.enabled || !m.hasValue) return false;
+      const val = Number(st.value);
+      if (!Number.isFinite(val)) return true;
+      if (typeof m.min === "number" && val < m.min) return true;
+      return false;
+    });
+    if (invalidMeta) {
+      const st = rules[invalidMeta.key];
+      setValidationError(`"${invalidMeta.label}" must be at least ${invalidMeta.min}${invalidMeta.unit || ""}.`);
+      return;
+    }
     onCreate({
       title: title.trim(),
       tier,
@@ -84,7 +99,7 @@ export function CreateBattleForm({ busy, onCreate }: Props) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4 rounded-2xl border border-amber-400/25 bg-[#0e1524] p-4 text-xs">
+    <form onSubmit={handleSubmit} noValidate className="space-y-4 rounded-2xl border border-amber-400/25 bg-[#0e1524] p-4 text-xs">
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
         <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Battle Title" className="sm:col-span-2 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
         <select value={visibility} onChange={(e) => setVisibility(e.target.value as "ADMIN" | "APP" | "BOTH")} className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white">
@@ -185,9 +200,7 @@ export function CreateBattleForm({ busy, onCreate }: Props) {
                     <input
                       type="number"
                       value={st?.value ?? meta.defaultValue}
-                      disabled={!on}
-                      step={meta.step || 1}
-                      min={meta.min || 0}
+                      disabled={!on} step="any"
                       onChange={(e) => updateRuleValue(meta.key, e.target.value)}
                       className={on
                         ? "w-24 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-right text-xs font-mono text-white"
@@ -201,6 +214,11 @@ export function CreateBattleForm({ busy, onCreate }: Props) {
         </div>
       </div>
 
+      {validationError && (
+        <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+          {validationError}
+        </div>
+      )}
       <button type="submit" disabled={busy} className="rounded-xl bg-gradient-to-r from-emerald-400 to-green-500 px-6 py-2.5 font-extrabold text-slate-950 disabled:opacity-50">
         {busy ? "Creating..." : "Create Battle"}
       </button>
