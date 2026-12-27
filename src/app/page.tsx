@@ -2805,7 +2805,7 @@ return (
                           </span>
                         </div>
                         <span className="font-mono text-xs text-slate-400">
-                          {isOpen ? "Ã¢Ë†â€™" : "+"}
+                          {isOpen ? "−" : "+"}
                         </span>
                       </button>
                       {isOpen && (
