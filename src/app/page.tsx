@@ -5,6 +5,7 @@ import { getActiveRuleLabels, type CompetitionRulesMap } from "@/lib/competition
 import { isRootAdminSession } from "@/lib/rootAdmin";
 import React, { useEffect, useState } from "react";
 import VipBattlePage from "@/app/vip-battle/page";
+import { LiveBio } from "@/components/LiveBio";
 import {
   Activity,
   Award,
@@ -1228,15 +1229,7 @@ return (
             <div className="p-3 rounded-xl bg-[#171e2e]/90 border border-[#242d40]">
               <div className="text-[10px] text-slate-400 mb-1 uppercase tracking-wider">Bio</div>
               <div className="text-[12px] text-slate-200 whitespace-pre-wrap leading-relaxed">
-                {(() => {
-                  const uid = String(inspectedTrader.userId || "").toUpperCase();
-                  let bio = "";
-                  try {
-                    const m = JSON.parse(localStorage.getItem("bp_user_bios") || "{}");
-                    bio = String(m?.[uid] || (inspectedTrader as any).bio || "").trim();
-                  } catch { bio = String((inspectedTrader as any).bio || "").trim(); }
-                  return bio || "No bio set.";
-                })()}
+                <LiveBio userId={String(inspectedTrader.userId || "").toUpperCase()} fallback={String((inspectedTrader as any).bio || "")} />
               </div>
             </div>
 
