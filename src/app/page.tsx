@@ -1225,6 +1225,21 @@ return (
               </button>
             </div>
 
+            <div className="p-3 rounded-xl bg-[#171e2e]/90 border border-[#242d40]">
+              <div className="text-[10px] text-slate-400 mb-1 uppercase tracking-wider">Bio</div>
+              <div className="text-[12px] text-slate-200 whitespace-pre-wrap leading-relaxed">
+                {(() => {
+                  const uid = String(inspectedTrader.userId || "").toUpperCase();
+                  let bio = "";
+                  try {
+                    const m = JSON.parse(localStorage.getItem("bp_user_bios") || "{}");
+                    bio = String(m?.[uid] || (inspectedTrader as any).bio || "").trim();
+                  } catch { bio = String((inspectedTrader as any).bio || "").trim(); }
+                  return bio || "No bio set.";
+                })()}
+              </div>
+            </div>
+
             <div className="grid grid-cols-3 gap-2 text-xs">
               <div className="p-3 rounded-xl bg-[#171e2e]/90 border border-[#242d40]">
                 <div className="text-[10px] text-slate-400">Record</div>
@@ -2873,7 +2888,7 @@ return (
                           >
                             <div className="flex items-center gap-3">
                               <span className="font-mono text-amber-400 w-9">#{idx + 1}</span>
-                              <span className="font-mono text-white">{row.user_id}</span>
+                              <button type="button" onClick={() => setInspectedUserId(String(row.user_id || "").toUpperCase())} className="font-mono text-white hover:text-amber-300 hover:underline cursor-pointer">{row.user_id}</button>
                               {isMe && (
                                 <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">
                                   You
@@ -3047,7 +3062,9 @@ return (
                       }`}
                     >
                       <div className="text-[10px] opacity-75 mb-0.5">
-                        {m.senderRole === "admin" ? rootAdminEmail : me.userId} • {m.timestamp}
+                        {m.senderRole === "admin" ? rootAdminEmail : (
+                          <button type="button" onClick={() => setInspectedUserId(String(me.userId || "").toUpperCase())} className="hover:text-amber-300 hover:underline cursor-pointer">{me.userId}</button>
+                        )} • {m.timestamp}
                       </div>
                       <div>{m.text}</div>
                     </div>
