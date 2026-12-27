@@ -29,7 +29,7 @@ const udf2Val = ""; const udf3Val = ""; const udf4Val = ""; const udf5Val = "";
 const hashStr = `${key}|${txnid}|${amount}|${productinfo}|${name}|${mail}|${udf1Val}|${udf2Val}|${udf3Val}|${udf4Val}|${udf5Val}||||||${salt}`;
     const hash = crypto.createHash("sha512").update(hashStr).digest("hex");
 
-    const actionUrl = "https://test.payu.in/_payment";
+    const actionUrl = process.env.PAYU_ENV === "production" ? "https://secure.payu.in/_payment" : "https://test.payu.in/_payment";
 
     const origin = req.nextUrl.origin;
 
@@ -81,3 +81,4 @@ const hashStr = `${key}|${txnid}|${amount}|${productinfo}|${name}|${mail}|${udf1
     return NextResponse.json({ error: err?.message || "Order create failed" }, { status: 500 });
   }
 }
+
