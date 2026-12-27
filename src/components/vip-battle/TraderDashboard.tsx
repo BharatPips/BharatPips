@@ -1,5 +1,5 @@
-﻿"use client";
-
+"use client";
+import { Timer } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import LightweightTradingChart from "@/components/LightweightTradingChart";
 import { MARKET_SYMBOLS, fetchHistoricalCandles, calcPositionPnl, type TimeframeKey, type CandleBar } from "@/data/marketFeed";
@@ -251,7 +251,7 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
   useEffect(() => {
     if (isTimeUp && openTrades.length > 0 && loaded) {
       closeAllPositions("TIMEOUT");
-      setMsg("<Timer className="w-3 h-3 inline" /> Time up — all open positions closed & locked.");
+      setMsg("Time up — all open positions closed & locked.");
     }
   }, [isTimeUp, openTrades.length, loaded]);
 

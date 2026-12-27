@@ -1,5 +1,5 @@
-﻿"use client";
-
+"use client";
+import { Timer } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { VipBattleRow, VipParticipantRow } from "./types";
 import { TraderDashboard } from "./TraderDashboard";

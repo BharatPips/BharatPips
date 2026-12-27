@@ -1,6 +1,5 @@
+"use client";
 import { Crown } from "lucide-react";
-﻿"use client";
-
 import { useEffect, useMemo, useRef, useState } from "react";
 import { vipFetch, type VipBattleRow } from "./types";
 import { ChatPanel } from "./ChatPanel";

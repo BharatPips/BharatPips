@@ -1,6 +1,5 @@
+"use client";
 import { Crown, Flag } from "lucide-react";
-﻿"use client";
-
 import { useEffect, useState } from "react";
 import type { VipBattleRow, VipSnapshotRow } from "./types";
 import { vipFetch } from "./types";

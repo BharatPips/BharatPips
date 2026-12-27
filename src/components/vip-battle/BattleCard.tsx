@@ -1,6 +1,5 @@
+"use client";
 import { Trophy, Timer } from "lucide-react";
-﻿"use client";
-
 import type { VipBattleRow, VipParticipantRow } from "./types";
 
 interface Props {
