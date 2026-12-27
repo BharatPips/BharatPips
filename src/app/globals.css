@@ -377,3 +377,50 @@ img, svg { -webkit-user-drag: none; user-select: none; }
   color: #34D399;
   animation: vip-pulse 1.8s infinite;
 }
+
+/* ============================================================
+   GLOBAL CARET / SELECTION FIX — No blinking cursor on UI
+   ============================================================ */
+
+/* Har jagah caret invisible by default */
+*:not(input):not(textarea):not(select):not([contenteditable="true"]):not([contenteditable=""]) {
+  caret-color: transparent !important;
+}
+
+/* UI elements pe text cursor / selection artifact band */
+button,
+a,
+[role="button"],
+.vip-tab,
+.vip-card,
+.ui-btn,
+.ui-chip,
+.vip-chip,
+.trader-num,
+[class*="rounded-full"],
+span,
+label,
+h1, h2, h3, h4, h5, h6 {
+  -webkit-user-select: none;
+  user-select: none;
+  caret-color: transparent !important;
+}
+
+/* Sirf real inputs me caret dikhe */
+input,
+textarea,
+select,
+[contenteditable="true"],
+[contenteditable=""] {
+  caret-color: #10B981 !important;
+  -webkit-user-select: text !important;
+  user-select: text !important;
+}
+
+/* Focus outline pe text-cursor jaisa artifact na aaye */
+button:focus,
+button:focus-visible,
+[role="button"]:focus,
+[role="button"]:focus-visible {
+  outline: none !important;
+}
