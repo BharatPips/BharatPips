@@ -1,3 +1,4 @@
+import { Crown, Flag } from "lucide-react";
 ﻿"use client";
 
 import { useEffect, useState } from "react";
@@ -24,7 +25,7 @@ export function BattleResultSummary({ battle }: Props) {
   if (snapshots.length === 0) {
     return (
       <div className="rounded-xl border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-xs text-amber-200 font-bold">
-        🏁 Battle ended — results pending settlement.
+        Battle ended — results pending settlement.
       </div>
     );
   }
@@ -40,13 +41,13 @@ export function BattleResultSummary({ battle }: Props) {
   return (
     <div className="rounded-2xl border border-amber-400/40 bg-gradient-to-b from-[#1a1408] via-[#121018] to-[#0a0d16] p-4 text-xs space-y-3 shadow-2xl">
       <div className="flex items-center justify-between">
-        <div className="font-extrabold text-amber-200 text-sm">🏁 Battle Result — {battle.title}</div>
+        <div className="font-extrabold text-amber-200 text-sm"><Flag className="w-4 h-4 inline" /> Battle Result — {battle.title}</div>
         <div className="rounded-full border border-rose-400/40 bg-rose-500/15 px-2 py-0.5 text-[10px] font-bold text-rose-300">FINAL LOCKED</div>
       </div>
 
       {winner && (
         <div className="rounded-xl border border-amber-400/60 bg-gradient-to-r from-amber-400/20 via-yellow-400/15 to-amber-400/20 px-4 py-3 text-center">
-          <div className="text-[10px] uppercase tracking-wider text-amber-300 font-extrabold">👑 CHAMPION</div>
+          <div className="text-[10px] uppercase tracking-wider text-amber-300 font-extrabold"><Crown className="w-4 h-4 inline" /> CHAMPION</div>
           <div className="text-lg font-extrabold text-white mt-1">#{winner.user_id} {winner.nickname}</div>
           <div className="text-xs text-amber-200 mt-1">
             Final Balance: <span className="font-bold">Rs.{Number(winner.final_balance || 0).toLocaleString()}</span>{" "}
@@ -64,14 +65,14 @@ export function BattleResultSummary({ battle }: Props) {
         <div className="grid grid-cols-2 gap-2">
           {second && (
             <div className="rounded-xl border border-slate-500/40 bg-slate-500/10 px-3 py-2">
-              <div className="text-[10px] uppercase tracking-wider text-slate-300 font-extrabold">🥈 Runner-up</div>
+              <div className="text-[10px] uppercase tracking-wider text-slate-300 font-extrabold">Runner-up</div>
               <div className="text-sm font-bold text-white mt-1">#{second.user_id} {second.nickname}</div>
               <div className="text-[11px] text-slate-300 mt-0.5">Rs.{Number(second.final_balance || 0).toLocaleString()}</div>
             </div>
           )}
           {third && (
             <div className="rounded-xl border border-amber-700/40 bg-amber-700/10 px-3 py-2">
-              <div className="text-[10px] uppercase tracking-wider text-amber-500 font-extrabold">🥉 Third</div>
+              <div className="text-[10px] uppercase tracking-wider text-amber-500 font-extrabold">Third</div>
               <div className="text-sm font-bold text-white mt-1">#{third.user_id} {third.nickname}</div>
               <div className="text-[11px] text-slate-300 mt-0.5">Rs.{Number(third.final_balance || 0).toLocaleString()}</div>
             </div>

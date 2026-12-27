@@ -1,3 +1,4 @@
+import { Crown } from "lucide-react";
 ﻿"use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -116,10 +117,10 @@ export function SpectatorRankBoard({ battle, userId, nickname, onUserClick, isAd
         <div className="lg:col-span-2 rounded-2xl border border-amber-400/25 bg-gradient-to-b from-[#0e1526] to-[#090d17] p-3 shadow-lg">
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2 font-extrabold text-amber-300">
-              <span>👑 Live VIP Rank Board</span>
+              <span>Live Rank Board</span>
               {isLocked && (
                 <span className="rounded-full border border-rose-400/40 bg-rose-500/15 px-2 py-0.5 text-[10px] font-bold text-rose-300">
-                  🔒 FINAL LOCKED
+                  FINAL LOCKED
                 </span>
               )}
             </div>

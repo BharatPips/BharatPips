@@ -1,3 +1,4 @@
+import { Trophy, Timer } from "lucide-react";
 ﻿"use client";
 
 import type { VipBattleRow, VipParticipantRow } from "./types";
@@ -41,7 +42,7 @@ export function BattleCard({ battle: b, isAdmin, myParticipant, onSelect, onJoin
             {b.entry_fee_bp > 0 && (
               <>
                 <span className="rounded-full border border-amber-400/40 bg-amber-400/10 px-2 py-0.5 font-mono text-[10px] text-amber-200">Entry: {b.entry_fee_bp} BP</span>
-                <span className="rounded-full border border-yellow-400/40 bg-yellow-400/15 px-2 py-0.5 font-mono text-[10px] text-yellow-200">🏆 Pool: {(b.entry_fee_bp * b.trader_seat_cap).toLocaleString()} BP</span>
+                <span className="rounded-full border border-yellow-400/40 bg-yellow-400/15 px-2 py-0.5 font-mono text-[10px] text-yellow-200"><Trophy className="w-3 h-3" /> Pool: {(b.entry_fee_bp * b.trader_seat_cap).toLocaleString()} BP</span>
               </>
             )}
             {b.status === "LIVE" && b.ends_at && (() => {
@@ -51,7 +52,7 @@ export function BattleCard({ battle: b, isAdmin, myParticipant, onSelect, onJoin
               const s = rem % 60;
               return (
                 <span className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold ${rem <= 300 ? "bg-rose-500/20 text-rose-300 border border-rose-500/40 animate-pulse" : "bg-slate-900 border border-slate-700 text-white"}`}>
-                  ⏱ {String(h).padStart(2, "0")}:{String(m).padStart(2, "0")}:{String(s).padStart(2, "0")}
+                  <Timer className="w-3 h-3 inline" /> {String(h).padStart(2, "0")}:{String(m).padStart(2, "0")}:{String(s).padStart(2, "0")}
                 </span>
               );
             })()}

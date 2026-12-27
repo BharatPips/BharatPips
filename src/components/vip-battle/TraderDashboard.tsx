@@ -236,7 +236,7 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
     if (breachRef.current || breached) return;
     breachRef.current = true;
     setLocalBreached(true);
-    setMsg(`🚫 BREACHED: ${reason}`);
+    setMsg(`BREACHED: ${reason}`);
     closeAllPositions("BREACH");
     try {
       await vipFetch(`/api/vip-battle/${battle.id}/breach`, {
@@ -251,7 +251,7 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
   useEffect(() => {
     if (isTimeUp && openTrades.length > 0 && loaded) {
       closeAllPositions("TIMEOUT");
-      setMsg("⏱ Time up — all open positions closed & locked.");
+      setMsg("<Timer className="w-3 h-3 inline" /> Time up — all open positions closed & locked.");
     }
   }, [isTimeUp, openTrades.length, loaded]);
 
@@ -693,12 +693,12 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
             )}
             {isTimeUp && !breached && (
               <div className="rounded-lg border border-amber-400/40 bg-amber-500/15 px-2 py-1.5 text-amber-200 font-bold">
-                ⏱ TIME UP — Trading Locked. Final Rank Locked.
+                <Timer className="w-3 h-3 inline" /> TIME UP — Trading Locked. Final Rank Locked.
               </div>
             )}
             {!breached && !isTimeUp && battle.status !== "LIVE" && (
               <div className={battle.status === "PAUSED" ? "rounded-lg border-2 border-amber-400/60 bg-amber-400/15 px-3 py-2 text-center font-extrabold text-amber-200" : "rounded-lg border border-rose-500/40 bg-rose-500/10 px-2 py-1 text-rose-300"}>
-                {battle.status === "LOBBY" ? "Waiting for admin to START battle." : battle.status === "PAUSED" ? "⏸ BATTLE PAUSED — Timer frozen. Admin resume karega." : `Trading disabled — status: ${battle.status}`}
+                {battle.status === "LOBBY" ? "Waiting for admin to START battle." : battle.status === "PAUSED" ? "BATTLE PAUSED — Timer frozen. Admin resume karega." : `Trading disabled — status: ${battle.status}`}
               </div>
             )}
             {msg && <div className="rounded-lg border border-amber-400/30 bg-amber-500/10 px-2 py-1 text-amber-200">{msg}</div>}
@@ -745,7 +745,7 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
 
           {activeRulesList.length > 0 && (
             <div className="rounded-2xl border border-amber-400/30 bg-[#0e1524] p-3 space-y-1.5">
-              <div className="font-bold text-amber-300">📜 Active Rules ({activeRulesList.length}/23)</div>
+              <div className="font-bold text-amber-300">Active Rules ({activeRulesList.length}/23)</div>
               <div className="space-y-1 max-h-64 overflow-y-auto">
                 {activeRulesList.map((meta) => {
                   const st = rules[meta.key];

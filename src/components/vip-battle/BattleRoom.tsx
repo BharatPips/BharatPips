@@ -52,7 +52,7 @@ export function BattleRoom({ battle, participant, onBack, onBreach, onUserClick,
           <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-2 py-0.5 font-mono text-[10px] text-amber-300">{battle.status}</span>
           <span className="rounded-full border border-emerald-400/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] text-emerald-300">{battle.leverage}x</span>
           <span className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold ${urgent ? "bg-rose-500/20 text-rose-300 animate-pulse border border-rose-500/40" : "bg-slate-900 border border-slate-700 text-white"}`}>
-            ⏱ {fmtTime(remainingSec)}
+            <Timer className="w-3 h-3 inline" /> {fmtTime(remainingSec)}
           </span>
           <span className={`rounded-full px-2 py-0.5 font-mono text-[10px] ${isTrader ? "bg-emerald-500/20 text-emerald-300" : "bg-sky-500/20 text-sky-300"}`}>
             {participant.role}
@@ -70,7 +70,7 @@ export function BattleRoom({ battle, participant, onBack, onBreach, onUserClick,
 
       {breached && (
         <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300 font-bold">
-          🚫 BREACHED: {participant.breach_reason || "Rule violation"} — trading disabled, rank bottom.
+          BREACHED: {participant.breach_reason || "Rule violation"} — trading disabled, rank bottom.
         </div>
       )}
 
