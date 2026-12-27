@@ -266,8 +266,7 @@ export default function VipBattlePage({ currentUserId, currentUserEmail }: Props
             <MyBattles
               battles={battles}
               myParticipations={myParticipations}
-              myJoinRequests={myJoinRequests}
-              onSelect={openBattleOrRoom}
+onSelect={openBattleOrRoom}
               onEnterRoom={(b, p) => setActiveRoom({ battle: b, participant: p })}
             />
           )}

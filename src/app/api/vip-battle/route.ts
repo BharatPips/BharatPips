@@ -1,5 +1,5 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
-import { authenticate, listBattles, createBattle, logAudit, listMyParticipations, listJoinRequests } from "@/lib/vip-battle/db";
+import { authenticate, listBattles, createBattle, logAudit, listMyParticipations, listJoinRequests, getServiceClient } from "@/lib/vip-battle/db";
 import { hashPasscode } from "@/lib/vip-battle/security";
 import type { VipCreateBattleInput } from "@/lib/vip-battle/types";
 
