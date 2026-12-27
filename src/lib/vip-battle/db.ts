@@ -76,9 +76,18 @@ export async function authenticate(req: Request): Promise<AuthContext> {
     if (!userId || userId.includes("-")) {
       try {
         const svc = getServiceClient();
-        const { data: prof } = await svc.from("profiles").select("user_id,email").ilike("email", email).maybeSingle();
-        if (prof?.user_id) userId = String(prof.user_id).trim().toUpperCase();
-      } catch {}
+        const { data: profs, error: pErr } = await svc
+          .from("profiles")
+          .select("user_id,email")
+          .ilike("email", email)
+          .limit(1);
+        if (!pErr && Array.isArray(profs) && profs.length > 0) {
+          const pid = String(profs[0]?.user_id || "").trim().toUpperCase();
+          if (pid) userId = pid;
+        }
+      } catch (err) {
+        console.error("[vip-battle/auth] profile lookup failed", err);
+      }
     }
     if (!userId || userId.includes("-")) {
       const metaId = String(data.user.id || "").slice(0, 6).toUpperCase();
@@ -106,19 +115,20 @@ export async function listBattles(opts: {
   let q = sb.from("vip_battles").select("*").order("created_at", { ascending: false });
 
   if (!opts.isAdmin) {
-    // Non-admin: only APP/BOTH visibility battles
     q = q.in("visibility", ["APP", "BOTH"]);
-    // Post-end visibility filter: only BOTH ended battles
-    q = q.or(`status.neq.ENDED,post_end_visibility.eq.BOTH`);
   }
-
   if (opts.visibility) {
     q = q.eq("visibility", opts.visibility);
   }
 
   const { data, error } = await q;
   if (error) throw new Error(error.message);
-  return (data || []) as VipBattle[];
+
+  let rows = (data || []) as VipBattle[];
+  if (!opts.isAdmin) {
+    rows = rows.filter((b) => b.status !== "ENDED" && b.status !== "ARCHIVED");
+  }
+  return rows;
 }
 
 export async function getBattle(id: string): Promise<VipBattle | null> {

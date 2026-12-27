@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
         myJoinRequests = reqs || [];
       } catch {}
     }
-    return NextResponse.json({ ok: true, battles, myParticipations, myJoinRequests }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ ok: true, battles, myParticipations, myJoinRequests, debugAuth: { userId: auth.userId, email: auth.email, isAdmin: auth.isAdmin } }, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 500 });
   }

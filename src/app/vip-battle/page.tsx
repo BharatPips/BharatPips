@@ -78,6 +78,7 @@ export default function VipBattlePage({ currentUserId, currentUserEmail }: Props
       }
     }
     if (bRes.ok && Array.isArray(bRes.data?.myParticipations)) setMyParticipations(bRes.data.myParticipations);
+    if (bRes.ok && Array.isArray(bRes.data?.myJoinRequests)) setMyJoinRequests(bRes.data.myJoinRequests);
   }, [auth.isAdmin]);
 
   useEffect(() => {
