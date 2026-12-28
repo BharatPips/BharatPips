@@ -121,10 +121,39 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
           setPrices((p) => ({ ...p, [mySymbol]: last.close }));
         }
       }
-    }, 2000);
+    }, 1000);
 
     return () => { alive = false; clearInterval(t); };
   }, [symbol, tf]);
+
+  // Background fetch for allowed symbols (non-active) so PnL/SL/TP stay live
+  useEffect(() => {
+    const nonActive = symbols.filter((s) => s !== symbol);
+    if (nonActive.length === 0) return;
+    let alive = true;
+    const fetchBg = async () => {
+      try {
+        const results = await Promise.all(
+          nonActive.map(async (sym) => {
+            const c = await fetchHistoricalCandles(sym, tf, 5);
+            const last = c[c.length - 1];
+            return { sym, price: last?.close ?? 0 };
+          })
+        );
+        if (!alive) return;
+        const updates: Record<string, number> = {};
+        for (const r of results) {
+          if (r.price > 0) updates[r.sym] = r.price;
+        }
+        if (Object.keys(updates).length > 0) {
+          setPrices((p) => ({ ...p, ...updates }));
+        }
+      } catch {}
+    };
+    fetchBg();
+    const t = setInterval(fetchBg, 2000);
+    return () => { alive = false; clearInterval(t); };
+  }, [symbol, tf, symbols.join(",")]);
 
   useEffect(() => {
     const t = setInterval(() => {
@@ -207,7 +236,7 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
     let realized = realizedPnlInr;
     const newClosed = [...closedTrades];
     for (const t of openTrades) {
-      const px = prices[t.symbol] || livePrice || t.entryPrice;
+      const px = prices[t.symbol] || t.entryPrice;
       const sp = specFor(t.symbol);
       let pnlUsd = calcPositionPnl(t.side, Number(t.lotSize), Number(t.entryPrice), px, sp.contractSize, Number(t.swap || 0));
       let pnlInr = Number((pnlUsd * DEFAULT_USD_INR).toFixed(2));
@@ -355,10 +384,11 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
 
   // SL/TP auto-close
   useEffect(() => {
-    if (!livePrice || openTrades.length === 0 || breached) return;
+    if (openTrades.length === 0 || breached) return;
     const toClose: any[] = [];
     for (const t of openTrades) {
-      const px = prices[t.symbol] || livePrice;
+      const px = prices[t.symbol];
+      if (!px || px <= 0) continue;
       if (t.sl && t.sl > 0) {
         if (t.side === "BUY" && px <= t.sl) toClose.push({ ...t, exitPrice: t.sl, reason: "SL" });
         if (t.side === "SELL" && px >= t.sl) toClose.push({ ...t, exitPrice: t.sl, reason: "SL" });
@@ -397,7 +427,7 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
     setBalance(bal);
     setRealizedPnlInr(realized);
     setMsg(`Auto-closed ${toClose.length} trade(s) on SL/TP`);
-  }, [livePrice, prices, openTrades, balance, realizedPnlInr, closedTrades, breached]);
+  }, [prices, openTrades, balance, realizedPnlInr, closedTrades, breached]);
 
   function placeOrder() {
     if (breached) { void triggerBreach("Trading while breached"); return; }
@@ -523,7 +553,7 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
       }
     }
 
-    const px = prices[t.symbol] || livePrice || t.entryPrice;
+    const px = prices[t.symbol] || t.entryPrice;
     const sp = specFor(t.symbol);
     let pnlUsd = calcPositionPnl(t.side, Number(t.lotSize), Number(t.entryPrice), px, sp.contractSize, Number(t.swap || 0));
     let pnlInr = Number((pnlUsd * DEFAULT_USD_INR).toFixed(2));
