@@ -16,7 +16,7 @@ interface Props {
   onUserClick?: (bpId: string) => void;
 }
 
-const SYNTHETIC = ["XAUUSD", "EURUSD", "GBPUSD", "US30"];
+const SYNTHETIC: string[] = [];
 const todayStr = () => new Date().toDateString();
 const fmtTime = (sec: number) => {
   const s = Math.max(0, Math.floor(sec));

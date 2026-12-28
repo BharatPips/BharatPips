@@ -96,14 +96,44 @@ export function generateFallbackCandles(symbol: string, tf: TimeframeKey, count 
   return out;
 }
 
+export async function fetchBiquoteCandles(
+  symbol: string,
+  tf: TimeframeKey,
+  limit = 300
+): Promise<CandleBar[]> {
+  try {
+    const res = await fetch(
+      `/api/market/${encodeURIComponent(symbol)}?interval=${encodeURIComponent(tf)}&limit=${limit}`,
+      { cache: "no-store" }
+    );
+    if (!res.ok) return [];
+    const data = await res.json();
+    if (!data?.ok || !Array.isArray(data.candles)) return [];
+    return data.candles.map((c: any) => ({
+      time: Number(c.time),
+      open: Number(c.open),
+      high: Number(c.high),
+      low: Number(c.low),
+      close: Number(c.close),
+      volume: Number(c.volume ?? 0),
+    }));
+  } catch {
+    return [];
+  }
+}
+
 export async function fetchHistoricalCandles(
   symbol: string,
   tf: TimeframeKey,
   limit = 2000
 ): Promise<CandleBar[]> {
-  const clampedLimit = Math.max(100, Math.min(2000, limit));
+  const clampedLimit = Math.max(50, Math.min(1000, limit));
   const binanceSymbol = symbol === "BTCUSD" ? "BTCUSDT" : symbol === "ETHUSD" ? "ETHUSDT" : symbol;
-  if (["XAUUSD", "EURUSD", "GBPUSD", "US30"].includes(symbol)) {
+
+  const biquoteSymbols = ["XAUUSD", "EURUSD", "GBPUSD", "US30"];
+  if (biquoteSymbols.includes(symbol)) {
+    const biq = await fetchBiquoteCandles(symbol, tf, clampedLimit);
+    if (biq.length > 0) return biq;
     return generateFallbackCandles(symbol, tf, clampedLimit);
   }
   const interval = TF_BINANCE_INTERVAL[tf];
