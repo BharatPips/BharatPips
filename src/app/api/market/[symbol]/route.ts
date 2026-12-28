@@ -6,7 +6,7 @@ const BIQUOTE_BASE = "https://biquote.io";
 
 // Tiny in-memory cache (1s) to avoid hammering biquote on every client poll
 const cache = new Map<string, { ts: number; data: any }>();
-const CACHE_MS = 1000;
+const CACHE_MS = 250;
 
 export async function GET(
   req: NextRequest,

@@ -8,6 +8,7 @@ import { isRuleEnabled, getRuleValue, VIP_RULE_METAS } from "@/lib/vip-battle/ru
 import type { VipBattleRow, VipParticipantRow } from "./types";
 import { vipFetch } from "./types";
 import { ChatPanel } from "./ChatPanel";
+import { useBinanceWS } from "@/hooks/useBinanceWS";
 
 interface Props {
   battle: VipBattleRow;
@@ -41,6 +42,8 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
   const symbols = battle.allowed_symbols?.length ? battle.allowed_symbols : ["BTCUSDT", "ETHUSDT", "XAUUSD"];
 
   const [symbol, setSymbol] = useState(symbols[0] || "BTCUSDT");
+  const symbolRef = useRef(symbol);
+  useEffect(() => { symbolRef.current = symbol; }, [symbol]);
   const [tf, setTf] = useState<TimeframeKey>("1m");
   const [candles, setCandles] = useState<CandleBar[]>([]);
   const [livePrice, setLivePrice] = useState<number>(0);
@@ -121,7 +124,7 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
           setPrices((p) => ({ ...p, [mySymbol]: last.close }));
         }
       }
-    }, 1000);
+    }, 500);
 
     return () => { alive = false; clearInterval(t); };
   }, [symbol, tf]);
@@ -151,7 +154,7 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
       } catch {}
     };
     fetchBg();
-    const t = setInterval(fetchBg, 2000);
+    const t = setInterval(fetchBg, 1000);
     return () => { alive = false; clearInterval(t); };
   }, [symbol, tf, symbols.join(",")]);
 
@@ -578,6 +581,14 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
   const chartPositions = openTrades.map((t) => ({
     id: t.id, side: t.side, entryPrice: t.entryPrice, price: prices[t.symbol] || livePrice, lot: t.lotSize,
   }));
+  useBinanceWS(symbols, (sym, price) => {
+    setPrices((prev) => ({ ...prev, [sym]: price }));
+    if (sym === symbolRef.current) {
+      setLivePrice(price);
+      anchorRef.current = price;
+    }
+  });
+
   const marginPreview = Number((computeTradeMargin(livePrice || 0, lot || 0, leverage, spec.contractSize) * DEFAULT_USD_INR).toFixed(2));
   const marginLevelPct = account.usedMargin > 0 ? Number(((account.equity / account.usedMargin) * 100).toFixed(1)) : null;
 
