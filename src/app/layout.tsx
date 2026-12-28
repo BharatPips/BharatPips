@@ -17,9 +17,9 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   icons: {
-    icon: [{ url: "/icon.png?v=2", type: "image/png" }, { url: "/logo.png?v=2", type: "image/png" }],
-    apple: [{ url: "/apple-icon.png?v=2", type: "image/png" }],
-    shortcut: ["/icon.png?v=2"],
+    icon: [{ url: "/bp-mark.png?v=4", type: "image/png" }, { url: "/icon.png?v=4", type: "image/png" }],
+    apple: [{ url: "/apple-icon.png?v=4", type: "image/png" }],
+    shortcut: ["/favicon.ico?v=4"],
   },
   title: "BharatPips",
   description: "Trading competitions, battles, and live market terminal.",
