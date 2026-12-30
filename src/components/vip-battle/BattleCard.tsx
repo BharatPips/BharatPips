@@ -71,7 +71,7 @@ export function BattleCard({ battle: b, isAdmin, myParticipant, myRequest, onSel
             )}
           </div>
           <div className="trader-num text-[11px] text-slate-400">
-            Capital: Rs.{b.starting_capital_inr.toLocaleString()} | Duration: {Math.round(b.duration_seconds / 60)}m | Seats: T {b.trader_seat_cap} / S {b.spectator_seat_cap}
+            Capital: ${Number(b.starting_capital_inr).toLocaleString(undefined, { maximumFractionDigits: 2 })} | Duration: {Math.round(b.duration_seconds / 60)}m | Seats: T {b.trader_seat_cap} / S {b.spectator_seat_cap}
           </div>
         </div>
 

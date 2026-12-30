@@ -37,7 +37,7 @@ export function BattleDetailModal({ battle: b, onClose, isAdmin }: Props) {
 
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px]">
           <div className="rounded-lg border border-slate-800 bg-slate-950 px-2 py-1.5">Status: <span className="text-amber-300">{b.status}</span></div>
-          <div className="rounded-lg border border-slate-800 bg-slate-950 px-2 py-1.5">Capital: <span className="text-white">Rs.{b.starting_capital_inr.toLocaleString()}</span></div>
+          <div className="rounded-lg border border-slate-800 bg-slate-950 px-2 py-1.5">Capital: <span className="text-white">${Number(b.starting_capital_inr).toLocaleString(undefined, { maximumFractionDigits: 2 })}</span></div>
           <div className="rounded-lg border border-slate-800 bg-slate-950 px-2 py-1.5">Leverage: <span className="text-emerald-300">{b.leverage}x</span></div>
           <div className="rounded-lg border border-slate-800 bg-slate-950 px-2 py-1.5">Duration: <span className="text-white">{Math.round(b.duration_seconds / 60)}m</span></div>
           <div className="rounded-lg border border-slate-800 bg-slate-950 px-2 py-1.5">Trader seats: <span className="text-white">{b.trader_seat_cap}</span></div>

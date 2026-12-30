@@ -33,7 +33,7 @@ export function CreateBattleForm({ busy, onCreate }: Props) {
   const [tier, setTier] = useState<"BEGINNER" | "PRO" | "ELITE">("PRO");
   const [mode, setMode] = useState<"SIMPLE" | "PRO_DD">("PRO_DD");
   const [visibility, setVisibility] = useState<"ADMIN" | "APP" | "BOTH">("BOTH");
-  const [capital, setCapital] = useState(100000);
+  const [capital, setCapital] = useState(1000);
   const [leverage, setLeverage] = useState(100);
   const [durationMin, setDurationMin] = useState(120);
   const [traderCap, setTraderCap] = useState(25);
@@ -115,7 +115,7 @@ export function CreateBattleForm({ busy, onCreate }: Props) {
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-        <label className="space-y-1"><span className="text-slate-400">Capital (INR)</span><input type="number" value={capital} onChange={(e) => setCapital(Number(e.target.value))} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" /></label>
+        <label className="space-y-1"><span className="text-slate-400">Capital (USD)</span><input type="number" value={capital} onChange={(e) => setCapital(Number(e.target.value))} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" /></label>
         <label className="space-y-1"><span className="text-slate-400">Leverage</span><input type="number" min={1} max={2000} value={leverage} onChange={(e) => setLeverage(Number(e.target.value))} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" /></label>
         <label className="space-y-1"><span className="text-slate-400">Duration (Min)</span><input type="number" min={1} value={durationMin} onChange={(e) => setDurationMin(Number(e.target.value))} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" /></label>
         <label className="space-y-1"><span className="text-slate-400">Trader Seats</span><input type="number" min={1} value={traderCap} onChange={(e) => setTraderCap(Number(e.target.value))} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" /></label>

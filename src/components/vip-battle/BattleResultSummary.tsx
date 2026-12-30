@@ -49,9 +49,9 @@ export function BattleResultSummary({ battle }: Props) {
           <div className="text-[10px] uppercase tracking-wider text-amber-300 font-extrabold"><Crown className="w-4 h-4 inline" /> CHAMPION</div>
           <div className="text-lg font-extrabold text-white mt-1">#{winner.user_id} {winner.nickname}</div>
           <div className="text-xs text-amber-200 mt-1">
-            Final Balance: <span className="font-bold">Rs.{Number(winner.final_balance || 0).toLocaleString()}</span>{" "}
+            Final Balance: <span className="font-bold font-mono">${Number(winner.final_balance || 0).toFixed(2)}</span>{" "}
             <span className={Number(winner.pnl) >= 0 ? "text-emerald-400" : "text-rose-400"}>
-              ({Number(winner.pnl) >= 0 ? "+" : ""}Rs.{Number(winner.pnl).toLocaleString()})
+              ({Number(winner.pnl) >= 0 ? "+" : ""}${Number(winner.pnl).toFixed(2)})
             </span>
           </div>
           {prizePool > 0 && (
@@ -66,14 +66,14 @@ export function BattleResultSummary({ battle }: Props) {
             <div className="rounded-xl border border-slate-500/40 bg-slate-500/10 px-3 py-2">
               <div className="text-[10px] uppercase tracking-wider text-slate-300 font-extrabold">Runner-up</div>
               <div className="text-sm font-bold text-white mt-1">#{second.user_id} {second.nickname}</div>
-              <div className="text-[11px] text-slate-300 mt-0.5">Rs.{Number(second.final_balance || 0).toLocaleString()}</div>
+              <div className="text-[11px] text-slate-300 mt-0.5">${Number(second.final_balance || 0).toFixed(2)}</div>
             </div>
           )}
           {third && (
             <div className="rounded-xl border border-amber-700/40 bg-amber-700/10 px-3 py-2">
               <div className="text-[10px] uppercase tracking-wider text-amber-500 font-extrabold">Third</div>
               <div className="text-sm font-bold text-white mt-1">#{third.user_id} {third.nickname}</div>
-              <div className="text-[11px] text-slate-300 mt-0.5">Rs.{Number(third.final_balance || 0).toLocaleString()}</div>
+              <div className="text-[11px] text-slate-300 mt-0.5">${Number(third.final_balance || 0).toFixed(2)}</div>
             </div>
           )}
         </div>
@@ -91,7 +91,7 @@ export function BattleResultSummary({ battle }: Props) {
         <div className="rounded-lg border border-slate-800 bg-slate-950/80 p-2 text-center">
           <div className="text-[10px] text-slate-400">Total PnL</div>
           <div className={`font-bold ${totalPnl >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
-            {totalPnl >= 0 ? "+" : ""}Rs.{totalPnl.toLocaleString()}
+            {totalPnl >= 0 ? "+" : ""}${totalPnl.toFixed(2)}
           </div>
         </div>
       </div>

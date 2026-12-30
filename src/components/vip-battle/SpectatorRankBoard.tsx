@@ -164,7 +164,7 @@ export function SpectatorRankBoard({ battle, userId, nickname, onUserClick, isAd
                       )}
                     </span>
                     <span className="flex items-center gap-3">
-                      <span className="text-slate-400">Eq: <span className="text-white font-mono">Rs.{r.equity.toLocaleString()}</span></span>
+                      <span className="text-slate-400">Eq: <span className="text-white font-mono">${Number(r.equity).toFixed(2)}</span></span>
                       <span className={`font-bold ${up ? "text-emerald-400" : "text-rose-400"}`}>
                         {up ? "+" : ""}{r.pnlPct}%
                       </span>
@@ -215,11 +215,11 @@ export function SpectatorRankBoard({ battle, userId, nickname, onUserClick, isAd
             <div className="grid grid-cols-2 gap-2">
               <div className="rounded-lg border border-slate-800 bg-slate-950 p-2">
                 <div className="text-slate-400 text-[10px]">Equity</div>
-                <div className="text-white font-bold">Rs.{selected.equity.toLocaleString()}</div>
+                <div className="text-white font-bold">${Number(selected.equity).toFixed(2)}</div>
               </div>
               <div className="rounded-lg border border-slate-800 bg-slate-950 p-2">
                 <div className="text-slate-400 text-[10px]">Balance</div>
-                <div className="text-white font-bold">Rs.{selected.balance.toLocaleString()}</div>
+                <div className="text-white font-bold">${Number(selected.balance).toFixed(2)}</div>
               </div>
               <div className="rounded-lg border border-slate-800 bg-slate-950 p-2">
                 <div className="text-slate-400 text-[10px]">PnL %</div>

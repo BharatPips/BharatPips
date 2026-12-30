@@ -31,7 +31,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       if (uid) stateMap[uid] = r.value || {};
     }
 
-    const defaultCap = Number(battle.starting_capital_inr) || 100000;
+    const defaultCap = Number(battle.starting_capital_inr) || 1000;
 
     const ranks = traders.map((t) => {
       const st = stateMap[t.user_id] || {};

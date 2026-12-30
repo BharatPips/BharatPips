@@ -1,14 +1,15 @@
-"use client";
-import { Timer } from "lucide-react";
+﻿"use client";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import LightweightTradingChart from "@/components/LightweightTradingChart";
 import { MARKET_SYMBOLS, fetchHistoricalCandles, calcPositionPnl, type TimeframeKey, type CandleBar } from "@/data/marketFeed";
-import { computeTradeMargin, DEFAULT_USD_INR } from "@/lib/tradingEngine";
+import { computeTradeMargin } from "@/lib/tradingEngine";
 import { isRuleEnabled, getRuleValue, VIP_RULE_METAS } from "@/lib/vip-battle/rules";
 import type { VipBattleRow, VipParticipantRow } from "./types";
 import { vipFetch } from "./types";
 import { ChatPanel } from "./ChatPanel";
 import { useBinanceWS } from "@/hooks/useBinanceWS";
+import { ModifyTradeModal } from "./ModifyTradeModal";
 
 interface Props {
   battle: VipBattleRow;
@@ -42,18 +43,16 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
   const symbols = battle.allowed_symbols?.length ? battle.allowed_symbols : ["BTCUSDT", "ETHUSDT", "XAUUSD"];
 
   const [symbol, setSymbol] = useState(symbols[0] || "BTCUSDT");
-  const symbolRef = useRef(symbol);
-  useEffect(() => { symbolRef.current = symbol; }, [symbol]);
   const [tf, setTf] = useState<TimeframeKey>("1m");
   const [candles, setCandles] = useState<CandleBar[]>([]);
   const [livePrice, setLivePrice] = useState<number>(0);
   const [prices, setPrices] = useState<Record<string, number>>({});
 
-  const [balance, setBalance] = useState<number>(Number(battle.starting_capital_inr) || 100000);
+  const [balance, setBalance] = useState<number>(Number(battle.starting_capital_inr) || 1000);
   const [realizedPnlInr, setRealizedPnlInr] = useState<number>(0);
   const [openTrades, setOpenTrades] = useState<any[]>([]);
   const [closedTrades, setClosedTrades] = useState<any[]>([]);
-  const [peakEquity, setPeakEquity] = useState<number>(Number(battle.starting_capital_inr) || 100000);
+  const [peakEquity, setPeakEquity] = useState<number>(Number(battle.starting_capital_inr) || 1000);
   const [loaded, setLoaded] = useState(false);
 
   const [side, setSide] = useState<"BUY" | "SELL">("BUY");
@@ -64,11 +63,15 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
   const [showHistory, setShowHistory] = useState(false);
   const [tick, setTick] = useState(0);
   const [localBreached, setLocalBreached] = useState(false);
+  const [modifyTradeId, setModifyTradeId] = useState<string | null>(null);
 
   const syncTimer = useRef<number | null>(null);
   const anchorRef = useRef<number>(0);
   const breachRef = useRef(false);
   const recentOrderTimesRef = useRef<number[]>([]);
+  const symbolRef = useRef(symbol);
+
+  useEffect(() => { symbolRef.current = symbol; }, [symbol]);
 
   const breached = participant.status === "BREACHED" || localBreached;
   const rules = (battle.rules_json || {}) as Record<string, { enabled?: boolean; value?: number }>;
@@ -129,7 +132,6 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
     return () => { alive = false; clearInterval(t); };
   }, [symbol, tf]);
 
-  // Background fetch for allowed symbols (non-active) so PnL/SL/TP stay live
   useEffect(() => {
     const nonActive = symbols.filter((s) => s !== symbol);
     if (nonActive.length === 0) return;
@@ -148,9 +150,7 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
         for (const r of results) {
           if (r.price > 0) updates[r.sym] = r.price;
         }
-        if (Object.keys(updates).length > 0) {
-          setPrices((p) => ({ ...p, ...updates }));
-        }
+        if (Object.keys(updates).length > 0) setPrices((p) => ({ ...p, ...updates }));
       } catch {}
     };
     fetchBg();
@@ -159,20 +159,9 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
   }, [symbol, tf, symbols.join(",")]);
 
   useEffect(() => {
-    const t = setInterval(() => {
-      setTick((x) => x + 1);
-      if (SYNTHETIC.includes(symbol) && anchorRef.current > 0) {
-        const now = Date.now();
-        const wave =
-          Math.sin(now / 4500 + symbol.length * 1.7) * 0.00035 +
-          Math.sin(now / 1700) * 0.00015;
-        const next = Number((anchorRef.current * (1 + wave)).toFixed(spec.pipSize < 0.01 ? 4 : 2));
-        setLivePrice(next);
-        setPrices((p) => ({ ...p, [symbol]: next }));
-      }
-    }, 1000);
+    const t = setInterval(() => setTick((x) => x + 1), 1000);
     return () => clearInterval(t);
-  }, [symbol, spec.pipSize]);
+  }, []);
 
   const remainingSec = useMemo(() => {
     const now = Date.now();
@@ -184,15 +173,15 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
 
   const account = useMemo(() => {
     const usedMargin = openTrades.reduce((acc, t) => acc + Number(t.requiredMargin || 0), 0);
-    const floatingPnlInr = openTrades.reduce((acc, t) => {
+    const floatingPnl = openTrades.reduce((acc, t) => {
       const px = prices[t.symbol] || t.entryPrice;
       const sp = specFor(t.symbol);
       const pnlUsd = calcPositionPnl(t.side, Number(t.lotSize), Number(t.entryPrice), px, sp.contractSize, Number(t.swap || 0));
-      return acc + pnlUsd * DEFAULT_USD_INR;
+      return acc + pnlUsd;
     }, 0);
-    const equity = Number((balance + floatingPnlInr).toFixed(2));
+    const equity = Number((balance + floatingPnl).toFixed(2));
     const freeMargin = Number((equity - usedMargin).toFixed(2));
-    return { usedMargin: Number(usedMargin.toFixed(2)), floatingPnlInr: Number(floatingPnlInr.toFixed(2)), equity, freeMargin };
+    return { usedMargin: Number(usedMargin.toFixed(2)), floatingPnlInr: Number(floatingPnl.toFixed(2)), equity, freeMargin };
   }, [balance, openTrades, prices]);
 
   useEffect(() => {
@@ -218,7 +207,6 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
           usedMargin: account.usedMargin,
           peakEquity,
           prices,
-          usdInrRate: DEFAULT_USD_INR,
         }),
       });
     } catch {}
@@ -233,6 +221,14 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
   const isTimeUp = remainingSec <= 0 || ["LOCKING", "ENDED", "ARCHIVED", "CANCELLED"].includes(battle.status);
   const canTrade = battle.status === "LIVE" && !isTimeUp && !breached;
 
+  useBinanceWS(symbols, (sym, price) => {
+    setPrices((prev) => ({ ...prev, [sym]: price }));
+    if (sym === symbolRef.current) {
+      setLivePrice(price);
+      anchorRef.current = price;
+    }
+  });
+
   function closeAllPositions(reason: string) {
     if (openTrades.length === 0) return;
     let bal = balance;
@@ -242,10 +238,10 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
       const px = prices[t.symbol] || t.entryPrice;
       const sp = specFor(t.symbol);
       let pnlUsd = calcPositionPnl(t.side, Number(t.lotSize), Number(t.entryPrice), px, sp.contractSize, Number(t.swap || 0));
-      let pnlInr = Number((pnlUsd * DEFAULT_USD_INR).toFixed(2));
+      let pnlInr = pnlUsd;
       if (pnlInr < 0 && -pnlInr > bal) {
         pnlInr = -bal;
-        pnlUsd = Number((pnlInr / DEFAULT_USD_INR).toFixed(2));
+        pnlUsd = pnlInr;
       }
       bal = Number((bal + pnlInr).toFixed(2));
       realized = Number((realized + pnlInr).toFixed(2));
@@ -279,7 +275,6 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
     onBreach?.();
   }
 
-  // Timeout auto-close
   useEffect(() => {
     if (isTimeUp && openTrades.length > 0 && loaded) {
       closeAllPositions("TIMEOUT");
@@ -287,23 +282,20 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
     }
   }, [isTimeUp, openTrades.length, loaded]);
 
-  // Live rules enforcement
   useEffect(() => {
     if (breached || !loaded || !canTrade) return;
-    const rules = battle.rules_json || {};
+    const rulesObj = battle.rules_json || {};
     const today = todayStr();
-
     const todayRealized = closedTrades.reduce((acc, t) => {
       if (!t.closedAt) return acc;
       return new Date(t.closedAt).toDateString() === today ? acc + Number(t.realizedPnlInr || 0) : acc;
     }, 0);
     const floating = account.floatingPnlInr;
-    const dailyLossInr = Math.max(0, -(todayRealized + floating));
-    const base = Number(battle.starting_capital_inr) || 100000;
+    const dailyLossUsd = Math.max(0, -(todayRealized + floating));
+    const base = Number(battle.starting_capital_inr) || 1000;
     const floatingLossPct = base > 0 ? Math.max(0, (-floating / base) * 100) : 0;
     const ddPct = peakEquity > 0 ? Math.max(0, ((peakEquity - account.equity) / peakEquity) * 100) : 0;
 
-    // Margin Stop-out (broker mechanic)
     const marginLevel = account.usedMargin > 0 ? (account.equity / account.usedMargin) * 100 : null;
     if (openTrades.length > 0 && (account.equity <= 0 || (marginLevel !== null && marginLevel <= 50))) {
       setMsg(`MARGIN STOP-OUT — margin level ${marginLevel ? marginLevel.toFixed(1) : 0}%`);
@@ -312,80 +304,46 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
       return;
     }
 
-    if (isRuleEnabled(rules as any, "maxDailyLossUsd")) {
-      const limitInr = getRuleValue(rules as any, "maxDailyLossUsd") * DEFAULT_USD_INR;
-      if (limitInr > 0 && dailyLossInr >= limitInr) {
-        void triggerBreach(`Max daily loss exceeded (Rs.${dailyLossInr.toFixed(0)})`);
-        return;
-      }
+    if (isRuleEnabled(rulesObj as any, "maxDailyLossUsd")) {
+      const limitUsd = getRuleValue(rulesObj as any, "maxDailyLossUsd");
+      if (limitUsd > 0 && dailyLossUsd >= limitUsd) { void triggerBreach(`Max daily loss $${limitUsd} exceeded`); return; }
     }
-
-    if (isRuleEnabled(rules as any, "maxFloatingLossPct")) {
-      const limit = getRuleValue(rules as any, "maxFloatingLossPct");
-      if (limit > 0 && floatingLossPct >= limit) {
-        void triggerBreach(`Max floating loss ${limit}% exceeded`);
-        return;
-      }
+    if (isRuleEnabled(rulesObj as any, "maxFloatingLossPct")) {
+      const limit = getRuleValue(rulesObj as any, "maxFloatingLossPct");
+      if (limit > 0 && floatingLossPct >= limit) { void triggerBreach(`Max floating loss ${limit}% exceeded`); return; }
     }
-
-    if (isRuleEnabled(rules as any, "maxDrawdownFromPeakPct")) {
-      const limit = getRuleValue(rules as any, "maxDrawdownFromPeakPct");
-      if (limit > 0 && ddPct >= limit) {
-        void triggerBreach(`Max drawdown ${limit}% exceeded`);
-        return;
-      }
+    if (isRuleEnabled(rulesObj as any, "maxDrawdownFromPeakPct")) {
+      const limit = getRuleValue(rulesObj as any, "maxDrawdownFromPeakPct");
+      if (limit > 0 && ddPct >= limit) { void triggerBreach(`Max drawdown ${limit}% exceeded`); return; }
     }
-
-    if (isRuleEnabled(rules as any, "dailyProfitCapPct")) {
-      const limit = getRuleValue(rules as any, "dailyProfitCapPct");
-      const todayProfitInr = Math.max(0, todayRealized + floating);
-      const profitPct = base > 0 ? (todayProfitInr / base) * 100 : 0;
-      if (limit > 0 && profitPct >= limit) {
-        void triggerBreach(`Daily profit cap ${limit}% exceeded`);
-        return;
-      }
+    if (isRuleEnabled(rulesObj as any, "dailyProfitCapPct")) {
+      const limit = getRuleValue(rulesObj as any, "dailyProfitCapPct");
+      const todayProfit = Math.max(0, todayRealized + floating);
+      const profitPct = base > 0 ? (todayProfit / base) * 100 : 0;
+      if (limit > 0 && profitPct >= limit) { void triggerBreach(`Daily profit cap ${limit}% exceeded`); return; }
     }
-
-    if (isRuleEnabled(rules as any, "maxConsecutiveLosses")) {
-      const limit = getRuleValue(rules as any, "maxConsecutiveLosses");
+    if (isRuleEnabled(rulesObj as any, "maxConsecutiveLosses")) {
+      const limit = getRuleValue(rulesObj as any, "maxConsecutiveLosses");
       if (limit > 0) {
         let cons = 0;
         for (const t of closedTrades) {
           if (Number(t.realizedPnlInr) < 0) cons++;
           else break;
         }
-        if (cons >= limit) {
-          void triggerBreach(`Max consecutive losses ${limit} reached`);
-          return;
-        }
+        if (cons >= limit) { void triggerBreach(`Max consecutive losses ${limit} reached`); return; }
       }
     }
-
-    if (isRuleEnabled(rules as any, "maxTradeHoldMin")) {
-      const limitMin = getRuleValue(rules as any, "maxTradeHoldMin");
+    if (isRuleEnabled(rulesObj as any, "maxTradeHoldMin")) {
+      const limitMin = getRuleValue(rulesObj as any, "maxTradeHoldMin");
       if (limitMin > 0) {
         for (const t of openTrades) {
           const heldMin = t.openedAt ? (Date.now() - new Date(t.openedAt).getTime()) / 60000 : 0;
-          if (heldMin > limitMin) {
-            void triggerBreach(`Max trade hold ${limitMin} min exceeded`);
-            return;
-          }
+          if (heldMin > limitMin) { void triggerBreach(`Max trade hold ${limitMin} min exceeded`); return; }
         }
-      }
-    }
-
-    if (isRuleEnabled(rules as any, "inactivityLimitDays") && Number(battle.duration_seconds) >= 86400) {
-      const limitDays = getRuleValue(rules as any, "inactivityLimitDays");
-      const lastAct = [...closedTrades.map((t) => t.closedAt), ...openTrades.map((t) => t.openedAt)].filter(Boolean).sort().pop();
-      const refTime = lastAct ? new Date(lastAct).getTime() : new Date(battle.starts_at || battle.created_at).getTime();
-      if (limitDays > 0 && (Date.now() - refTime) / 86400000 >= limitDays) {
-        void triggerBreach(`Inactivity limit ${limitDays} days exceeded`);
-        return;
       }
     }
   }, [account, openTrades, closedTrades, balance, peakEquity, breached, loaded, battle, canTrade]);
 
-  // SL/TP auto-close
   useEffect(() => {
     if (openTrades.length === 0 || breached) return;
     const toClose: any[] = [];
@@ -409,10 +367,10 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
     for (const t of toClose) {
       const sp = specFor(t.symbol);
       let pnlUsd = calcPositionPnl(t.side, Number(t.lotSize), Number(t.entryPrice), Number(t.exitPrice), sp.contractSize, Number(t.swap || 0));
-      let pnlInr = Number((pnlUsd * DEFAULT_USD_INR).toFixed(2));
+      let pnlInr = pnlUsd;
       if (pnlInr < 0 && -pnlInr > bal) {
         pnlInr = -bal;
-        pnlUsd = Number((pnlInr / DEFAULT_USD_INR).toFixed(2));
+        pnlUsd = pnlInr;
       }
       bal = Number((bal + pnlInr).toFixed(2));
       realized = Number((realized + pnlInr).toFixed(2));
@@ -440,43 +398,36 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
     const l = Number(lot);
     if (!Number.isFinite(l) || l <= 0) { setMsg("Lot valid nahi hai."); return; }
 
-    const rules = battle.rules_json || {};
+    const rulesObj = battle.rules_json || {};
     const sl = slInput.trim() ? Number(slInput) : null;
     const tp = tpInput.trim() ? Number(tpInput) : null;
 
-    // Bot / Copy rapid-fire detection
     const nowMs = Date.now();
     recentOrderTimesRef.current = recentOrderTimesRef.current.filter((t) => nowMs - t < 5000);
     recentOrderTimesRef.current.push(nowMs);
-    if (isRuleEnabled(rules as any, "noEaAlgo") && recentOrderTimesRef.current.length > 8) {
-      void triggerBreach("No EA/Algo violated (rapid orders detected)");
-      return;
-    }
-    if (isRuleEnabled(rules as any, "noCopySignal") && recentOrderTimesRef.current.length > 4 && recentOrderTimesRef.current.slice(-2).every((t, i, arr) => i > 0 && arr[1] - arr[0] < 400)) {
-      void triggerBreach("No Copy/Signal violated (mirrored timing)");
-      return;
-    }
+    if (isRuleEnabled(rulesObj as any, "noEaAlgo") && recentOrderTimesRef.current.length > 8) { void triggerBreach("No EA/Algo violated"); return; }
+    if (isRuleEnabled(rulesObj as any, "noCopySignal") && recentOrderTimesRef.current.length > 4 && recentOrderTimesRef.current.slice(-2).every((t, i, arr) => i > 0 && arr[1] - arr[0] < 400)) { void triggerBreach("No Copy/Signal violated"); return; }
 
-    if (isRuleEnabled(rules as any, "mandatorySl") && !sl) { void triggerBreach("Mandatory SL violated"); return; }
-    if (isRuleEnabled(rules as any, "mandatoryTp") && !tp) { void triggerBreach("Mandatory TP violated"); return; }
-    if (isRuleEnabled(rules as any, "maxLotSize")) {
-      const maxL = getRuleValue(rules as any, "maxLotSize");
+    if (isRuleEnabled(rulesObj as any, "mandatorySl") && !sl) { void triggerBreach("Mandatory SL violated"); return; }
+    if (isRuleEnabled(rulesObj as any, "mandatoryTp") && !tp) { void triggerBreach("Mandatory TP violated"); return; }
+    if (isRuleEnabled(rulesObj as any, "maxLotSize")) {
+      const maxL = getRuleValue(rulesObj as any, "maxLotSize");
       if (maxL > 0 && l > maxL) { void triggerBreach(`Max lot size ${maxL} exceeded`); return; }
     }
-    if (isRuleEnabled(rules as any, "maxOpenPositions")) {
-      const maxPos = getRuleValue(rules as any, "maxOpenPositions");
+    if (isRuleEnabled(rulesObj as any, "maxOpenPositions")) {
+      const maxPos = getRuleValue(rulesObj as any, "maxOpenPositions");
       if (maxPos > 0 && openTrades.length >= maxPos) { void triggerBreach(`Max open positions ${maxPos} exceeded`); return; }
     }
-    if (isRuleEnabled(rules as any, "maxTotalLot")) {
-      const maxTotalLot = getRuleValue(rules as any, "maxTotalLot");
+    if (isRuleEnabled(rulesObj as any, "maxTotalLot")) {
+      const maxTotalLot = getRuleValue(rulesObj as any, "maxTotalLot");
       const sumLot = openTrades.reduce((a, t) => a + Number(t.lotSize || 0), 0) + l;
       if (maxTotalLot > 0 && sumLot > maxTotalLot) { void triggerBreach(`Max total lot ${maxTotalLot} exceeded`); return; }
     }
-    if (isRuleEnabled(rules as any, "noHedging")) {
+    if (isRuleEnabled(rulesObj as any, "noHedging")) {
       const opp = openTrades.some((t) => t.symbol === symbol && t.side !== side);
       if (opp) { void triggerBreach("No Hedging violated"); return; }
     }
-    if (isRuleEnabled(rules as any, "noMartingale")) {
+    if (isRuleEnabled(rulesObj as any, "noMartingale")) {
       const losingSame = openTrades.some((t) => {
         if (t.symbol !== symbol || t.side !== side) return false;
         const px = prices[t.symbol] || livePrice;
@@ -486,32 +437,31 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
       });
       if (losingSame) { void triggerBreach("No Martingale/Grid violated"); return; }
     }
-    if (isRuleEnabled(rules as any, "maxTotalTrades")) {
-      const maxTotal = getRuleValue(rules as any, "maxTotalTrades");
+    if (isRuleEnabled(rulesObj as any, "maxTotalTrades")) {
+      const maxTotal = getRuleValue(rulesObj as any, "maxTotalTrades");
       if (maxTotal > 0 && openTrades.length + closedTrades.length >= maxTotal) { void triggerBreach(`Max total trades ${maxTotal} exceeded`); return; }
     }
-    if (isRuleEnabled(rules as any, "maxDailyTrades")) {
-      const maxDaily = getRuleValue(rules as any, "maxDailyTrades");
+    if (isRuleEnabled(rulesObj as any, "maxDailyTrades")) {
+      const maxDaily = getRuleValue(rulesObj as any, "maxDailyTrades");
       const today = todayStr();
       const todayCount =
         closedTrades.filter((t) => t.closedAt && new Date(t.closedAt).toDateString() === today).length +
         openTrades.filter((t) => t.openedAt && new Date(t.openedAt).toDateString() === today).length;
       if (maxDaily > 0 && todayCount >= maxDaily) { void triggerBreach(`Max daily trades ${maxDaily} exceeded`); return; }
     }
-    if (isRuleEnabled(rules as any, "maxRiskPerTradePct")) {
-      const limitPct = getRuleValue(rules as any, "maxRiskPerTradePct");
+    if (isRuleEnabled(rulesObj as any, "maxRiskPerTradePct")) {
+      const limitPct = getRuleValue(rulesObj as any, "maxRiskPerTradePct");
       if (!sl) { void triggerBreach("Max risk rule requires SL — violated"); return; }
       const riskUsd = Math.abs(livePrice - sl) * l * spec.contractSize;
-      const riskInr = riskUsd * DEFAULT_USD_INR;
-      const riskPct = account.equity > 0 ? (riskInr / account.equity) * 100 : 100;
+      const riskPct = account.equity > 0 ? (riskUsd / account.equity) * 100 : 100;
       if (limitPct > 0 && riskPct > limitPct) { void triggerBreach(`Max risk per trade ${limitPct}% exceeded`); return; }
     }
 
     const marginUsd = computeTradeMargin(livePrice, l, leverage, spec.contractSize);
-    const requiredMargin = Number((marginUsd * DEFAULT_USD_INR).toFixed(2));
+    const requiredMargin = Number(marginUsd.toFixed(2));
     if (account.equity <= 0) { setMsg("Equity zero — trading blocked."); return; }
     if (requiredMargin > account.freeMargin) {
-      setMsg(`Broker reject: Free margin kam hai. Required Rs.${requiredMargin} / Free Rs.${account.freeMargin}`);
+      setMsg(`Insufficient margin. Required $${requiredMargin} / Free $${account.freeMargin}`);
       return;
     }
 
@@ -529,7 +479,7 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
       openedAt: new Date().toISOString(),
     };
     setOpenTrades((prev) => [newTrade, ...prev]);
-    setMsg(`${side} ${l} lot @ ${livePrice} | Margin Rs.${requiredMargin}`);
+    setMsg(`${side} ${l} lot @ $${livePrice} | Margin $${requiredMargin}`);
     setSlInput("");
     setTpInput("");
   }
@@ -538,31 +488,25 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
     if (breached) return;
     const t = openTrades.find((x) => x.id === id);
     if (!t) return;
-    const rules = battle.rules_json || {};
+    const rulesObj = battle.rules_json || {};
     const heldSec = t.openedAt ? (Date.now() - new Date(t.openedAt).getTime()) / 1000 : 0;
 
-    if (isRuleEnabled(rules as any, "minScalpingHoldSec")) {
-      const minSec = getRuleValue(rules as any, "minScalpingHoldSec");
-      if (minSec > 0 && heldSec < minSec) {
-        void triggerBreach(`Min scalping hold ${minSec}s violated`);
-        return;
-      }
+    if (isRuleEnabled(rulesObj as any, "minScalpingHoldSec")) {
+      const minSec = getRuleValue(rulesObj as any, "minScalpingHoldSec");
+      if (minSec > 0 && heldSec < minSec) { void triggerBreach(`Min scalping hold ${minSec}s violated`); return; }
     }
-    if (isRuleEnabled(rules as any, "minTradeDurationSec")) {
-      const minSec = getRuleValue(rules as any, "minTradeDurationSec");
-      if (minSec > 0 && heldSec < minSec) {
-        void triggerBreach(`Min trade duration ${minSec}s violated`);
-        return;
-      }
+    if (isRuleEnabled(rulesObj as any, "minTradeDurationSec")) {
+      const minSec = getRuleValue(rulesObj as any, "minTradeDurationSec");
+      if (minSec > 0 && heldSec < minSec) { void triggerBreach(`Min trade duration ${minSec}s violated`); return; }
     }
 
     const px = prices[t.symbol] || t.entryPrice;
     const sp = specFor(t.symbol);
     let pnlUsd = calcPositionPnl(t.side, Number(t.lotSize), Number(t.entryPrice), px, sp.contractSize, Number(t.swap || 0));
-    let pnlInr = Number((pnlUsd * DEFAULT_USD_INR).toFixed(2));
+    let pnlInr = pnlUsd;
     if (pnlInr < 0 && -pnlInr > balance) {
       pnlInr = -balance;
-      pnlUsd = Number((pnlInr / DEFAULT_USD_INR).toFixed(2));
+      pnlUsd = pnlInr;
     }
     setOpenTrades((prev) => prev.filter((x) => x.id !== id));
     setBalance((b) => Math.max(0, Number((b + pnlInr).toFixed(2))));
@@ -575,51 +519,183 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
       closedAt: new Date().toISOString(),
       reason: "MANUAL",
     }, ...prev]);
-    setMsg(`Closed: PnL Rs.${pnlInr}`);
+    setMsg(`Closed: PnL $${pnlInr}`);
   }
 
-  const chartPositions = openTrades.map((t) => ({
-    id: t.id, side: t.side, entryPrice: t.entryPrice, price: prices[t.symbol] || livePrice, lot: t.lotSize,
-  }));
-  useBinanceWS(symbols, (sym, price) => {
-    setPrices((prev) => ({ ...prev, [sym]: price }));
-    if (sym === symbolRef.current) {
-      setLivePrice(price);
-      anchorRef.current = price;
-    }
-  });
+  function modifyTrade(id: string, newSl: number | null, newTp: number | null) {
+    const t = openTrades.find((x) => x.id === id);
+    if (!t) return;
+    const rulesObj = battle.rules_json || {};
 
-  const marginPreview = Number((computeTradeMargin(livePrice || 0, lot || 0, leverage, spec.contractSize) * DEFAULT_USD_INR).toFixed(2));
+    if (isRuleEnabled(rulesObj as any, "mandatorySl") && !newSl) { setMsg("SL required by rule"); return; }
+    if (isRuleEnabled(rulesObj as any, "mandatoryTp") && !newTp) { setMsg("TP required by rule"); return; }
+    if (isRuleEnabled(rulesObj as any, "maxRiskPerTradePct") && newSl) {
+      const limitPct = getRuleValue(rulesObj as any, "maxRiskPerTradePct");
+      const sp = specFor(t.symbol);
+      const riskUsd = Math.abs(Number(t.entryPrice) - newSl) * Number(t.lotSize) * sp.contractSize;
+      const riskPct = account.equity > 0 ? (riskUsd / account.equity) * 100 : 100;
+      if (limitPct > 0 && riskPct > limitPct) {
+        setMsg(`New SL risk ${riskPct.toFixed(2)}% > max ${limitPct}%`);
+        return;
+      }
+    }
+
+    setOpenTrades((prev) => prev.map((x) => x.id === id ? {
+      ...x,
+      sl: newSl,
+      tp: newTp,
+      modifications: [...(x.modifications || []), { ts: new Date().toISOString(), sl: newSl, tp: newTp }],
+    } : x));
+    setMsg(`Trade modified: SL ${newSl ?? "—"} / TP ${newTp ?? "—"}`);
+    setModifyTradeId(null);
+  }
+
+  function partialCloseTrade(id: string, percent: number) {
+    const t = openTrades.find((x) => x.id === id);
+    if (!t) return;
+    const pct = Math.max(10, Math.min(90, percent)) / 100;
+    const originalLot = Number(t.lotSize);
+    const closeLot = Number((originalLot * pct).toFixed(4));
+    const remainingLot = Number((originalLot - closeLot).toFixed(4));
+    if (closeLot <= 0 || remainingLot < 0.001) { setMsg("Partial close invalid — lot too small"); return; }
+
+    const px = prices[t.symbol] || livePrice || t.entryPrice;
+    const sp = specFor(t.symbol);
+    let pnlUsd = calcPositionPnl(t.side, closeLot, Number(t.entryPrice), px, sp.contractSize, 0);
+    let pnlInr = pnlUsd;
+    if (pnlInr < 0 && -pnlInr > balance) {
+      pnlInr = -balance;
+      pnlUsd = pnlInr;
+    }
+
+    setOpenTrades((prev) => prev.map((x) => x.id === id ? {
+      ...x,
+      lotSize: remainingLot,
+      requiredMargin: Number((Number(x.requiredMargin) * (remainingLot / originalLot)).toFixed(2)),
+    } : x));
+    setBalance((b) => Math.max(0, Number((b + pnlInr).toFixed(2))));
+    setRealizedPnlInr((r) => Number((r + pnlInr).toFixed(2)));
+    setClosedTrades((prev) => [{
+      ...t,
+      id: `partial-${t.id}-${Date.now()}`,
+      lotSize: closeLot,
+      exitPrice: px,
+      realizedPnlUsd: pnlUsd,
+      realizedPnlInr: pnlInr,
+      closedAt: new Date().toISOString(),
+      reason: `PARTIAL ${Math.round(pct * 100)}%`,
+    }, ...prev]);
+    setMsg(`Partial close ${Math.round(pct * 100)}% (${closeLot} lot): $${pnlInr.toFixed(2)}`);
+    setModifyTradeId(null);
+  }
+
+  function breakEvenTrade(id: string) {
+    const t = openTrades.find((x) => x.id === id);
+    if (!t) return;
+    const bePrice = Number(t.entryPrice);
+    setOpenTrades((prev) => prev.map((x) => x.id === id ? {
+      ...x,
+      sl: bePrice,
+      modifications: [...(x.modifications || []), { ts: new Date().toISOString(), sl: bePrice, tp: x.tp, type: "BREAK_EVEN" }],
+    } : x));
+    setMsg(`SL moved to break even ($${bePrice})`);
+    setModifyTradeId(null);
+  }
+
+  function reverseTrade(id: string) {
+    const t = openTrades.find((x) => x.id === id);
+    if (!t) return;
+    const px = prices[t.symbol] || livePrice || t.entryPrice;
+    const sp = specFor(t.symbol);
+    let pnlUsd = calcPositionPnl(t.side, Number(t.lotSize), Number(t.entryPrice), px, sp.contractSize, Number(t.swap || 0));
+    let pnlInr = pnlUsd;
+    if (pnlInr < 0 && -pnlInr > balance) {
+      pnlInr = -balance;
+      pnlUsd = pnlInr;
+    }
+
+    setOpenTrades((prev) => prev.filter((x) => x.id !== id));
+    setBalance((b) => Math.max(0, Number((b + pnlInr).toFixed(2))));
+    setRealizedPnlInr((r) => Number((r + pnlInr).toFixed(2)));
+    setClosedTrades((prev) => [{
+      ...t,
+      exitPrice: px,
+      realizedPnlUsd: pnlUsd,
+      realizedPnlInr: pnlInr,
+      closedAt: new Date().toISOString(),
+      reason: "REVERSE",
+    }, ...prev]);
+
+    const newSide: "BUY" | "SELL" = t.side === "BUY" ? "SELL" : "BUY";
+    const marginUsd = computeTradeMargin(px, Number(t.lotSize), leverage, sp.contractSize);
+    const requiredMargin = Number(marginUsd.toFixed(2));
+    const newTrade = {
+      id: `vip-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      symbol: t.symbol,
+      side: newSide,
+      lotSize: Number(t.lotSize),
+      entryPrice: px,
+      leverage,
+      swap: 0,
+      requiredMargin,
+      sl: null,
+      tp: null,
+      openedAt: new Date().toISOString(),
+    };
+    setOpenTrades((prev) => [newTrade, ...prev]);
+    setMsg(`Reversed: ${newSide} ${t.lotSize} @ $${px}`);
+    setModifyTradeId(null);
+  }
+
+  function calcPnlForPrice(trade: any, targetPrice: number) {
+    const sp = specFor(trade.symbol);
+    const diff = trade.side === "BUY" ? targetPrice - Number(trade.entryPrice) : Number(trade.entryPrice) - targetPrice;
+    return diff * Number(trade.lotSize) * sp.contractSize;
+  }
+
+  const slPreview = slInput.trim() && livePrice ? (
+    (side === "BUY" ? Number(slInput) - livePrice : livePrice - Number(slInput)) * (Number(lot) || 0) * spec.contractSize
+  ) : null;
+  const tpPreview = tpInput.trim() && livePrice ? (
+    (side === "BUY" ? Number(tpInput) - livePrice : livePrice - Number(tpInput)) * (Number(lot) || 0) * spec.contractSize
+  ) : null;
+  const rrRatio = slPreview !== null && tpPreview !== null && Math.abs(slPreview) > 0 ? Math.abs(tpPreview / slPreview) : null;
+
+  const chartPositions = openTrades.map((t) => ({
+    id: t.id, side: t.side, entryPrice: t.entryPrice, price: prices[t.symbol] || t.entryPrice, lot: t.lotSize,
+  }));
+  const marginPreview = Number(computeTradeMargin(livePrice || 0, lot || 0, leverage, spec.contractSize).toFixed(2));
   const marginLevelPct = account.usedMargin > 0 ? Number(((account.equity / account.usedMargin) * 100).toFixed(1)) : null;
+  const modifyTarget = modifyTradeId ? openTrades.find((t) => t.id === modifyTradeId) : null;
 
   return (
     <div className="space-y-3 text-xs">
       <div className="grid grid-cols-2 sm:grid-cols-7 gap-2">
-        <div className="rounded-xl border border-slate-800 bg-slate-950 p-2">
+        <div className="bp-stat-card rounded-xl p-2">
           <div className="text-slate-400 text-[10px]">Balance</div>
-          <div className="font-bold text-white">Rs.{balance.toLocaleString()}</div>
+          <div className="font-bold text-white font-mono">${balance.toFixed(2)}</div>
         </div>
-        <div className="rounded-xl border border-slate-800 bg-slate-950 p-2">
+        <div className="bp-stat-card rounded-xl p-2">
           <div className="text-slate-400 text-[10px]">Equity</div>
-          <div className="font-bold text-emerald-400">Rs.{account.equity.toLocaleString()}</div>
+          <div className="font-bold text-emerald-400 font-mono">${account.equity.toFixed(2)}</div>
         </div>
-        <div className="rounded-xl border border-slate-800 bg-slate-950 p-2">
+        <div className="bp-stat-card rounded-xl p-2">
           <div className="text-slate-400 text-[10px]">Floating PnL</div>
-          <div className={account.floatingPnlInr >= 0 ? "font-bold text-emerald-400" : "font-bold text-rose-400"}>Rs.{account.floatingPnlInr}</div>
+          <div className={account.floatingPnlInr >= 0 ? "font-bold text-emerald-400 font-mono" : "font-bold text-rose-400 font-mono"}>${account.floatingPnlInr.toFixed(2)}</div>
         </div>
-        <div className="rounded-xl border border-slate-800 bg-slate-950 p-2">
+        <div className="bp-stat-card rounded-xl p-2">
           <div className="text-slate-400 text-[10px]">Used Margin</div>
-          <div className="font-bold text-amber-300">Rs.{account.usedMargin}</div>
+          <div className="font-bold text-amber-300 font-mono">${account.usedMargin.toFixed(2)}</div>
         </div>
-        <div className="rounded-xl border border-slate-800 bg-slate-950 p-2">
+        <div className="bp-stat-card rounded-xl p-2">
           <div className="text-slate-400 text-[10px]">Free Margin</div>
-          <div className="font-bold text-sky-300">Rs.{account.freeMargin}</div>
+          <div className="font-bold text-sky-300 font-mono">${account.freeMargin.toFixed(2)}</div>
         </div>
-        <div className="rounded-xl border border-slate-800 bg-slate-950 p-2">
+        <div className="bp-stat-card rounded-xl p-2">
           <div className="text-slate-400 text-[10px]">Margin Level</div>
-          <div className="font-bold text-white">{marginLevelPct == null ? "—" : `${marginLevelPct}%`}</div>
+          <div className="font-bold text-white font-mono">{marginLevelPct == null ? "—" : `${marginLevelPct}%`}</div>
         </div>
-        <div className="rounded-xl border border-slate-800 bg-slate-950 p-2">
+        <div className="bp-stat-card rounded-xl p-2">
           <div className="text-slate-400 text-[10px]">Time Left</div>
           <div className="font-bold text-white font-mono">{fmtTime(remainingSec)}</div>
         </div>
@@ -661,23 +737,41 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
             {openTrades.length === 0 ? <div className="text-slate-500">Koi open trade nahi.</div> : (
               <div className="space-y-1">
                 {openTrades.map((t) => {
-                  const px = prices[t.symbol] || livePrice || t.entryPrice;
+                  const px = prices[t.symbol] || t.entryPrice;
                   const sp = specFor(t.symbol);
                   const pnlUsd = calcPositionPnl(t.side, Number(t.lotSize), Number(t.entryPrice), px, sp.contractSize, 0);
-                  const pnlInr = Number((pnlUsd * DEFAULT_USD_INR).toFixed(2));
+                  const slPnl = t.sl ? calcPnlForPrice(t, Number(t.sl)) : null;
+                  const tpPnl = t.tp ? calcPnlForPrice(t, Number(t.tp)) : null;
                   return (
-                    <div key={t.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950 px-2 py-1.5">
-                      <span>
-                        <span className={t.side === "BUY" ? "text-emerald-400 font-bold" : "text-rose-400 font-bold"}>{t.side}</span>{" "}
-                        <span className="text-white">{t.symbol}</span>{" "}
-                        <span className="text-slate-400">{t.lotSize} lot @ {t.entryPrice}</span>{" "}
-                        {t.sl ? <span className="text-rose-300">SL:{t.sl}</span> : null}{" "}
-                        {t.tp ? <span className="text-emerald-300">TP:{t.tp}</span> : null}
-                      </span>
-                      <span className="flex items-center gap-2">
-                        <span className={pnlInr >= 0 ? "text-emerald-400" : "text-rose-400"}>PnL: Rs.{pnlInr}</span>
-                        <button type="button" onClick={() => closeTrade(t.id)} className="rounded bg-rose-600 px-2 py-0.5 text-white">Close</button>
-                      </span>
+                    <div key={t.id} className="rounded-lg border border-slate-800 bg-slate-950 px-2 py-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span>
+                          <span className={t.side === "BUY" ? "text-emerald-400 font-bold" : "text-rose-400 font-bold"}>{t.side}</span>{" "}
+                          <span className="text-white">{t.symbol}</span>{" "}
+                          <span className="text-slate-400">{t.lotSize} lot @ ${Number(t.entryPrice).toFixed(2)}</span>
+                        </span>
+                        <span className="flex items-center gap-2">
+                          <span className={pnlUsd >= 0 ? "text-emerald-400 font-mono" : "text-rose-400 font-mono"}>
+                            PnL: {pnlUsd >= 0 ? "+" : ""}${pnlUsd.toFixed(2)}
+                          </span>
+                          <button type="button" onClick={() => closeTrade(t.id)} className="rounded bg-rose-600 px-2 py-0.5 text-white">Close</button>
+                          <button type="button" onClick={() => setModifyTradeId(t.id)} className="rounded bg-amber-600 px-2 py-0.5 text-white">Modify</button>
+                        </span>
+                      </div>
+                      {(t.sl || t.tp) && (
+                        <div className="mt-1 flex flex-wrap gap-2 text-[10px]">
+                          {t.sl && (
+                            <span className="rounded bg-rose-500/15 border border-rose-500/30 px-1.5 py-0.5 text-rose-300 font-mono">
+                              SL ${t.sl} → {slPnl !== null && (slPnl >= 0 ? "+" : "")}${slPnl?.toFixed(2)}
+                            </span>
+                          )}
+                          {t.tp && (
+                            <span className="rounded bg-emerald-500/15 border border-emerald-500/30 px-1.5 py-0.5 text-emerald-300 font-mono">
+                              TP ${t.tp} → {tpPnl !== null && (tpPnl >= 0 ? "+" : "")}${tpPnl?.toFixed(2)}
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -695,11 +789,8 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
                   const opened = t.openedAt ? new Date(t.openedAt) : null;
                   const closed = t.closedAt ? new Date(t.closedAt) : null;
                   const holdSec = opened && closed ? Math.max(0, Math.floor((closed.getTime() - opened.getTime()) / 1000)) : 0;
-                  const holdStr = holdSec >= 3600
-                    ? `${Math.floor(holdSec / 3600)}h ${Math.floor((holdSec % 3600) / 60)}m`
-                    : holdSec >= 60
-                    ? `${Math.floor(holdSec / 60)}m ${holdSec % 60}s`
-                    : `${holdSec}s`;
+                  const holdStr = holdSec >= 3600 ? `${Math.floor(holdSec / 3600)}h ${Math.floor((holdSec % 3600) / 60)}m`
+                    : holdSec >= 60 ? `${Math.floor(holdSec / 60)}m ${holdSec % 60}s` : `${holdSec}s`;
                   return (
                     <div key={t.id} className="rounded-lg border border-slate-800 bg-slate-950 px-2 py-1.5 space-y-0.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -711,10 +802,12 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
                           {t.tp ? <span className="text-emerald-300 text-[10px]">TP:{t.tp}</span> : null}
                           <span className="ml-1 text-[10px] text-slate-500">({t.reason})</span>
                         </span>
-                        <span className={Number(t.realizedPnlInr) >= 0 ? "text-emerald-400 font-bold" : "text-rose-400 font-bold"}>Rs.{t.realizedPnlInr}</span>
+                        <span className={Number(t.realizedPnlInr) >= 0 ? "text-emerald-400 font-mono" : "text-rose-400 font-mono"}>
+                          {Number(t.realizedPnlInr) >= 0 ? "+" : ""}${Number(t.realizedPnlInr).toFixed(2)}
+                        </span>
                       </div>
                       <div className="text-[10px] text-slate-500">
-                        {t.entryPrice} → {t.exitPrice} · Open: {opened?.toLocaleTimeString() || "—"} · Close: {closed?.toLocaleTimeString() || "—"} · Hold: {holdStr}
+                        ${Number(t.entryPrice).toFixed(2)} → ${Number(t.exitPrice).toFixed(2)} · Open: {opened?.toLocaleTimeString() || "—"} · Close: {closed?.toLocaleTimeString() || "—"} · Hold: {holdStr}
                       </div>
                     </div>
                   );
@@ -734,12 +827,12 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
             )}
             {isTimeUp && !breached && (
               <div className="rounded-lg border border-amber-400/40 bg-amber-500/15 px-2 py-1.5 text-amber-200 font-bold">
-                <Timer className="w-3 h-3 inline" /> TIME UP — Trading Locked. Final Rank Locked.
+                TIME UP — Trading Locked. Final Rank Locked.
               </div>
             )}
             {!breached && !isTimeUp && battle.status !== "LIVE" && (
               <div className={battle.status === "PAUSED" ? "rounded-lg border-2 border-amber-400/60 bg-amber-400/15 px-3 py-2 text-center font-extrabold text-amber-200" : "rounded-lg border border-rose-500/40 bg-rose-500/10 px-2 py-1 text-rose-300"}>
-                {battle.status === "LOBBY" ? "Waiting for admin to START battle." : battle.status === "PAUSED" ? "BATTLE PAUSED — Timer frozen. Admin resume karega." : `Trading disabled — status: ${battle.status}`}
+                {battle.status === "LOBBY" ? "Waiting for admin to START battle." : battle.status === "PAUSED" ? "BATTLE PAUSED — Timer frozen." : `Trading disabled — status: ${battle.status}`}
               </div>
             )}
             {msg && <div className="rounded-lg border border-amber-400/30 bg-amber-500/10 px-2 py-1 text-amber-200">{msg}</div>}
@@ -770,12 +863,27 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
               </label>
             </div>
 
+            {(slPreview !== null || tpPreview !== null) && (
+              <div className="rounded-lg border border-slate-700 bg-slate-900/70 px-2 py-1.5 space-y-0.5 text-[10px] font-mono">
+                {slPreview !== null && (
+                  <div className={slPreview < 0 ? "text-rose-400" : "text-emerald-400"}>
+                    SL Hit → {slPreview >= 0 ? "+" : ""}${slPreview.toFixed(2)} ({account.equity > 0 ? ((slPreview / account.equity) * 100).toFixed(2) : "0"}%)
+                  </div>
+                )}
+                {tpPreview !== null && (
+                  <div className={tpPreview >= 0 ? "text-emerald-400" : "text-rose-400"}>
+                    TP Hit → {tpPreview >= 0 ? "+" : ""}${tpPreview.toFixed(2)}{rrRatio ? ` (R:R 1:${rrRatio.toFixed(2)})` : ""}
+                  </div>
+                )}
+              </div>
+            )}
+
             <div className="text-[11px] text-slate-400 space-y-0.5">
-              <div>Live: <span className="text-white font-mono">{livePrice}</span></div>
+              <div>Live: <span className="text-white font-mono">${livePrice}</span></div>
               <div>Contract Size: <span className="text-white font-mono">{spec.contractSize}</span></div>
               <div>Notional: <span className="text-white font-mono">${((livePrice || 0) * (lot || 0) * spec.contractSize).toFixed(2)}</span></div>
-              <div>Margin ({leverage}x): <span className="text-amber-300">Rs.{marginPreview}</span></div>
-              <div className="text-[10px] text-slate-500">Active rule hit = direct BREACH</div>
+              <div>Margin ({leverage}x): <span className="text-amber-300 font-mono">${marginPreview}</span></div>
+              <div className="text-[10px] text-slate-500">All amounts in USD · Rule hit = direct BREACH</div>
             </div>
 
             <button type="button" disabled={!canTrade} onClick={placeOrder}
@@ -809,8 +917,21 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
           <ChatPanel battleId={battle.id} userId={userId} nickname={nickname} onUserClick={onUserClick} />
         </div>
       </div>
+
+      {modifyTarget && (
+        <ModifyTradeModal
+          trade={modifyTarget}
+          contractSize={specFor(modifyTarget.symbol).contractSize}
+          currentPrice={prices[modifyTarget.symbol] || livePrice || modifyTarget.entryPrice}
+          equity={account.equity}
+          rules={battle.rules_json}
+          onSave={(sl, tp) => modifyTrade(modifyTarget.id, sl, tp)}
+          onPartialClose={(pct) => partialCloseTrade(modifyTarget.id, pct)}
+          onBreakEven={() => breakEvenTrade(modifyTarget.id)}
+          onReverse={() => reverseTrade(modifyTarget.id)}
+          onClose={() => setModifyTradeId(null)}
+        />
+      )}
     </div>
   );
 }
-
-
