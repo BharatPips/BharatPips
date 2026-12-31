@@ -1,16 +1,4 @@
 ﻿import React from "react";
-import {
-  Activity,
-  BarChart2,
-  CandlestickChart,
-  Compass,
-  Crosshair,
-  Flame,
-  Layers,
-  Monitor,
-  ShieldCheck,
-  TrendingUp,
-} from "lucide-react";
 
 export interface TraderAvatarOption {
   id: string;
@@ -21,151 +9,63 @@ export interface TraderAvatarOption {
   renderArt: (sizeClass?: string) => React.ReactNode;
 }
 
-function EmblemFrame({
-  ringClass,
-  bgClass,
-  sizeClass = "w-10 h-10",
-  children,
-}: {
-  ringClass: string;
-  bgClass: string;
-  sizeClass?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div
-      className={`${sizeClass} rounded-xl border ${ringClass} bg-gradient-to-br ${bgClass} flex items-center justify-center shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]`}
-    >
-      {children}
-    </div>
-  );
+interface AvatarDef {
+  id: string;
+  label: string;
+  tag: string;
+  code: string;
+  gradient: string;
+  ring: string;
 }
 
-export const TRADER_AVATARS: TraderAvatarOption[] = [
-  {
-    id: "logo-candles",
-    label: "Candlestick",
-    tag: "OHLC",
-    ringClass: "border-emerald-400/50",
-    bgClass: "from-emerald-500/20 via-slate-900 to-slate-950",
-    renderArt: (s) => (
-      <EmblemFrame ringClass="border-emerald-400/40" bgClass="from-emerald-500/25 to-slate-950" sizeClass={s}>
-        <CandlestickChart className="w-5 h-5 text-emerald-300" />
-      </EmblemFrame>
-    ),
-  },
-  {
-    id: "logo-trend",
-    label: "Bull Trend",
-    tag: "Momentum",
-    ringClass: "border-teal-400/50",
-    bgClass: "from-teal-500/20 via-slate-900 to-slate-950",
-    renderArt: (s) => (
-      <EmblemFrame ringClass="border-teal-400/40" bgClass="from-teal-500/25 to-slate-950" sizeClass={s}>
-        <TrendingUp className="w-5 h-5 text-teal-300" />
-      </EmblemFrame>
-    ),
-  },
-  {
-    id: "logo-terminal",
-    label: "Trading Desk",
-    tag: "Terminal",
-    ringClass: "border-sky-400/50",
-    bgClass: "from-sky-500/20 via-slate-900 to-slate-950",
-    renderArt: (s) => (
-      <EmblemFrame ringClass="border-sky-400/40" bgClass="from-sky-500/25 to-slate-950" sizeClass={s}>
-        <Monitor className="w-5 h-5 text-sky-300" />
-      </EmblemFrame>
-    ),
-  },
-  {
-    id: "logo-pulse",
-    label: "Volatility",
-    tag: "ATR Flow",
-    ringClass: "border-violet-400/50",
-    bgClass: "from-violet-500/20 via-slate-900 to-slate-950",
-    renderArt: (s) => (
-      <EmblemFrame ringClass="border-violet-400/40" bgClass="from-violet-500/25 to-slate-950" sizeClass={s}>
-        <Activity className="w-5 h-5 text-violet-300" />
-      </EmblemFrame>
-    ),
-  },
-  {
-    id: "logo-shield",
-    label: "Risk Shield",
-    tag: "Stop Loss",
-    ringClass: "border-amber-400/50",
-    bgClass: "from-amber-500/20 via-slate-900 to-slate-950",
-    renderArt: (s) => (
-      <EmblemFrame ringClass="border-amber-400/40" bgClass="from-amber-500/25 to-slate-950" sizeClass={s}>
-        <ShieldCheck className="w-5 h-5 text-amber-300" />
-      </EmblemFrame>
-    ),
-  },
-  {
-    id: "logo-sniper",
-    label: "Pip Sniper",
-    tag: "Precision",
-    ringClass: "border-cyan-400/50",
-    bgClass: "from-cyan-500/20 via-slate-900 to-slate-950",
-    renderArt: (s) => (
-      <EmblemFrame ringClass="border-cyan-400/40" bgClass="from-cyan-500/25 to-slate-950" sizeClass={s}>
-        <Crosshair className="w-5 h-5 text-cyan-300" />
-      </EmblemFrame>
-    ),
-  },
-  {
-    id: "logo-depth",
-    label: "Order Book",
-    tag: "Liquidity",
-    ringClass: "border-indigo-400/50",
-    bgClass: "from-indigo-500/20 via-slate-900 to-slate-950",
-    renderArt: (s) => (
-      <EmblemFrame ringClass="border-indigo-400/40" bgClass="from-indigo-500/25 to-slate-950" sizeClass={s}>
-        <Layers className="w-5 h-5 text-indigo-300" />
-      </EmblemFrame>
-    ),
-  },
-  {
-    id: "logo-volume",
-    label: "Volume Bars",
-    tag: "Sessions",
-    ringClass: "border-emerald-400/50",
-    bgClass: "from-emerald-500/20 via-slate-900 to-zinc-950",
-    renderArt: (s) => (
-      <EmblemFrame ringClass="border-emerald-400/40" bgClass="from-emerald-500/25 to-zinc-950" sizeClass={s}>
-        <BarChart2 className="w-5 h-5 text-emerald-300" />
-      </EmblemFrame>
-    ),
-  },
-  {
-    id: "logo-compass",
-    label: "Market Compass",
-    tag: "Direction",
-    ringClass: "border-blue-400/50",
-    bgClass: "from-blue-500/20 via-slate-900 to-slate-950",
-    renderArt: (s) => (
-      <EmblemFrame ringClass="border-blue-400/40" bgClass="from-blue-500/25 to-slate-950" sizeClass={s}>
-        <Compass className="w-5 h-5 text-blue-300" />
-      </EmblemFrame>
-    ),
-  },
-  {
-    id: "logo-streak",
-    label: "Hot Streak",
-    tag: "Arena",
-    ringClass: "border-orange-400/50",
-    bgClass: "from-orange-500/20 via-slate-900 to-slate-950",
-    renderArt: (s) => (
-      <EmblemFrame ringClass="border-orange-400/40" bgClass="from-orange-500/25 to-slate-950" sizeClass={s}>
-        <Flame className="w-5 h-5 text-orange-300" />
-      </EmblemFrame>
-    ),
-  },
+const AVATAR_DEFS: AvatarDef[] = [
+  { id: "bull", label: "Bull", tag: "BU", code: "B", gradient: "from-emerald-400 via-emerald-500 to-emerald-700", ring: "border-emerald-300/60" },
+  { id: "apex", label: "Alpha", tag: "AL", code: "A", gradient: "from-amber-300 via-amber-400 to-amber-600", ring: "border-amber-200/60" },
+  { id: "titan", label: "Titan", tag: "TI", code: "T", gradient: "from-blue-400 via-blue-500 to-blue-700", ring: "border-blue-300/60" },
+  { id: "nova", label: "Nova", tag: "NO", code: "N", gradient: "from-violet-400 via-violet-500 to-violet-700", ring: "border-violet-300/60" },
+  { id: "flux", label: "Flux", tag: "FL", code: "F", gradient: "from-cyan-400 via-cyan-500 to-cyan-700", ring: "border-cyan-300/60" },
+  { id: "risk", label: "Risk", tag: "RI", code: "R", gradient: "from-rose-400 via-rose-500 to-rose-700", ring: "border-rose-300/60" },
+  { id: "core", label: "Core", tag: "CO", code: "C", gradient: "from-indigo-400 via-indigo-500 to-indigo-700", ring: "border-indigo-300/60" },
+  { id: "vault", label: "Vault", tag: "VA", code: "V", gradient: "from-slate-500 via-slate-600 to-slate-800", ring: "border-slate-400/60" },
+  { id: "gold", label: "Gold", tag: "GO", code: "G", gradient: "from-yellow-400 via-yellow-500 to-orange-600", ring: "border-yellow-300/60" },
+  { id: "king", label: "King", tag: "KI", code: "K", gradient: "from-pink-400 via-rose-500 to-rose-700", ring: "border-pink-300/60" },
 ];
 
+export const TRADER_AVATARS: TraderAvatarOption[] = AVATAR_DEFS.map((def) => ({
+  id: def.id,
+  label: def.label,
+  tag: def.tag,
+  ringClass: def.ring,
+  bgClass: def.gradient,
+  renderArt: (sizeClass = "w-10 h-10") => {
+    const m = sizeClass.match(/w-(\d+)/);
+    const px = m ? parseInt(m[1], 10) * 4 : 40;
+    const fontSize = Math.round(px * 0.48);
+    return (
+      <div
+        className={`${sizeClass} relative rounded-full bg-gradient-to-br ${def.gradient} border-2 ${def.ring} flex items-center justify-center font-black text-white shadow-lg overflow-hidden`}
+      >
+        <div
+          className="absolute left-0 right-0 top-0 bg-gradient-to-b from-white/25 to-transparent"
+          style={{ height: "50%" }}
+        />
+        <span className="relative leading-none" style={{ fontSize }}>
+          {def.code}
+        </span>
+      </div>
+    );
+  },
+}));
+
 export function getTraderAvatar(avatarId?: string): TraderAvatarOption {
-  return TRADER_AVATARS.find((a) => a.id === avatarId) || TRADER_AVATARS[0];
+  let found = TRADER_AVATARS.find((a) => a.id === avatarId);
+  if (found) return found;
+  if (avatarId && avatarId.startsWith("logo-")) {
+    const stripped = avatarId.replace("logo-", "");
+    found = TRADER_AVATARS.find((a) => a.id === stripped);
+    if (found) return found;
+  }
+  return TRADER_AVATARS[0];
 }
 
 export function TraderAvatarBadge({
@@ -176,19 +76,6 @@ export function TraderAvatarBadge({
   size?: "sm" | "md" | "lg";
 }) {
   const av = getTraderAvatar(avatarId);
-  const boxClass =
-    size === "sm"
-      ? "w-9 h-9 rounded-xl"
-      : size === "lg"
-      ? "w-16 h-16 rounded-2xl"
-      : "w-12 h-12 rounded-xl";
-  const artClass = size === "sm" ? "w-8 h-8" : size === "lg" ? "w-14 h-14" : "w-10 h-10";
-
-  return (
-    <div
-      className={`${boxClass} shrink-0 border ${av.ringClass} bg-gradient-to-br ${av.bgClass} flex items-center justify-center overflow-hidden shadow-inner`}
-    >
-      {av.renderArt(artClass)}
-    </div>
-  );
+  const sizeClass = size === "sm" ? "w-9 h-9" : size === "lg" ? "w-16 h-16" : "w-12 h-12";
+  return <>{av.renderArt(sizeClass)}</>;
 }

@@ -1,4 +1,5 @@
 ﻿"use client";
+import { BrandLogo } from "@/components/BrandLogo";
 import { AdminAvatar3D, AdminLogoSectionPicker } from "@/components/AdminAvatar3D";
 import { getAdminLogo, isAdminCosmeticOwner, readAdminLogoId, writeAdminLogoId } from "@/lib/adminCosmetics";
 import { getActiveRuleLabels, type CompetitionRulesMap } from "@/lib/competition-rules";
@@ -1107,7 +1108,7 @@ return (
     <div className="min-h-screen bg-[#090c11] text-slate-100 flex flex-col">
       <header className="sticky top-0 z-30 border-b border-[#242d40]/90 bg-[#0D1117]/95 backdrop-blur px-4 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <img src="/logo.png" alt="BharatPips" style={{ height: "38px", width: "auto", maxWidth: "150px", objectFit: "contain" }} className="rounded-lg bg-[#131926] px-2 py-1 border border-[#242d40]/80 shrink-0" />
+          <BrandLogo size={38} />
           <TraderAvatarBadge avatarId={me.avatarId} size="sm" />
           <div>
             <div className="flex items-center gap-2 flex-wrap">
@@ -1390,10 +1391,10 @@ return (
               <div className="rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-5 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                   <div className="flex items-center gap-4">
-                    <div className="bp-avatar-ring"><TraderAvatarBadge avatarId={me.avatarId} size="lg" /></div>
+                    <TraderAvatarBadge avatarId={me.avatarId} size="lg" />
                     <div>
                       <div className="flex items-center gap-2 flex-wrap">
-                        <h1 className="text-2xl font-black text-white tracking-tight">{me.nickname}</h1>
+                        <h1 className="text-xl font-bold text-slate-100 tracking-tight">{me.nickname}</h1>
                         <button
                           type="button"
                           onClick={handleCopyAccountId}
@@ -1436,6 +1437,15 @@ return (
                   </div>
                 </div>
 
+                <div className="p-3 rounded-xl bg-[#171e2e] border border-[#242d40]/80 space-y-1.5">
+                  <div className="flex items-center justify-between text-xs gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-slate-100">
+                      <Target className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                      <span>{me.goalTitle || "Trading Goal"}</span>
+                    </span>
+                    <span className="font-mono num-tabular text-emerald-400 font-semibold tabular-nums">{clampedGoalPct}%</span>
+                  </div>
+                  </div>
                 </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -1534,37 +1544,7 @@ return (
                 )}
               </div>
 
-              {/* Recent Battles */}
-              {(() => {
-                const myBattles = ((state as any).battles || [])
-                  .filter((b: any) => (b.players || []).some((p: any) => p.userId === me.userId))
-                  .slice(0, 5);
-                if (myBattles.length === 0) return null;
-                return (
-                  <div className="bp-settings-panel">
-                    <div className="bp-section-title">Recent Battles</div>
-                    <div className="space-y-2 bp-stagger">
-                      {myBattles.map((b: any) => {
-                        const myP = (b.players || []).find((p: any) => p.userId === me.userId);
-                        const pnl = myP?.pnlPct || 0;
-                        return (
-                          <div key={b.roomId || b.id} className="bp-battle-row">
-                            <div className="min-w-0">
-                              <div className="font-bold text-white text-xs truncate">{b.title}</div>
-                              <div className="text-[10px] text-slate-500">{b.status}</div>
-                            </div>
-                            <div className={`font-mono font-bold text-xs ${pnl >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
-                              {pnl >= 0 ? "+" : ""}{Number(pnl).toFixed(2)}%
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })()}
-
-              <form onSubmit={handleProfileSave} className="bp-settings-panel space-y-4">
+              <form onSubmit={handleProfileSave} className="rounded-2xl bg-[#111622] border border-[#242d40] rounded-xl p-5 space-y-4">
 <div className="mt-3 rounded-xl bg-[#111622] border border-[#242d40] p-3.5 space-y-2" data-bp-bio-card="1">
   <div className="flex items-center justify-between gap-2">
     <span className="text-xs font-semibold text-white">Bio</span>
@@ -1589,7 +1569,7 @@ return (
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-[11px] font-mono text-slate-400">{bpIsAdminBioUser((state as any)?.currentUserId || (state as any)?.activeUserId, me) ? `${profileBioDraft.length} chars • Unlimited (Admin)` : `${profileBioDraft.length}/300`}</span>
         <div className="flex items-center gap-2">
-          
+          <button type="button" onClick={() => setProfileBioDraft(bpIsAdminBioUser((state as any)?.currentUserId || (state as any)?.activeUserId, me) ? "⚡ GALAXY ROOT ADMIN • BHARATPIPS COMMAND\nIndia's cleanest, zero-rigging trading battle arena.\n• KYC Vault & Risk Shield Architect\n• Live Ranks • Fair Rules • Instant Settlements\nChallenge the arena if you can hold drawdown." : "Verified trader @ BharatPips • Risk Shield active • Clean execution.")} className="px-2.5 py-1.5 rounded-lg bg-[#171e2e] border border-[#242d40] text-[11px] text-amber-300 hover:bg-[#1f283d]">Minimal Pro Bio</button>
               
           <button type="button" onClick={async () => { const uid = String((state as any)?.currentUserId || (state as any)?.activeUserId || String((authUser as any)?.user_metadata?.bp_user_id || "") || "BP001").trim().toUpperCase(); const cleaned = String(profileBioDraft || "").replace(/\r\n/g, "\n").trim(); if (!bpIsAdminBioUser(String((state as any)?.currentUserId || (state as any)?.activeUserId || String((authUser as any)?.user_metadata?.bp_user_id || "") || "BP001").trim().toUpperCase(), (state as any)?.users?.[String((state as any)?.currentUserId || (state as any)?.activeUserId || String((authUser as any)?.user_metadata?.bp_user_id || "") || "BP001").trim().toUpperCase()]) && cleaned.length > 300) { notify("Bio 300 letters se zyada nahi ho sakta", "err"); return; } if (typeof bpBlockedBio === "function" && bpBlockedBio(cleaned)) { notify("Bio mein gaali / badword allowed nahi hai", "err"); return; } try { const m = JSON.parse(localStorage.getItem("bp_user_bios") || "{}"); m[String((state as any)?.currentUserId || (state as any)?.activeUserId || String((authUser as any)?.user_metadata?.bp_user_id || "") || "BP001").trim().toUpperCase()] = cleaned; localStorage.setItem("bp_user_bios", JSON.stringify(m)); window.dispatchEvent(new Event("bp-bio-updated")); } catch {} if ((state as any)?.users?.[String((state as any)?.currentUserId || (state as any)?.activeUserId || String((authUser as any)?.user_metadata?.bp_user_id || "") || "BP001").trim().toUpperCase()]) (state as any).users[String((state as any)?.currentUserId || (state as any)?.activeUserId || String((authUser as any)?.user_metadata?.bp_user_id || "") || "BP001").trim().toUpperCase()].bio = cleaned; try { const token = await bpBearer(); const url = process.env.NEXT_PUBLIC_SUPABASE_URL; const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY; if (url && anonKey && token) { await fetch(`${url}/rest/v1/profiles?user_id=eq.${encodeURIComponent(String((state as any)?.currentUserId || (state as any)?.activeUserId || String((authUser as any)?.user_metadata?.bp_user_id || "") || "BP001").trim().toUpperCase())}`, { method: "PATCH", headers: { "Content-Type": "application/json", apikey: anonKey, Authorization: `Bearer ${token}`, Prefer: "return=minimal" }, body: JSON.stringify({ bio: cleaned, admin_logo: adminLogoId }) }); } } catch {} notify("Bio save ho gaya", "ok"); setEditingProfileBio(false); }} className="px-3.5 py-1.5 rounded-lg bg-emerald-500 text-slate-950 text-xs font-semibold hover:bg-emerald-400">Save Bio</button>
         </div>
@@ -1622,7 +1602,7 @@ return (
                       onClick={() => setAvatarPickerOpen(!avatarPickerOpen)}
                       className="px-2.5 py-1 rounded-lg bg-[#171e2e] border border-[#242d40] text-slate-100 hover:text-slate-100 text-xs"
                     >
-                      {avatarPickerOpen ? "Hide" : "Avatar"}
+                      {avatarPickerOpen ? "Hide" : "Emblems"}
                     </button>
                   </div>
 
@@ -1650,7 +1630,14 @@ return (
                           );
                         })}
                       </div>
-                      
+                      {isAdminCosmeticOwner(me?.userId || (state as any)?.currentUserId, (me as any)?.role) && (
+                        <AdminLogoSectionPicker
+                          viewerUserId={String(me?.userId || (state as any)?.currentUserId || "BP001")}
+                          viewerRole={String((me as any)?.role || "admin")}
+                          selectedId={adminLogoId}
+                          onSelect={async (id) => {   setAdminLogoId(id);   writeAdminLogoId(id);   try {     const token = typeof bpBearer === 'function' ? await bpBearer() : null;     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;     const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;     const uid = String(me?.userId || (state as any)?.currentUserId || 'BP001').trim().toUpperCase();     if (url && anonKey && token) {       await fetch(`${url}/rest/v1/profiles?user_id=eq.${encodeURIComponent(uid)}`, {         method: 'PATCH',         headers: { 'Content-Type': 'application/json', apikey: anonKey, Authorization: `Bearer ${token}`, Prefer: 'return=minimal' },         body: JSON.stringify({ admin_logo: id }),       });     }   } catch {} }}
+                        />
+                      )}
                     </>
                   )}
 
@@ -1665,20 +1652,19 @@ return (
                       className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 text-slate-100"
                     />
                   </div>
-                  <div className="sm:col-span-full">
-                    <label className="text-slate-100 block mb-2">Trading Style</label>
-                    <div className="flex gap-2 flex-wrap">
-                      {["Scalper", "Day Trader", "Swing Trader", "Position Trader"].map((s) => (
-                        <button
-                          key={s}
-                          type="button"
-                          onClick={() => setProfileStyleInput(s)}
-                          className={`bp-style-chip ${profileStyleInput === s ? "bp-style-chip-active" : ""}`}
-                        >
-                          {s}
-                        </button>
-                      ))}
-                    </div>
+                  <div>
+                    <label className="text-slate-100 block mb-1">Trading Style</label>
+                    <select
+                      value={profileStyleInput}
+                      onChange={(e) => setProfileStyleInput(e.target.value)}
+                      className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 text-slate-100"
+                    >
+                      <option value="Intraday">Intraday</option>
+                      <option value="Scalper">Scalper</option>
+                      <option value="Swing">Swing Trader</option>
+                      <option value="Price Action">Price Action</option>
+                      <option value="Risk First">Risk First</option>
+                    </select>
                   </div>
                   <div>
                     <label className="text-slate-100 block mb-1">Drawdown Alert (%)</label>
@@ -1692,7 +1678,15 @@ return (
                       className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 text-slate-100 font-mono num-tabular"
                     />
                   </div>
-                  
+                  <div className="sm:col-span-2">
+                    <label className="text-slate-100 block mb-1">Trading Goal</label>
+                    <input
+                      value={profileGoalInput}
+                      onChange={(e) => setProfileGoalInput(e.target.value)}
+                      placeholder="Trading Goal"
+                      className="w-full bg-[#171e2e] border border-[#242d40] rounded-xl px-3 py-2 text-slate-100"
+                    />
+                  </div>
                   
                 </div>
 
