@@ -391,7 +391,7 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
   }, [prices, openTrades, balance, realizedPnlInr, closedTrades, breached]);
 
   function placeOrder() {
-    if (breached) { void triggerBreach("Trading while breached"); return; }
+    if (breached) { setMsg(`⚠️ REJECTED: ${}`); return; }
     if (battle.status !== "LIVE") { setMsg("Battle LIVE nahi hai — trading disabled."); return; }
     if (isTimeUp) { setMsg("Time up — trading locked."); return; }
     if (!livePrice || livePrice <= 0) { setMsg("Price load ho raha hai..."); return; }
@@ -405,27 +405,27 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
     const nowMs = Date.now();
     recentOrderTimesRef.current = recentOrderTimesRef.current.filter((t) => nowMs - t < 5000);
     recentOrderTimesRef.current.push(nowMs);
-    if (isRuleEnabled(rulesObj as any, "noEaAlgo") && recentOrderTimesRef.current.length > 8) { void triggerBreach("No EA/Algo violated"); return; }
-    if (isRuleEnabled(rulesObj as any, "noCopySignal") && recentOrderTimesRef.current.length > 4 && recentOrderTimesRef.current.slice(-2).every((t, i, arr) => i > 0 && arr[1] - arr[0] < 400)) { void triggerBreach("No Copy/Signal violated"); return; }
+    if (isRuleEnabled(rulesObj as any, "noEaAlgo") && recentOrderTimesRef.current.length > 8) { setMsg(`⚠️ REJECTED: ${}`); return; }
+    if (isRuleEnabled(rulesObj as any, "noCopySignal") && recentOrderTimesRef.current.length > 4 && recentOrderTimesRef.current.slice(-2).every((t, i, arr) => i > 0 && arr[1] - arr[0] < 400)) { setMsg(`⚠️ REJECTED: ${}`); return; }
 
-    if (isRuleEnabled(rulesObj as any, "mandatorySl") && !sl) { void triggerBreach("Mandatory SL violated"); return; }
-    if (isRuleEnabled(rulesObj as any, "mandatoryTp") && !tp) { void triggerBreach("Mandatory TP violated"); return; }
+    if (isRuleEnabled(rulesObj as any, "mandatorySl") && !sl) { setMsg(`⚠️ REJECTED: ${}`); return; }
+    if (isRuleEnabled(rulesObj as any, "mandatoryTp") && !tp) { setMsg(`⚠️ REJECTED: ${}`); return; }
     if (isRuleEnabled(rulesObj as any, "maxLotSize")) {
       const maxL = getRuleValue(rulesObj as any, "maxLotSize");
-      if (maxL > 0 && l > maxL) { void triggerBreach(`Max lot size ${maxL} exceeded`); return; }
+      if (maxL > 0 && l > maxL) { setMsg(`⚠️ REJECTED: ${}`); return; }
     }
     if (isRuleEnabled(rulesObj as any, "maxOpenPositions")) {
       const maxPos = getRuleValue(rulesObj as any, "maxOpenPositions");
-      if (maxPos > 0 && openTrades.length >= maxPos) { void triggerBreach(`Max open positions ${maxPos} exceeded`); return; }
+      if (maxPos > 0 && openTrades.length >= maxPos) { setMsg(`⚠️ REJECTED: ${}`); return; }
     }
     if (isRuleEnabled(rulesObj as any, "maxTotalLot")) {
       const maxTotalLot = getRuleValue(rulesObj as any, "maxTotalLot");
       const sumLot = openTrades.reduce((a, t) => a + Number(t.lotSize || 0), 0) + l;
-      if (maxTotalLot > 0 && sumLot > maxTotalLot) { void triggerBreach(`Max total lot ${maxTotalLot} exceeded`); return; }
+      if (maxTotalLot > 0 && sumLot > maxTotalLot) { setMsg(`⚠️ REJECTED: ${}`); return; }
     }
     if (isRuleEnabled(rulesObj as any, "noHedging")) {
       const opp = openTrades.some((t) => t.symbol === symbol && t.side !== side);
-      if (opp) { void triggerBreach("No Hedging violated"); return; }
+      if (opp) { setMsg(`⚠️ REJECTED: ${}`); return; }
     }
     if (isRuleEnabled(rulesObj as any, "noMartingale")) {
       const losingSame = openTrades.some((t) => {
@@ -435,11 +435,11 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
         const pnl = calcPositionPnl(t.side, Number(t.lotSize), Number(t.entryPrice), px, sp.contractSize, 0);
         return pnl < 0 && l >= Number(t.lotSize || 0);
       });
-      if (losingSame) { void triggerBreach("No Martingale/Grid violated"); return; }
+      if (losingSame) { setMsg(`⚠️ REJECTED: ${}`); return; }
     }
     if (isRuleEnabled(rulesObj as any, "maxTotalTrades")) {
       const maxTotal = getRuleValue(rulesObj as any, "maxTotalTrades");
-      if (maxTotal > 0 && openTrades.length + closedTrades.length >= maxTotal) { void triggerBreach(`Max total trades ${maxTotal} exceeded`); return; }
+      if (maxTotal > 0 && openTrades.length + closedTrades.length >= maxTotal) { setMsg(`⚠️ REJECTED: ${}`); return; }
     }
     if (isRuleEnabled(rulesObj as any, "maxDailyTrades")) {
       const maxDaily = getRuleValue(rulesObj as any, "maxDailyTrades");
@@ -447,14 +447,14 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
       const todayCount =
         closedTrades.filter((t) => t.closedAt && new Date(t.closedAt).toDateString() === today).length +
         openTrades.filter((t) => t.openedAt && new Date(t.openedAt).toDateString() === today).length;
-      if (maxDaily > 0 && todayCount >= maxDaily) { void triggerBreach(`Max daily trades ${maxDaily} exceeded`); return; }
+      if (maxDaily > 0 && todayCount >= maxDaily) { setMsg(`⚠️ REJECTED: ${}`); return; }
     }
     if (isRuleEnabled(rulesObj as any, "maxRiskPerTradePct")) {
       const limitPct = getRuleValue(rulesObj as any, "maxRiskPerTradePct");
-      if (!sl) { void triggerBreach("Max risk rule requires SL — violated"); return; }
+      if (!sl) { setMsg(`⚠️ REJECTED: ${}`); return; }
       const riskUsd = Math.abs(livePrice - sl) * l * spec.contractSize;
       const riskPct = account.equity > 0 ? (riskUsd / account.equity) * 100 : 100;
-      if (limitPct > 0 && riskPct > limitPct) { void triggerBreach(`Max risk per trade ${limitPct}% exceeded`); return; }
+      if (limitPct > 0 && riskPct > limitPct) { setMsg(`⚠️ REJECTED: ${}`); return; }
     }
 
     const marginUsd = computeTradeMargin(livePrice, l, leverage, spec.contractSize);
@@ -493,11 +493,11 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
 
     if (isRuleEnabled(rulesObj as any, "minScalpingHoldSec")) {
       const minSec = getRuleValue(rulesObj as any, "minScalpingHoldSec");
-      if (minSec > 0 && heldSec < minSec) { void triggerBreach(`Min scalping hold ${minSec}s violated`); return; }
+      if (minSec > 0 && heldSec < minSec) { setMsg(`⚠️ Close REJECTED: ${}`); return; }
     }
     if (isRuleEnabled(rulesObj as any, "minTradeDurationSec")) {
       const minSec = getRuleValue(rulesObj as any, "minTradeDurationSec");
-      if (minSec > 0 && heldSec < minSec) { void triggerBreach(`Min trade duration ${minSec}s violated`); return; }
+      if (minSec > 0 && heldSec < minSec) { setMsg(`⚠️ Close REJECTED: ${}`); return; }
     }
 
     const px = prices[t.symbol] || t.entryPrice;
@@ -894,19 +894,33 @@ export function TraderDashboard({ battle, participant, onBreach, onUserClick }: 
 
           {activeRulesList.length > 0 && (
             <div className="rounded-2xl border border-amber-400/30 bg-[#0e1524] p-3 space-y-1.5">
-              <div className="font-bold text-amber-300">Active Rules ({activeRulesList.length}/23)</div>
+              <div className="flex items-center justify-between">
+                <div className="font-bold text-amber-300">Active Rules ({activeRulesList.length}/23)</div>
+                <div className="flex gap-1 text-[9px]">
+                  <span className="rounded bg-rose-500/20 px-1.5 py-0.5 text-rose-300 font-bold" title="Capital-level rules: breach if violated">BREACH</span>
+                  <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-amber-300 font-bold" title="Trade-level rules: rejected if violated">REJECT</span>
+                </div>
+              </div>
               <div className="space-y-1 max-h-64 overflow-y-auto">
                 {activeRulesList.map((meta) => {
                   const st = rules[meta.key];
                   return (
-                    <div key={meta.key} className="rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-2 py-1 text-[10px]">
-                      <div className="flex items-center justify-between gap-2 font-bold text-emerald-200">
-                        <span>{meta.label}</span>
-                        {meta.hasValue && st?.value
-                          ? <span className="font-mono text-white">{st.value}{meta.unit}</span>
-                          : <span className="text-[9px] text-emerald-300/70">ON</span>}
+                    (() => {
+                    const isBreach = ["maxDailyLossUsd","maxFloatingLossPct","maxDrawdownFromPeakPct","maxConsecutiveLosses","dailyProfitCapPct","inactivityLimitDays"].includes(meta.key);
+                    return (
+                      <div key={meta.key} className={`rounded-lg border px-2 py-1 text-[10px] ${isBreach ? "border-rose-400/40 bg-rose-500/10" : "border-amber-400/40 bg-amber-500/10"}`}>
+                        <div className="flex items-center justify-between gap-2 font-bold">
+                          <span className={isBreach ? "text-rose-200" : "text-amber-200"}>{meta.label}</span>
+                          <div className="flex items-center gap-1.5">
+                            {meta.hasValue && st?.value && <span className="font-mono text-white">{st.value}{meta.unit}</span>}
+                            <span className={`rounded px-1 text-[8px] font-extrabold ${isBreach ? "bg-rose-500/30 text-rose-200" : "bg-amber-500/30 text-amber-200"}`}>
+                              {isBreach ? "BREACH" : "REJECT"}
+                            </span>
+                          </div>
+                        </div>
                       </div>
-                    </div>
+                    );
+                  })()
                   );
                 })}
               </div>
