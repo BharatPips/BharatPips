@@ -678,3 +678,323 @@ button:focus-visible,
   border-color: rgba(255,255,255,0.1);
   background: rgba(255,255,255,0.04); color: #94A3B8;
 }
+
+/* ============================================================
+   BHARATPIPS — 3D THEME + GLOBAL ANIMATIONS
+   ============================================================ */
+
+/* ---------- 3D BACKGROUND LAYERS ---------- */
+body {
+  position: relative;
+  min-height: 100vh;
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 700px 500px at 15% 10%, rgba(16,185,129,0.09) 0%, transparent 60%),
+    radial-gradient(ellipse 600px 400px at 85% 20%, rgba(245,158,11,0.07) 0%, transparent 60%),
+    radial-gradient(ellipse 800px 600px at 50% 100%, rgba(59,130,246,0.05) 0%, transparent 60%);
+  animation: bp-aurora-drift 24s ease-in-out infinite alternate;
+}
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+  background-size: 40px 40px;
+  mask-image: radial-gradient(ellipse 80% 60% at 50% 40%, black 30%, transparent 85%);
+  -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 40%, black 30%, transparent 85%);
+}
+@keyframes bp-aurora-drift {
+  0% { transform: translate3d(0, 0, 0) scale(1); opacity: 1; }
+  100% { transform: translate3d(0, 0, 0) scale(1.08); opacity: 0.85; }
+}
+/* Ensure all app content sits above background */
+#__next, main, .app-root { position: relative; z-index: 1; }
+
+/* ---------- BUTTON RIPPLE (click pulse) ---------- */
+button, [role="button"], a {
+  position: relative;
+  overflow: hidden;
+}
+button::after, [role="button"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at center, rgba(255,255,255,0.35), transparent 60%);
+  opacity: 0;
+  transform: scale(0.6);
+  pointer-events: none;
+  transition: opacity 240ms ease, transform 240ms ease;
+  border-radius: inherit;
+}
+button:active:not(:disabled)::after, [role="button"]:active::after {
+  opacity: 0.9;
+  transform: scale(1.2);
+  transition: opacity 80ms ease, transform 80ms ease;
+}
+
+/* ---------- LINK UNDERLINE ANIMATION ---------- */
+a {
+  text-decoration: none;
+  background-image: linear-gradient(currentColor, currentColor);
+  background-position: 0% 100%;
+  background-repeat: no-repeat;
+  background-size: 0% 1px;
+  transition: background-size 240ms ease;
+}
+a:hover { background-size: 100% 1px; }
+
+/* ---------- CARD 3D TILT (subtle) ---------- */
+.bp-tilt {
+  transform-style: preserve-3d;
+  transition: transform 300ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 300ms ease;
+}
+.bp-tilt:hover {
+  transform: perspective(1000px) rotateX(-1.5deg) rotateY(1.5deg) translateZ(0);
+  box-shadow: 0 16px 40px rgba(0,0,0,0.5);
+}
+
+/* ---------- PAGE FADE-IN ON TAB SWITCH ---------- */
+.bp-page-enter {
+  animation: bp-page-fade 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes bp-page-fade {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ---------- STAT NUMBER POP (when value changes) ---------- */
+.bp-value-pop {
+  animation: bp-num-pop 400ms ease-out;
+}
+@keyframes bp-num-pop {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.1); color: #34D399; }
+  100% { transform: scale(1); }
+}
+
+/* ---------- LIVE DOT ---------- */
+.bp-live-dot-v2 {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #10B981;
+  box-shadow: 0 0 0 0 rgba(16,185,129,0.7), 0 0 8px rgba(16,185,129,0.8);
+  animation: bp-live-pulse 1.8s ease-in-out infinite;
+}
+@keyframes bp-live-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(16,185,129,0.7), 0 0 8px rgba(16,185,129,0.8); }
+  50% { box-shadow: 0 0 0 6px rgba(16,185,129,0), 0 0 10px rgba(16,185,129,0.9); }
+}
+
+/* ---------- MODAL BACKDROP BLUR + SLIDE ---------- */
+.fixed.inset-0.z-50 {
+  animation: bp-modal-bg 200ms ease-out;
+}
+@keyframes bp-modal-bg {
+  from { opacity: 0; backdrop-filter: blur(0px); }
+  to { opacity: 1; backdrop-filter: blur(6px); }
+}
+.fixed.inset-0.z-50 > div {
+  animation: bp-modal-content 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes bp-modal-content {
+  from { opacity: 0; transform: scale(0.94) translateY(12px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+/* ---------- SHIMMER SKELETON ---------- */
+.bp-skeleton {
+  background: linear-gradient(90deg, rgba(20,25,35,0.9) 0%, rgba(35,42,55,0.95) 50%, rgba(20,25,35,0.9) 100%);
+  background-size: 200% 100%;
+  animation: bp-shimmer-bg 1.6s linear infinite;
+  border-radius: 10px;
+  height: 14px;
+}
+@keyframes bp-shimmer-bg {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* ---------- INPUT FOCUS RING (unified) ---------- */
+input:focus, textarea:focus, select:focus {
+  outline: none !important;
+  border-color: rgba(16,185,129,0.6) !important;
+  box-shadow: 0 0 0 3px rgba(16,185,129,0.15), 0 0 16px rgba(16,185,129,0.08) !important;
+}
+
+/* ---------- TABLE/ROW HOVER ---------- */
+tr:hover, .bp-row-hover:hover {
+  background: rgba(16,185,129,0.04) !important;
+  transition: background 160ms ease;
+}
+
+/* ---------- SCROLL-TRIGGERED FADE (for lists) ---------- */
+.bp-fade-list > * {
+  animation: bp-fade-up 400ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+.bp-fade-list > *:nth-child(1) { animation-delay: 0ms; }
+.bp-fade-list > *:nth-child(2) { animation-delay: 40ms; }
+.bp-fade-list > *:nth-child(3) { animation-delay: 80ms; }
+.bp-fade-list > *:nth-child(4) { animation-delay: 120ms; }
+.bp-fade-list > *:nth-child(5) { animation-delay: 160ms; }
+@keyframes bp-fade-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ============================================================
+   BHARATPIPS — 3D THEME + GLOBAL ANIMATIONS v5
+   ============================================================ */
+
+/* ---------- 3D AURORA BACKGROUND ---------- */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 700px 500px at 15% 10%, rgba(16,185,129,0.10) 0%, transparent 60%),
+    radial-gradient(ellipse 600px 400px at 85% 20%, rgba(245,158,11,0.08) 0%, transparent 60%),
+    radial-gradient(ellipse 800px 600px at 50% 100%, rgba(59,130,246,0.05) 0%, transparent 60%);
+  animation: bp-aurora-drift 24s ease-in-out infinite alternate;
+}
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(255,255,255,0.022) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.022) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse 80% 60% at 50% 40%, black 30%, transparent 85%);
+  -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 40%, black 30%, transparent 85%);
+}
+@keyframes bp-aurora-drift {
+  0% { opacity: 1; }
+  100% { opacity: 0.78; }
+}
+#__next, main, .app-root { position: relative; z-index: 1; }
+
+/* ---------- BUTTON RIPPLE (click pulse) ---------- */
+button, [role="button"] {
+  position: relative;
+  overflow: hidden;
+}
+button::after, [role="button"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at center, rgba(255,255,255,0.35), transparent 65%);
+  opacity: 0;
+  transform: scale(0.6);
+  pointer-events: none;
+  transition: opacity 240ms ease, transform 240ms ease;
+  border-radius: inherit;
+}
+button:active:not(:disabled)::after, [role="button"]:active::after {
+  opacity: 0.9;
+  transform: scale(1.25);
+  transition: opacity 80ms ease, transform 80ms ease;
+}
+
+/* ---------- CARD 3D TILT (subtle) ---------- */
+.bp-tilt {
+  transform-style: preserve-3d;
+  transition: transform 300ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 300ms ease;
+}
+.bp-tilt:hover {
+  transform: perspective(1000px) rotateX(-1.5deg) rotateY(1.5deg);
+  box-shadow: 0 16px 40px rgba(0,0,0,0.5);
+}
+
+/* ---------- PAGE FADE-IN ---------- */
+.bp-page-enter {
+  animation: bp-page-fade 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes bp-page-fade {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ---------- MODAL BACKDROP + SLIDE ---------- */
+.fixed.inset-0.z-50 {
+  animation: bp-modal-bg 200ms ease-out;
+}
+@keyframes bp-modal-bg {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.fixed.inset-0.z-50 > div {
+  animation: bp-modal-content 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes bp-modal-content {
+  from { opacity: 0; transform: scale(0.94) translateY(12px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+/* ---------- SHIMMER SKELETON ---------- */
+.bp-skeleton {
+  background: linear-gradient(90deg, rgba(20,25,35,0.9) 0%, rgba(35,42,55,0.95) 50%, rgba(20,25,35,0.9) 100%);
+  background-size: 200% 100%;
+  animation: bp-shimmer-bg 1.6s linear infinite;
+  border-radius: 10px;
+  height: 14px;
+}
+@keyframes bp-shimmer-bg {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* ---------- INPUT FOCUS RING ---------- */
+input:focus, textarea:focus, select:focus {
+  outline: none !important;
+  border-color: rgba(16,185,129,0.6) !important;
+  box-shadow: 0 0 0 3px rgba(16,185,129,0.15), 0 0 16px rgba(16,185,129,0.08) !important;
+}
+
+/* ---------- ROW HOVER ---------- */
+tr:hover {
+  background: rgba(16,185,129,0.04) !important;
+  transition: background 160ms ease;
+}
+
+/* ---------- LINK UNDERLINE ANIMATION ---------- */
+a:not([class*="rounded"]):not([class*="bg-"]) {
+  text-decoration: none;
+  background-image: linear-gradient(currentColor, currentColor);
+  background-position: 0% 100%;
+  background-repeat: no-repeat;
+  background-size: 0% 1px;
+  transition: background-size 240ms ease;
+}
+a:not([class*="rounded"]):not([class*="bg-"]):hover {
+  background-size: 100% 1px;
+}
+
+/* ---------- FADE-UP LIST ---------- */
+.bp-fade-list > * {
+  animation: bp-fade-up 400ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+.bp-fade-list > *:nth-child(1) { animation-delay: 0ms; }
+.bp-fade-list > *:nth-child(2) { animation-delay: 40ms; }
+.bp-fade-list > *:nth-child(3) { animation-delay: 80ms; }
+.bp-fade-list > *:nth-child(4) { animation-delay: 120ms; }
+.bp-fade-list > *:nth-child(5) { animation-delay: 160ms; }
+@keyframes bp-fade-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
