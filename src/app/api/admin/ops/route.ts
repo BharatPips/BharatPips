@@ -158,7 +158,7 @@ export async function POST(req: NextRequest) {
       }
 
       // 3. Fallback: soft delete
-      console.error("[competition_delete] hard delete failed, trying soft delete:", delErr.message);
+      console.error("[competition_delete] hard delete failed, trying soft delete:", delErr?.message || "unknown");
       const { error: updErr } = await supabaseServer
         .from("competitions")
         .update({ status: "closed", visibility: "HIDDEN" })
@@ -167,7 +167,7 @@ export async function POST(req: NextRequest) {
       if (updErr) {
         return NextResponse.json({
           ok: false,
-          error: `Delete failed: ${delErr.message} / Soft-delete failed: ${updErr.message}`,
+          error: `Delete failed: ${delErr?.message || "unknown"} / Soft-delete failed: ${updErr?.message || "unknown"}`,
         }, { status: 500 });
       }
 
