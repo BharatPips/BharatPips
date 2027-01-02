@@ -998,3 +998,12 @@ a:not([class*="rounded"]):not([class*="bg-"]):hover {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+/* ---------- TOAST SLIDE-IN (top-right notification) ---------- */
+@keyframes bp-toast-in-kf {
+  from { opacity: 0; transform: translateX(24px) scale(0.96); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+.bp-toast-in {
+  animation: bp-toast-in-kf 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}

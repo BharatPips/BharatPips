@@ -349,6 +349,7 @@ const r = await fetch("/api/trades?action=LIST_ENDED", { cache: "no-store" });
   const [openRuleSec, setOpenRuleSec] = useState<string>("01");
   const [uiTheme, setUiTheme] = useState<"light" | "dark">("dark");
 const [bannerMsg, setBannerMsg] = useState<{ text: string; tone: "ok" | "err" } | null>(null);
+  const bannerTimerRef = React.useRef<number | null>(null);
   const [copiedId, setCopiedId] = useState(false);
   const [reportTab, setReportTab] = useState<"weekly" | "monthly">("weekly");
   const [avatarPickerOpen, setAvatarPickerOpen] = useState(true);
@@ -1154,15 +1155,22 @@ return (
 
       {bannerMsg && (
         <div
-          className={`mx-4 mt-3 px-4 py-2.5 rounded-xl border text-xs flex items-center justify-between ${
-            bannerMsg.tone === "err"
-              ? "bg-rose-950/60 border-rose-500/40 text-rose-200"
-              : "bg-[#171e2e] border-[#00b386]/40 text-emerald-200"
+          key={bannerMsg.text + bannerMsg.tone}
+          className={`fixed top-4 right-4 z-[100] max-w-sm px-4 py-2.5 rounded-xl border text-xs flex items-center justify-between gap-3 shadow-2xl backdrop-blur-md bp-toast-in ${bannerMsg.tone === "err"
+            ? "bg-rose-950/95 border-rose-500/50 text-rose-100"
+            : "bg-emerald-950/95 border-emerald-500/50 text-emerald-100"
           }`}
         >
-          <span>{bannerMsg.text}</span>
-          <button onClick={() => setBannerMsg(null)} className="text-slate-400 hover:text-slate-100 ml-4">
-            Close
+          <span className="leading-snug">{bannerMsg.text}</span>
+          <button
+            onClick={() => {
+              setBannerMsg(null);
+              if (bannerTimerRef.current) window.clearTimeout(bannerTimerRef.current);
+            }}
+            className="text-current opacity-60 hover:opacity-100 shrink-0 text-base leading-none"
+            aria-label="Close"
+          >
+            ×
           </button>
         </div>
       )}
