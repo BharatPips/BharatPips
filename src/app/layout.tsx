@@ -1,19 +1,21 @@
 ﻿import type { Metadata } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
-import "./globals.css";
-import { PlatformProvider } from "@/modules/auth/platformStore";
+import { IBM_Plex_Sans, IBM_Plex_Mono } from "next/font/google";
 
-const inter = Inter({
+const plexSans = IBM_Plex_Sans({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
-  variable: "--font-inter",
+  variable: "--font-plex-sans",
+  display: "swap",
 });
 
-const jetbrainsMono = JetBrains_Mono({
+const plexMono = IBM_Plex_Mono({
   subsets: ["latin"],
-  weight: ["500", "600", "700"],
-  variable: "--font-mono",
+  weight: ["400", "500", "600"],
+  variable: "--font-plex-mono",
+  display: "swap",
 });
+import "./globals.css";
+import { PlatformProvider } from "@/modules/auth/platformStore";
 
 export const metadata: Metadata = {
   icons: {
@@ -31,7 +33,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" data-theme="light" className={`${inter.variable} ${jetbrainsMono.variable}`}>
+    <html lang="en" data-theme="light" className={`${plexSans.variable} ${plexMono.variable}`}>
       <body className="font-sans antialiased overflow-x-hidden">
         <PlatformProvider>{children}</PlatformProvider>
       </body>

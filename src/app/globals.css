@@ -1007,3 +1007,102 @@ a:not([class*="rounded"]):not([class*="bg-"]):hover {
 .bp-toast-in {
   animation: bp-toast-in-kf 240ms cubic-bezier(0.16, 1, 0.3, 1);
 }
+
+/* === BP_TERMINAL_POLISH_START === */
+:root {
+  --bp-bg: #131722;
+  --bp-surface: #1E222D;
+  --bp-canvas: #000000;
+  --bp-border: #363A45;
+  --bp-text: #FFFFFF;
+  --bp-text-sec: #B2B5BE;
+  --bp-text-muted: #787B86;
+  --bp-up: #089981;
+  --bp-down: #F23645;
+  --font-inter: var(--font-plex-sans);
+  --font-jakarta: var(--font-plex-sans);
+  --font-space-grotesk: var(--font-plex-sans);
+  --font-jetbrains: var(--font-plex-sans);
+  --font-jetbrains-mono: var(--font-plex-mono);
+  --font-geist-sans: var(--font-plex-sans);
+  --font-geist-mono: var(--font-plex-mono);
+}
+
+@theme inline {
+  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+body {
+  font-family: var(--font-plex-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.financial-num,
+.num-tabular {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.bp-mono {
+  font-family: var(--font-plex-mono), ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.bp-label {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--bp-text-muted);
+}
+
+/* Tactile mechanical click — standalone `scale` so Tailwind translate stays safe */
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]),
+.bp-btn {
+  transition:
+    scale 110ms ease-out,
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 140ms ease;
+}
+
+button:not(:disabled):active,
+[role="button"]:not([aria-disabled="true"]):active,
+.bp-btn:active {
+  scale: 0.97;
+}
+
+.bp-toggle-knob {
+  transition: transform 200ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Tone down aurora / shimmer / ripple animations without hiding wrappers */
+[class*="aurora"] {
+  animation: none !important;
+  background-image: none !important;
+}
+[class*="shimmer"] {
+  animation: none !important;
+}
+[class*="ripple"]::after {
+  animation: none !important;
+  opacity: 0 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  .bp-btn,
+  .bp-toggle-knob {
+    transition: none !important;
+  }
+  button:not(:disabled):active,
+  [role="button"]:not([aria-disabled="true"]):active,
+  .bp-btn:active {
+    scale: 1 !important;
+  }
+}
+/* === BP_TERMINAL_POLISH_END === */
