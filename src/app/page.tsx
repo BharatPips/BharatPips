@@ -1,5 +1,4 @@
 ﻿"use client";
-import { BrandLogo } from "@/components/BrandLogo";
 import { AdminAvatar3D, AdminLogoSectionPicker } from "@/components/AdminAvatar3D";
 import { getAdminLogo, isAdminCosmeticOwner, readAdminLogoId, writeAdminLogoId } from "@/lib/adminCosmetics";
 import { getActiveRuleLabels, type CompetitionRulesMap } from "@/lib/competition-rules";
@@ -1108,7 +1107,7 @@ return (
     <div className="min-h-screen bg-[#090c11] text-slate-100 flex flex-col">
       <header className="sticky top-0 z-30 border-b border-[#242d40]/90 bg-[#0D1117]/95 backdrop-blur px-4 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <BrandLogo size={38} />
+          <img src="/logo.png" alt="BharatPips" style={{ height: "56px", width: "auto", maxWidth: "220px", objectFit: "contain" }} className="shrink-0" />
           <TraderAvatarBadge avatarId={me.avatarId} size="sm" />
           <div>
             <div className="flex items-center gap-2 flex-wrap">
