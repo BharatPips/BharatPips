@@ -3764,16 +3764,25 @@ return (
                               onClick={async () => {
     const token = await bpBearer();
     if (!token) { notify("Admin session missing", "err"); return; }
-    const res = await fetch("/api/admin/ops", {
+    const res = await fetch("/api/admin/competition/delete", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ kind: "competition_delete", id: c.id, competitionId: c.id }),
+      body: JSON.stringify({ id: c.id }),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok || data?.ok === false) { notify(data?.error || "Remove failed", "err"); return; }
-    setHiddenCompIds((prev) => (prev.includes(c.id) ? prev : [...prev, c.id]));
+    if (!res.ok || data?.ok !== true) {
+      console.error("[comp-delete] failed:", data, res.status);
+      notify(`Delete failed: ${data?.error || "status " + res.status}`, "err");
+      return;
+    }
+    console.log("[comp-delete] success:", data);
+    setHiddenCompIds((prev) => {
+      const next = prev.includes(c.id) ? prev : [...prev, c.id];
+      try { window.localStorage.setItem("bp_hidden_comp_ids", JSON.stringify(next)); } catch {}
+      return next;
+    });
     setCompRows((prev) => prev.filter((r) => r.id !== c.id));
-    notify(`Competition "${c.title}" removed!`, "ok");
+    notify(`Competition "${c.title}" removed! (${data?.method || "ok"})`, "ok");
   }}
                               className="px-2.5 py-1 rounded bg-rose-500/15 border border-rose-500/40 text-rose-300 text-[11px] font-semibold hover:bg-rose-500/25"
                             >

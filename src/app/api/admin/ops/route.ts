@@ -140,40 +140,8 @@ export async function POST(req: NextRequest) {
       if (error) return NextResponse.json({ ok: false, error: (error as { message?: string }).message || "Database operation failed" }, { status: 400 });
       return NextResponse.json({ ok: true, id, status: "Closed" });
     }
-    if (kind === "competition_delete") {
-      const id = String(body?.id || body?.competitionId || "").trim();
-      if (!id) {
-        return NextResponse.json({ ok: false, error: "Missing competition id" }, { status: 400 });
-      }
-
-      // 1. Delete child rows first (FK-safe)
-      await supabaseServer.from("competition_ranks").delete().eq("competition_id", id);
-      await supabaseServer.from("trading_accounts").delete().eq("account_type", "competition").eq("reference_id", id);
-
-      // 2. Try hard delete
-      const { error: delErr } = await supabaseServer.from("competitions").delete().eq("id", id);
-
-      if (!delErr) {
-        return NextResponse.json({ ok: true, id, deleted: true, method: "HARD_DELETE" });
-      }
-
-      // 3. Fallback: soft delete
-      console.error("[competition_delete] hard delete failed, trying soft delete:", delErr?.message || "unknown");
-      const { error: updErr } = await supabaseServer
-        .from("competitions")
-        .update({ status: "closed", visibility: "HIDDEN" })
-        .eq("id", id);
-
-      if (updErr) {
-        return NextResponse.json({
-          ok: false,
-          error: `Delete failed: ${delErr?.message || "unknown"} / Soft-delete failed: ${updErr?.message || "unknown"}`,
-        }, { status: 500 });
-      }
-
-      return NextResponse.json({ ok: true, id, deleted: true, method: "SOFT_DELETE" });
-    }
-    return NextResponse.json({ ok: false, error: "Unsupported kind" }, { status: 400 });
+    // competition_delete moved to /api/admin/competition/delete
+        return NextResponse.json({ ok: false, error: "Unsupported kind" }, { status: 400 });
   } catch (err) {
     return NextResponse.json(
       { ok: false, error: err instanceof Error ? err.message : "Unexpected error" },
